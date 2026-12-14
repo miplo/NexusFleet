@@ -67,6 +67,7 @@ impl GraphListsStore {
                     for (key, title) in FLEET_LISTS { if matches_base_title(name, title) || matches_base_title(&legacy_stem(name), title) { map.insert(key.to_string(), id.to_string()); } }
                     if norm_title(name) == "COMPTEUR AGENTS" { map.entry("agents".to_string()).or_insert_with(|| id.to_string()); }
                     if norm_title(name) == "PRESTATAIRES" { map.entry("fournisseurs".to_string()).or_insert_with(|| id.to_string()); }
+                    if norm_title(name) == "SPECS VÉHICULES" { map.entry("specs".to_string()).or_insert_with(|| id.to_string()); }
                 }
             }
         }

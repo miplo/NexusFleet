@@ -1,6 +1,6 @@
 import type { FleetListKey } from "../types/fleet";
 
-/** Libellés explicites des boutons « + AJOUT … » par liste FLEET (CDC V0.3.3). */
+/** Libellés explicites des boutons « + AJOUT … » par liste FLEET (CDC V0.3.3, séparés V0.3.6). */
 export const ADD_LABEL_KEYS: Record<FleetListKey, string> = {
   compteur: "add.compteur",
   specs: "add.specs",
@@ -18,8 +18,8 @@ export const ADD_LABEL_KEYS: Record<FleetListKey, string> = {
 
 /** Libellé « + AJOUT … » FR par défaut (repli si la clé i18n est absente). */
 export const ADD_LABELS_FR: Record<FleetListKey, string> = {
-  compteur: "+ AJOUT VÉHICULE",
-  specs: "+ AJOUT SPÉCIFICATION",
+  compteur: "+ AJOUT COMPTEUR",
+  specs: "+ AJOUT VÉHICULE",
   entretiens: "+ AJOUT ENTRETIEN",
   echeances: "+ AJOUT CONTRÔLE",
   relevesKm: "+ AJOUT RELEVÉ KM",

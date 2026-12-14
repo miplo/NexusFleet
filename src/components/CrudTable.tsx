@@ -21,7 +21,7 @@ interface Props {
   onChanged?: () => void;
   title?: string;
   readOnlyNote?: boolean;
-  /** Si l'édition unitaire est déléguée au parent (ex. fiche véhicule unifiée), la modale n'est pas rendue ici. */
+  /** Si l'édition unitaire est déléguée au parent (modale dédiée au domaine), la modale n'est pas rendue ici. */
   onEditExternal?: (row: Row) => void;
   /** Si la création unitaire est déléguée au parent, le bouton « + Ajouter … » n'est pas rendu ici (évite les doublons). */
   externalAdd?: boolean;

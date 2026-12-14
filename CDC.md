@@ -312,7 +312,7 @@ PostgreSQL TLS Schannel, et Microsoft Graph API (Microsoft Lists).
 | Clé trait | Titre SharePoint | Modèle Rust / TS |
 | :--- | :--- | :--- |
 | `compteur` | `COMPTEUR VÉHICULES` | `CompteurVehicule` |
-| `specs` | `SPECS VÉHICULES` | `SpecsVehicule` |
+| `specs` | `SPÉCIFICATIONS VÉHICULE` | `SpecsVehicule` |
 | `entretiens` | `ENTRETIENS VÉHICULES` | `EntretienVehicule` |
 | `echeances` | `ÉCHÉANCES ET CONTRÔLES` | `EcheanceControle` |
 | `relevesKm` | `RELEVÉS KM` | `ReleveKm` |
@@ -351,5 +351,5 @@ Découverte dynamique par titre sur le site configuré (`GET /sites/{site-id}/li
 
 ### 5.4 Vue explorateur & diagnostic
 
-Après connexion, la vue affiche l'état de synchronisation des 12 listes (nombre d'éléments **chargés** par liste depuis SQLite, PostgreSQL ou Microsoft Lists, avec message d'erreur par liste) et le parc unifié `COMPTEUR VÉHICULES` croisé avec `SPECS VÉHICULES` (`vehiculeSpecId` puis `refVehiculeCompteurId`).
+Après connexion, la vue affiche l'état de synchronisation des 12 listes (nombre d'éléments **chargés** par liste depuis SQLite, PostgreSQL ou Microsoft Lists, avec message d'erreur par liste) et le parc unifié `COMPTEUR VÉHICULES` croisé avec `SPÉCIFICATIONS VÉHICULE` (`vehiculeSpecId` puis `refVehiculeCompteurId`). **V0.3.6 :** règle « 1 domaine = 1 page = 1 tableau = 1 modale » — page **Parc véhicules** = Spécifications seule (`+ AJOUT VÉHICULE`, modale specs), nouvelle page **Compteur véhicules** juste sous Parc (`+ AJOUT COMPTEUR`, modale compteur avec sélecteur Véhicule → Spécifications) ; l'ancienne fiche unifiée fusionnée est supprimée. Switch de langue segmenté **FR | EN** (pilule, `i18n.changeLanguage` + `localStorage`) sur l'écran de connexion et la barre supérieure, entre « Se déconnecter » et « Thème ».
 

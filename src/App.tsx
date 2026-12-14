@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, type AuthSession, type ConnectionProfile } from "./lib/api";
-import { setLanguage } from "./lib/i18n";
+import LanguageSwitch from "./components/LanguageSwitch";
 import { useTheme, type ThemeMode } from "./lib/theme";
 import EntraForm from "./components/EntraForm";
 import LocalForm from "./components/LocalForm";
@@ -16,7 +16,7 @@ type Mode = "local" | "postgres" | "entra";
 const emptyProfile = (): ConnectionProfile => ({ id: "default", name: "default", kind: "postgres", host: "localhost", port: 5432, database: "nexusfleet", username: "postgres", sslMode: "require", tenantId: null, clientId: null, siteUrl: null });
 
 export default function App() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { theme, setTheme } = useTheme();
   const [mode, setMode] = useState<Mode>("local");
   const [session, setSession] = useState<AuthSession | null>(null);
@@ -50,9 +50,7 @@ export default function App() {
               <button onClick={() => setSession(null)} className="rounded-lg bg-slate-900/25 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-900/40 focus-visible:ring-2 focus-visible:ring-white">{t("common.logout")}</button>
             </div>
           )}
-          <label className="flex items-center gap-1.5 text-sm text-white/90"><span className="text-white/80">{t("lang.label")}</span>
-            <select aria-label={t("lang.label")} className="rounded-lg border border-white/40 bg-white px-2 py-1 text-fg" value={i18n.language} onChange={(e) => setLanguage(e.target.value)}><option value="fr">{t("lang.fr")}</option><option value="en">{t("lang.en")}</option></select>
-          </label>
+          <LanguageSwitch />
           <label className="flex items-center gap-1.5 text-sm text-white/90"><span className="text-white/80">{t("theme.label")}</span>
             <select aria-label={t("theme.label")} className="rounded-lg border border-white/40 bg-white px-2 py-1 text-fg" value={theme} onChange={(e) => setTheme(e.target.value as ThemeMode)}><option value="light">{t("theme.light")}</option><option value="dark">{t("theme.dark")}</option><option value="system">{t("theme.system")}</option></select>
           </label>
@@ -90,7 +88,7 @@ export default function App() {
           </div>
         )}
       </main>
-      <footer className="border-t border-border px-6 py-2 text-sm text-muted">{t("app.name")} v0.3.5 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</footer>
+      <footer className="border-t border-border px-6 py-2 text-sm text-muted">{t("app.name")} v0.3.6 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</footer>
     </div>
   );
 }

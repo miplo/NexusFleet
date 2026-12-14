@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.6] - 2026-12-14
+
+### Corrigé / Ajouté (Switch FR/EN + séparation stricte Parc / Compteur)
+- **Switch de langue `FR | EN`** : le `<select>` de langue est remplacé par un interrupteur segmenté/pilule compacte (`LanguageSwitch`, état actif contrasté) dans la barre supérieure figée (entre « Se déconnecter » et « Thème ») et sur l'écran de connexion ; bascule instantanée via `i18n.changeLanguage` (`setLanguage`), choix sauvegardé dans `localStorage` (`nexus-fleet-lang`).
+- **Règle « 1 domaine = 1 page = 1 tableau = 1 modale »** : suppression de l'affichage empilé COMPTEUR + SPECS sur la page Parc et de l'ancienne fiche véhicule unifiée (`VehicleModal`) qui fusionnait les deux domaines. Chaque bouton `+ AJOUT …` n'ouvre désormais que le formulaire de son domaine.
+- **Page « Parc véhicules »** : KPIs (4 cartes) + 3 graphiques + filtres/recherche + tableau unique **Spécifications véhicule** (Actions Modifier/Supprimer avec confirmation), boutons `+ AJOUT VÉHICULE` (`#62a6a7`) et `Importer (coller)` uniquement ; modale dédiée Spécifications (titre/ID, catégorie, marque, version, énergie, genre, type, immatriculation, mise en circulation, dimensions pneus, N° série, code certificat immat., valeur HT, statut, date/mode acquisition, agenda Outlook, périodicités révision km/mois, commentaire, CNIL/OBD) — aucun champ compteur.
+- **Nouvelle page « Compteur véhicules »** (menu *Gestion de flotte*, juste sous Parc) : recherche + tableau unique Compteurs (Réf. ID, Véhicule (Spécifications), Site, Parking, Assurance, Photo, Disponible, Service, Budget, Actions), boutons `+ AJOUT COMPTEUR` et `Importer (coller)` uniquement ; modale dédiée Compteur (sélecteur Véhicule vers les Spécifications enregistrées) — aucun champ specs.
+- **Renommage** `SPECS VÉHICULES` → **`SPÉCIFICATIONS VÉHICULE`** partout (UI, `LIST_DEFS`, `FLEET_LISTS` Rust, CDC, README, locales) ; alias legacy `SPECS VÉHICULES` conservé dans la découverte Graph Lists pour les listes SharePoint existantes. Clés i18n `add.specs`/`add.compteur` inversées (`+ AJOUT VÉHICULE` / `+ AJOUT COMPTEUR`), `fleet.specsTitle`/`specsHint`/`compteurTitle`, `nav.compteur` FR+EN.
+- Version portée de 0.3.5 à 0.3.6 (`package.json`, `Cargo.toml`, `tauri.conf.json`, pied de page, README, CDC §5).
+
+### Tests
+- `npm run typecheck`, `npm run lint`, `cargo check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` et Vitest au vert.
+
 ## [0.3.5] - 2026-12-14
 
 ### Corrigé / Ajouté (Suppression du bandeau RBAC permanent + vraie page Administration)
