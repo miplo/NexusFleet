@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.2.0] - 2026-12-14
+
+### Ajouté (Modèle de domaine unifié HTC + Microsoft Lists)
+- CDC §5 : schéma complet des 12 listes SharePoint HTC (10 métier + `AGENTS HTC` alias `COMPTEUR AGENTS` + `FOURNISSEURS HTC` alias `PRESTATAIRES HTC`), valeurs `Choix`, tables `telemetrie_obd` / `pointage_depot`, mapping Graph API.
+- `models.rs` + `src/types/fleet.ts` : 14 modèles typés (`CompteurVehiculeHtc` … `DepotCheckinRecord`) et 15 enums `Choix` (valeur inconnue → `Unknown`), extensions CNIL/OBD (`obd_device_id`, `cnil_geo_enabled`, heures de service).
+- Trait `FleetDataStore` : `htc_list` / `htc_upsert` / `htc_delete`, `htc_sync_status`, `unified_vehicles` (croisement `COMPTEUR × SPECS`).
+- SQLite AES-256-GCM (`local_store.rs`) : tables miroirs 1:1 des 12 listes + `telemetrie_obd` / `pointage_depot` + miroir JSON `htc_items`, snapshot chiffré atomique inchangé.
+- PostgreSQL TLS (`postgres_store.rs`) : `PostgresStore` (Schannel), même schéma créé automatiquement, CRUD sur `htc_items` JSONB.
+- Microsoft Lists (`graph_lists_store.rs`) : découverte des listes par titre (`GET /sites/{id}/lists`), colonnes `internalName` / `LookupId` (`GET /lists/{id}/columns`), `$expand=fields`, pagination `@odata.nextLink`, `If-Match`/`ETag`, cache `AGENTS HTC` / `FOURNISSEURS HTC` ; refresh token Entra ID ajouté (`entra.rs`).
+- Vue explorateur & diagnostic post-connexion (`DataExplorer.tsx`) : compteurs par liste selon le backend actif + parc unifié.
+- Tests : sérialisation des modèles HTC, mapping Graph `LookupId`/`ETag`, requêtes SQLite (8 tests Rust verts).
+
+### Modifié
+- Version portée de 0.1.1 à 0.2.0 (`package.json`, `Cargo.toml`, `tauri.conf.json`, README, pied de page).
+
+
 ## [0.1.1] - 2026-12-14
 
 ### Modifié
