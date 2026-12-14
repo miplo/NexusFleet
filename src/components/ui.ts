@@ -1,5 +1,5 @@
-export const btnPrimary = "rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-dark disabled:opacity-50";
-export const btnGhost = "rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-surface disabled:opacity-50";
+export const btnPrimary = "rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50";
+export const btnGhost = "rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50";
 export const dot: Record<string, string> = { green: "bg-emerald-500", orange: "bg-amber-500", red: "bg-red-500", blue: "bg-slate-400" };
 export const fmtEur = (n: number) => n.toLocaleString("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 export function strVal(v: unknown): string {

@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.3.1] - 2026-12-14
+
+### Ajouté (Refonte ergonomique pleine largeur)
+- **Barre supérieure figée** (`sticky top-0 z-30 w-full`) unique : logo + titre Nexus Fleet, session (Bienvenue · Rôle · Mode actif · Se déconnecter), langue FR/EN et thème Clair/Sombre/Système ; conteneur `h-screen overflow-hidden flex flex-col`, seul le contenu central défile. Layout principal sans contrainte `max-w-*`/`container` (`w-full min-w-0 flex-1`).
+- **Charte `#62a6a7`** sur la colonne de gauche (texte blanc, sections `text-white/80`, actif `bg-slate-900/25` + bordure blanche) ; boutons primaires et onglets actifs harmonisés (`#62a6a7`, survol `#4f8f90`, focus ring `#62a6a7`).
+- **Icône d'application** vectorielle (véhicule connecté, `#62a6a7`/ardoise) générée dans `src-tauri/icons/` (`icon.ico`, `icon.png`, `32x32.png`, `128x128.png`, `128x128@2x.png`, logos Windows/Store) via `scripts/gen-icons.ps1` ; `bundle.icon` renseigné dans `tauri.conf.json`, logo SVG en en-tête (`src/components/Logo.tsx`) et favicon `public/logo.svg`.
+- **Modales CRUD floutées** : composant générique `ModalDialog` (`fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-md`, clic extérieur, bouton ✕, touche Échap, corps défilable) utilisé par tous les formulaires `+ Ajouter / Créer` et `Modifier` des 12 entités HTC, par l'import presse-papier et par la fiche véhicule.
+- **Fiche véhicule unifiée** (`VehicleModal`) à onglets `SPECS` + `COMPTEUR` (tous les champs compteur et specs, dont CNIL/OBD), enregistrement conjoint.
+- **KPIs & graphiques** (`KpiCharts`) : 4 cartes (Total véhicules, KM moyens/véhicule, Disponibilité globale %, Consommation moyenne L/100 km) et 3 graphiques SVG/CSS (répartition par statut, anneau par catégorie avec %, km cumulés par site) sur le Tableau de bord et en tête du Parc Véhicules.
+- **Référentiels** : entrée « Agents & Fournisseurs » dans la colonne de gauche (rubrique Gestion) avec onglets `AGENTS HTC` / `FOURNISSEURS HTC` (consultation, import coller, modales CRUD).
+- Mention « Écriture autorisée » pour les rôles avec droit d'écriture (Admin/FleetManager) ; « Lecture seule » uniquement sinon.
+
+### Modifié
+- Version portée de 0.3.0 à 0.3.1 (`package.json`, `Cargo.toml`, `tauri.conf.json`, README, pied de page). Aucune modification du backend Rust.
+
 ## [0.3.0] - 2026-12-14
 
 ### Ajouté (Interface métier complète HTC)

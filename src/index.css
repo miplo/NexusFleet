@@ -8,11 +8,11 @@
   --color-border: #e2e8f0;
   --color-fg: #0c2b3e;
   --color-muted: #64748b;
-  --color-accent: #62a6a5;
-  --color-accent-dark: #4c8a89;
-  --color-sidebar: #0e2f44;
-  --color-sidebar-hover: #17425f;
-  --color-sidebar-fg: #d9e6ee;
+  --color-accent: #62a6a7;
+  --color-accent-dark: #4f8f90;
+  --color-sidebar: #62a6a7;
+  --color-sidebar-hover: #4f8f90;
+  --color-sidebar-fg: #ffffff;
 }
 
 html.dark {
@@ -28,6 +28,7 @@ html.dark body {
 
 html { color-scheme: light; }
 body { @apply bg-surface text-fg antialiased; font-family: "Segoe UI", system-ui, sans-serif; }
+:focus-visible { outline: 2px solid #62a6a7; outline-offset: 2px; }
 
 @media print {
   .no-print { display: none !important; }

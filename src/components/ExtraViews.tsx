@@ -116,7 +116,7 @@ export function TelemetryView({ ctx, vehicles, records }: { ctx: StoreCtx; vehic
           {vehicles.filter((v) => v.specs).map((v) => <option key={v.specs!.id} value={v.specs!.id}>{v.specs!.immat ?? v.specs!.titre}</option>)}
         </select>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="h-4 w-4 accent-[#62a6a5]" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+          <input type="checkbox" className="h-4 w-4 accent-[#62a6a7]" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
           {t("depot.enabled")}
         </label>
         <input className="rounded-lg border border-border bg-card px-3 py-2 text-sm" placeholder={t("depot.name")} value={depot} onChange={(e) => setDepot(e.target.value)} />
