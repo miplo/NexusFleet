@@ -22,4 +22,4 @@ export const api = {
 export const getReadmeContent = () => invoke<string>("get_readme_content");
 
 export const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
-export { htcSyncStatus, unifiedVehicles } from "../types/fleet-adapter";
+export { fleetSyncStatus, unifiedVehicles } from "../types/fleet-adapter";

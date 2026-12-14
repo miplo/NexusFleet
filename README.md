@@ -2,7 +2,7 @@
 
 Solution open source et souveraine de gestion et suivi de flotte automobile — application desktop Windows (`.exe`), sans abonnement.
 
-**Licence :** GNU AGPL-3.0 (`LICENSE`). **Version :** 0.3.3 (Boutons primaires « + AJOUT … » visibles à côté de « Importer (coller) » **et sous chaque tableau HTC**, colonne **Actions** ✏️/🗑 sur chaque ligne, modales floutées d'édition et de confirmation de suppression sur chaque écran, bouton « ? » ouvrant le présent README). Voir `CDC.md` (§5) et `CHANGELOG.md`.
+**Licence :** GNU AGPL-3.0 (`LICENSE`). **Version :** 0.3.4 (Libellés de rôles traduits partout — « Administrateur », « Gestionnaire de flotte », « Direction », « Agent terrain » — via normalisation des rôles bruts ; CRUD Administrateur/Gestionnaire débloqué sans restriction sur toutes les listes ; suppression du tableau doublon au-dessus des onglets « Carburant & relevés » ; retrait intégral de l'ancienne dénomination des listes, avec correspondance souple des listes SharePoint existantes par titre de base). Voir `CDC.md` (§5) et `CHANGELOG.md`.
 
 ## 3 modes de connexion
 
@@ -10,9 +10,9 @@ Solution open source et souveraine de gestion et suivi de flotte automobile — 
 2. **PostgreSQL (Online)** — connexion directe TLS natif Windows (Schannel), profils sans mot de passe sur disque (mot de passe en Gestionnaire d’identifiants Windows), bouton « Tester la connexion », table `users` créée automatiquement.
 3. **Microsoft 365 / Entra ID** — OAuth 2.0 + PKCE (Public Client / Native Desktop, `http://localhost`), Tenant ID / Client ID / URL SharePoint, jetons en `keyring`, vérification Microsoft Graph (`User.Read`, `Sites.Selected`).
 
-## Modèle de données v0.2.0 (12 listes HTC)
+## Modèle de données v0.2.0 (12 listes FLEET)
 
-Aligned 1:1 sur les listes SharePoint existantes (CDC §5) : 10 listes métier (`COMPTEUR VÉHICULES HTC`, `SPECS VÉHICULES HTC`, `ENTRETIENS VÉHICULES HTC`, `ÉCHÉANCES ET CONTRÔLES HTC`, `RELEVÉS KM HTC`, `CONSOMMATIONS CARB. HTC`, `CARTES CARB. HTC`, `SINISTRES VÉHICULES HTC`, `ÉQUIPEMENTS SÉC. VÉHICULES HTC`, `CONFLITS OUTLOOK HTC`), 2 référentielles (`AGENTS HTC` alias `COMPTEUR AGENTS`, `FOURNISSEURS HTC` alias `PRESTATAIRES HTC`) et les tables techniques `telemetrie_obd` / `pointage_depot` (CNIL).
+Aligned 1:1 sur les listes SharePoint existantes (CDC §5) : 10 listes métier (`COMPTEUR VÉHICULES`, `SPECS VÉHICULES`, `ENTRETIENS VÉHICULES`, `ÉCHÉANCES ET CONTRÔLES`, `RELEVÉS KM`, `CONSOMMATIONS CARBURANT`, `CARTES CARBURANT`, `SINISTRES VÉHICULES`, `ÉQUIPEMENTS SÉCURITÉ VÉHICULES`, `CONFLITS OUTLOOK`), 2 référentielles (`AGENTS` alias `COMPTEUR AGENTS`, `FOURNISSEURS` alias `PRESTATAIRES`) et les tables techniques `telemetrie_obd` / `pointage_depot` (CNIL).
 
 - **Rust :** `src-tauri/src/models.rs` — structs typées + enums `Choix` (valeur inconnue → `Unknown`).
 - **TypeScript :** `src/types/fleet.ts` — miroir strict des modèles.
@@ -21,7 +21,7 @@ Aligned 1:1 sur les listes SharePoint existantes (CDC §5) : 10 listes métier (
 
 ## CRUD unitaire (modales floutées)
 
-Sur chaque liste HTC et **chaque écran**, le bouton primaire explicite **« + AJOUT … »** (libellé selon l'onglet actif : véhicule, spécification, entretien, fournisseur, contrôle, équipement sécurité, relevé km, carte carburant, consommation, sinistre, conflit Outlook, agent) est placé **à côté de « Importer (coller) » ET juste sous le tableau** concerné. Le clic ouvre une **modale centrée avec flou d'arrière-plan** (`fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-md`, fermeture Échap ou clic extérieur) contenant tous les champs CDC de l'entité ; la soumission appelle `htc_upsert_cmd` → `FleetDataStore::htc_upsert` (Local / PostgreSQL / Microsoft Lists), ferme la modale, affiche « Enregistré ✓ » et recharge immédiatement tableaux, KPIs et graphiques. Pour les véhicules, « + AJOUT VÉHICULE » ouvre la **fiche unifiée en sections empilées SPECS + COMPTEUR** créant simultanément la ligne `SPECS VÉHICULES HTC` et sa ligne liée `COMPTEUR VÉHICULES HTC`. Chaque ligne de tableau dispose d'une colonne **Actions** : **✏️ Modifier** (même modale pré-remplie) et **🗑 Supprimer** ouvrant une **modale de confirmation floutée** rappelant le libellé de l'élément et précisant que la suppression est définitive et irréversible (« Annuler » / « Confirmer la suppression » rouge → `htc_delete_cmd`). La mention « Lecture seule » n'est plus affichée pour les rôles `Admin` et `FleetManager`.
+Sur chaque liste FLEET et **chaque écran**, le bouton primaire explicite **« + AJOUT … »** (libellé selon l'onglet actif : véhicule, spécification, entretien, fournisseur, contrôle, équipement sécurité, relevé km, carte carburant, consommation, sinistre, conflit Outlook, agent) est placé **à côté de « Importer (coller) » ET juste sous le tableau** concerné. Le clic ouvre une **modale centrée avec flou d'arrière-plan** (`fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-md`, fermeture Échap ou clic extérieur) contenant tous les champs CDC de l'entité ; la soumission appelle `fleet_upsert_cmd` → `FleetDataStore::fleet_upsert` (Local / PostgreSQL / Microsoft Lists), ferme la modale, affiche « Enregistré ✓ » et recharge immédiatement tableaux, KPIs et graphiques. Pour les véhicules, « + AJOUT VÉHICULE » ouvre la **fiche unifiée en sections empilées SPECS + COMPTEUR** créant simultanément la ligne `SPECS VÉHICULES` et sa ligne liée `COMPTEUR VÉHICULES`. Chaque ligne de tableau dispose d'une colonne **Actions** : **✏️ Modifier** (même modale pré-remplie) et **🗑 Supprimer** ouvrant une **modale de confirmation floutée** rappelant le libellé de l'élément et précisant que la suppression est définitive et irréversible (« Annuler » / « Confirmer la suppression » rouge → `fleet_delete_cmd`). La mention « Lecture seule » n'est plus affichée pour les rôles `Admin` et `FleetManager`.
 
 ## Aide « ? » (README embarqué)
 

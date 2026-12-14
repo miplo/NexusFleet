@@ -11,6 +11,7 @@ import Workspace from "./components/Workspace";
 import ReadmeModal from "./components/ReadmeModal";
 import Logo from "./components/Logo";
 import type { StoreCtx } from "./types/fleet-adapter";
+import { normalizeRole } from "./types/fleet-adapter";
 
 type Mode = "local" | "postgres" | "entra";
 const emptyProfile = (): ConnectionProfile => ({ id: "default", name: "default", kind: "postgres", host: "localhost", port: 5432, database: "nexusfleet", username: "postgres", sslMode: "require", tenantId: null, clientId: null, siteUrl: null });
@@ -45,7 +46,7 @@ export default function App() {
           {session && (
             <div className="no-print flex items-center gap-2 text-sm">
               <span className="hidden lg:inline">{t("session.welcome")}, <strong>{session.username}</strong></span>
-              <span className="hidden rounded-full bg-white/20 px-2.5 py-1 text-xs font-medium md:inline">{t("session.role")}: {t(`roles.${session.role}`)}</span>
+              <span className="hidden rounded-full bg-white/20 px-2.5 py-1 text-xs font-medium md:inline">{t("session.role")}: {t(`roles.${normalizeRole(session.role) ?? session.role}`)}</span>
               <span className="hidden rounded-full bg-white/20 px-2.5 py-1 text-xs font-medium md:inline">{t("status.modeActive")}: {session.mode}</span>
               <button onClick={() => setSession(null)} className="rounded-lg bg-slate-900/25 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-900/40 focus-visible:ring-2 focus-visible:ring-white">{t("common.logout")}</button>
             </div>
@@ -71,7 +72,7 @@ export default function App() {
       <main className="w-full min-w-0 flex-1 overflow-y-auto">
         {session ? (
           <div className="flex h-full w-full min-w-0 flex-col">
-            {session.role === "Admin" && session.mode === "local" && <div className="px-4 pt-4"><AdminUsers actorId={session.userId} onError={setError} /></div>}
+            {normalizeRole(session.role) === "Admin" && session.mode === "local" && <div className="px-4 pt-4"><AdminUsers actorId={session.userId} onError={setError} /></div>}
             <Workspace ctx={ctx} />
           </div>
         ) : (
@@ -91,7 +92,7 @@ export default function App() {
           </div>
         )}
       </main>
-      <footer className="border-t border-border px-6 py-2 text-sm text-muted">{t("app.name")} v0.3.3 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</footer>
+      <footer className="border-t border-border px-6 py-2 text-sm text-muted">{t("app.name")} v0.3.4 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</footer>
     </div>
   );
 }

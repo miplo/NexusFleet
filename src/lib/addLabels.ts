@@ -1,7 +1,7 @@
-import type { HtcListKey } from "../types/fleet";
+import type { FleetListKey } from "../types/fleet";
 
-/** Libellés explicites des boutons « + AJOUT … » par liste HTC (CDC V0.3.3). */
-export const ADD_LABEL_KEYS: Record<HtcListKey, string> = {
+/** Libellés explicites des boutons « + AJOUT … » par liste FLEET (CDC V0.3.3). */
+export const ADD_LABEL_KEYS: Record<FleetListKey, string> = {
   compteur: "add.compteur",
   specs: "add.specs",
   entretiens: "add.entretiens",
@@ -17,7 +17,7 @@ export const ADD_LABEL_KEYS: Record<HtcListKey, string> = {
 };
 
 /** Libellé « + AJOUT … » FR par défaut (repli si la clé i18n est absente). */
-export const ADD_LABELS_FR: Record<HtcListKey, string> = {
+export const ADD_LABELS_FR: Record<FleetListKey, string> = {
   compteur: "+ AJOUT VÉHICULE",
   specs: "+ AJOUT SPÉCIFICATION",
   entretiens: "+ AJOUT ENTRETIEN",
@@ -32,4 +32,4 @@ export const ADD_LABELS_FR: Record<HtcListKey, string> = {
   fournisseurs: "+ AJOUT FOURNISSEUR",
 };
 
-export const addLabel = (key: HtcListKey): string => ADD_LABELS_FR[key];
+export const addLabel = (key: FleetListKey): string => ADD_LABELS_FR[key];

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { ADD_LABEL_KEYS, ADD_LABELS_FR } from "./addLabels";
-import type { HtcListKey } from "../types/fleet";
+import type { FleetListKey } from "../types/fleet";
 import frRaw from "../locales/fr.json?raw";
 import enRaw from "../locales/en.json?raw";
 
-const KEYS: HtcListKey[] = [
+const KEYS: FleetListKey[] = [
   "compteur", "specs", "entretiens", "echeances", "relevesKm", "consommationsCarb",
   "cartesCarb", "sinistres", "equipementsSec", "conflitsOutlook", "agents", "fournisseurs",
 ];
@@ -16,7 +16,7 @@ const get = (obj: Json, topic: string, field: string): unknown => {
 };
 
 describe("libellés « + AJOUT … » (CDC V0.3.3)", () => {
-  it("couvre les 12 listes HTC avec des libellés explicites en FR", () => {
+  it("couvre les 12 listes FLEET avec des libellés explicites en FR", () => {
     for (const k of KEYS) {
       expect(ADD_LABEL_KEYS[k]).toBe(`add.${k}`);
       expect(ADD_LABELS_FR[k]).toMatch(/^\+\s/);

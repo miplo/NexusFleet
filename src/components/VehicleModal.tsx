@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { listDef, type FieldDef } from "../lib/schemas";
-import { errMsg, htcUpsert, roleCanWrite, type StoreCtx } from "../types/fleet-adapter";
+import { errMsg, fleetUpsert, roleCanWrite, type StoreCtx } from "../types/fleet-adapter";
 import { CrudForm } from "./CrudForm";
 import ModalDialog from "./ModalDialog";
 import type { Row } from "./CrudTable";
@@ -25,10 +25,10 @@ export default function VehicleModal({ ctx, compteur, specs, lookupOptions, onCl
     try {
       const specRow = { ...sVal };
       if (cVal.refId) specRow.refVehiculeCompteurId = cVal.refId;
-      const savedSpec = await htcUpsert(ctx, "specs", specRow);
+      const savedSpec = await fleetUpsert(ctx, "specs", specRow);
       const specId = String(savedSpec.id ?? specRow.id ?? specs?.id ?? "");
       const compRow = { ...cVal, vehiculeSpecId: specId || cVal.vehiculeSpecId };
-      await htcUpsert(ctx, "compteur", compRow);
+      await fleetUpsert(ctx, "compteur", compRow);
       if (onSaved) onSaved(); else onChanged?.();
       onClose();
     } catch (e) { setError(errMsg(e)); } finally { setBusy(false); }

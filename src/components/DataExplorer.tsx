@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { htcSyncStatus, unifiedVehicles, errMsg, type ListSyncStatus, type UnifiedVehicle } from "../types/fleet-adapter";
+import { fleetSyncStatus, unifiedVehicles, errMsg, type ListSyncStatus, type UnifiedVehicle } from "../types/fleet-adapter";
 import type { ConnectionProfile } from "../lib/api";
 
 export default function DataExplorer({ mode, profile }: { mode: string; profile: ConnectionProfile | null }) {
@@ -12,7 +12,7 @@ export default function DataExplorer({ mode, profile }: { mode: string; profile:
   const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
-      const [s, v] = await Promise.all([htcSyncStatus(mode, profile), unifiedVehicles(mode, profile)]);
+      const [s, v] = await Promise.all([fleetSyncStatus(mode, profile), unifiedVehicles(mode, profile)]);
       setStatus(s); setVehicles(v);
     } catch (e) { setError(errMsg(e)); } finally { setLoading(false); }
   }, [mode, profile]);

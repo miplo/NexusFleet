@@ -300,56 +300,56 @@ Déclenchement d'une alerte critique immédiate (bandeau rouge in-app + notifica
 
 ---
 
-## 5. MODÈLE DE DOMAINE UNIFIÉ v0.2.0 — LISTES SHAREPOINT HTC EXISTANTES
+## 5. MODÈLE DE DOMAINE UNIFIÉ v0.2.0 — LISTES SHAREPOINT FLEET EXISTANTES
 
-Le schéma réel des listes SharePoint HTC est la référence métier. Nexus Fleet l'aligne en
-**1:1** sur les 3 backends (`FleetDataStore::htc_list` / `htc_upsert` / `htc_delete`,
-`htc_sync_status`, `unified_vehicles`) : SQLite AES-256-GCM (coffre `nexusfleet.nxdb`),
+Le schéma réel des listes SharePoint FLEET est la référence métier. Nexus Fleet l'aligne en
+**1:1** sur les 3 backends (`FleetDataStore::fleet_list` / `fleet_upsert` / `fleet_delete`,
+`fleet_sync_status`, `unified_vehicles`) : SQLite AES-256-GCM (coffre `nexusfleet.nxdb`),
 PostgreSQL TLS Schannel, et Microsoft Graph API (Microsoft Lists).
 
 ### 5.1 Listes métier (10) + référentielles (2) + tables techniques (2)
 
 | Clé trait | Titre SharePoint | Modèle Rust / TS |
 | :--- | :--- | :--- |
-| `compteur` | `COMPTEUR VÉHICULES HTC` | `CompteurVehiculeHtc` |
-| `specs` | `SPECS VÉHICULES HTC` | `SpecsVehiculeHtc` |
-| `entretiens` | `ENTRETIENS VÉHICULES HTC` | `EntretienVehiculeHtc` |
-| `echeances` | `ÉCHÉANCES ET CONTRÔLES HTC` | `EcheanceControleHtc` |
-| `relevesKm` | `RELEVÉS KM HTC` | `ReleveKmHtc` |
-| `consommationsCarb` | `CONSOMMATIONS CARB. HTC` | `ConsommationCarbHtc` |
-| `cartesCarb` | `CARTES CARB. HTC` | `CarteCarbHtc` |
-| `sinistres` | `SINISTRES VÉHICULES HTC` | `SinistreVehiculeHtc` |
-| `equipementsSec` | `ÉQUIPEMENTS SÉC. VÉHICULES HTC` | `EquipementSecVehiculeHtc` |
-| `conflitsOutlook` | `CONFLITS OUTLOOK HTC` | `ConflitOutlookHtc` |
-| `agents` | `AGENTS HTC` (alias `COMPTEUR AGENTS`) | `AgentHtc` |
-| `fournisseurs` | `FOURNISSEURS HTC` (alias `PRESTATAIRES HTC`) | `FournisseurHtc` |
+| `compteur` | `COMPTEUR VÉHICULES` | `CompteurVehicule` |
+| `specs` | `SPECS VÉHICULES` | `SpecsVehicule` |
+| `entretiens` | `ENTRETIENS VÉHICULES` | `EntretienVehicule` |
+| `echeances` | `ÉCHÉANCES ET CONTRÔLES` | `EcheanceControle` |
+| `relevesKm` | `RELEVÉS KM` | `ReleveKm` |
+| `consommationsCarb` | `CONSOMMATIONS CARBURANT` | `ConsommationCarb` |
+| `cartesCarb` | `CARTES CARBURANT` | `CarteCarb` |
+| `sinistres` | `SINISTRES VÉHICULES` | `SinistreVehicule` |
+| `equipementsSec` | `ÉQUIPEMENTS SÉCURITÉ VÉHICULES` | `EquipementSecVehicule` |
+| `conflitsOutlook` | `CONFLITS OUTLOOK` | `ConflitOutlook` |
+| `agents` | `AGENTS` (alias `COMPTEUR AGENTS`) | `Agent` |
+| `fournisseurs` | `FOURNISSEURS` (alias `PRESTATAIRES`) | `Fournisseur` |
 | (technique) | table `telemetrie_obd` | `TelemetryObdRecord` (OBD, coupe-circuit CNIL `cnil_suppressed`) |
 | (technique) | table `pointage_depot` | `DepotCheckinRecord` (badge/QR, horodatage + dépôt/véhicule uniquement, zéro géolocalisation agent) |
 
 ### 5.2 Valeurs de colonnes `Choix` (enums fortement typés)
 
-- `CompteurVehiculeHtc.service` : Rando, Chantier insertion, OM, Bâtiment Noël, Bâtiment Hervé, Jeunesse - RPE2, Général, Jeunesse - Tupac, Jeunesse - Laurent.
-- `CompteurVehiculeHtc.budget` : Budget général, Rando, Chantier insertion, OM, Voirie, RPE 2, Jeunesse.
-- `SpecsVehiculeHtc.categorie` : Véhicule de moins de 3T5, Véhicule de plus de 3T5, Remorques & semi-remorques, Engins immatriculés ou non.
-- `SpecsVehiculeHtc.energie` : Essence, Diesel, Électrique, Hybride, Autre (GPL…).
-- `SpecsVehiculeHtc.genre` : VP, CTTE, Engin de chantier, Camion, Remorque, Tracteur, TRA.
-- `SpecsVehiculeHtc.type_vehicule` : 4x4, Minibus, Utilitaire, Tractopelle, Camion benne, BOM, Pelle à pneu, Porte engin, Remorque, Plateau, Comptacteur/rouleau, Broyeur, Tracteur agricole, Tracteur fauchage, Chenillette/dameuse.
-- `SpecsVehiculeHtc.statut` : En circulation, Immobilisé, Hors Service/Panne, Vendu ; `mode_acquisition` : Achat comptant, Leasing, Contrat entretien, Occasion.
-- Extensions `SpecsVehiculeHtc` : `obd_device_id`, `cnil_geo_enabled`, `service_hours_start`, `service_hours_end` (CNIL/OBD).
-- `EntretienVehiculeHtc.type_intervention` : Préventif, Curatif.
-- `EcheanceControleHtc.type_controle` : CT, Mines, VGP, Hayon, Tachygraphe.
-- `ReleveKmHtc.source` : Manuelle, Réservation, Entretien, Carburant.
-- `CarteCarbHtc.types_carb` : Essence, Gasoil, GNR, GPL.
-- `SinistreVehiculeHtc.statut_dossier` : Ouvert, En cours, Clos.
-- `ConflitOutlookHtc.origine` : Entretien programmé, Immobilisation / Panne, Prolongation garage ; `statut_conflit` : À traiter, Agent notifié, Résolu.
+- `CompteurVehicule.service` : Rando, Chantier insertion, OM, Bâtiment Noël, Bâtiment Hervé, Jeunesse - RPE2, Général, Jeunesse - Tupac, Jeunesse - Laurent.
+- `CompteurVehicule.budget` : Budget général, Rando, Chantier insertion, OM, Voirie, RPE 2, Jeunesse.
+- `SpecsVehicule.categorie` : Véhicule de moins de 3T5, Véhicule de plus de 3T5, Remorques & semi-remorques, Engins immatriculés ou non.
+- `SpecsVehicule.energie` : Essence, Diesel, Électrique, Hybride, Autre (GPL…).
+- `SpecsVehicule.genre` : VP, CTTE, Engin de chantier, Camion, Remorque, Tracteur, TRA.
+- `SpecsVehicule.type_vehicule` : 4x4, Minibus, Utilitaire, Tractopelle, Camion benne, BOM, Pelle à pneu, Porte engin, Remorque, Plateau, Comptacteur/rouleau, Broyeur, Tracteur agricole, Tracteur fauchage, Chenillette/dameuse.
+- `SpecsVehicule.statut` : En circulation, Immobilisé, Hors Service/Panne, Vendu ; `mode_acquisition` : Achat comptant, Leasing, Contrat entretien, Occasion.
+- Extensions `SpecsVehicule` : `obd_device_id`, `cnil_geo_enabled`, `service_hours_start`, `service_hours_end` (CNIL/OBD).
+- `EntretienVehicule.type_intervention` : Préventif, Curatif.
+- `EcheanceControle.type_controle` : CT, Mines, VGP, Hayon, Tachygraphe.
+- `ReleveKm.source` : Manuelle, Réservation, Entretien, Carburant.
+- `CarteCarb.types_carb` : Essence, Gasoil, GNR, GPL.
+- `SinistreVehicule.statut_dossier` : Ouvert, En cours, Clos.
+- `ConflitOutlook.origine` : Entretien programmé, Immobilisation / Panne, Prolongation garage ; `statut_conflit` : À traiter, Agent notifié, Résolu.
 
 Toute valeur `Choix` inconnue est désérialisée en `Unknown` (serde `#[serde(other)]`) pour ne jamais bloquer la lecture d'une liste réelle.
 
 ### 5.3 Connecteur Microsoft Lists (`graph_lists_store.rs`)
 
-Découverte dynamique par titre sur le site configuré (`GET /sites/{site-id}/lists`, comparaison normalisée insensible à la casse, alias `COMPTEUR AGENTS` / `PRESTATAIRES HTC`), lecture des colonnes (`GET /lists/{list-id}/columns`) pour mapper `internalName` (ex. `Ref_x0020ID`, Lookup `…Id` → `LookupValue`), lecture/écriture `$expand=fields` avec pagination `@odata.nextLink`, concurrence `If-Match` / `ETag` sur PATCH, et cache mémoire des référentiels `AGENTS HTC` / `FOURNISSEURS HTC`. En mode Entra ID, la vue diagnostic affiche directement les compteurs réels SharePoint dès la connexion.
+Découverte dynamique par titre sur le site configuré (`GET /sites/{site-id}/lists`, comparaison normalisée insensible à la casse, alias `COMPTEUR AGENTS` / `PRESTATAIRES`), lecture des colonnes (`GET /lists/{list-id}/columns`) pour mapper `internalName` (ex. `Ref_x0020ID`, Lookup `…Id` → `LookupValue`), lecture/écriture `$expand=fields` avec pagination `@odata.nextLink`, concurrence `If-Match` / `ETag` sur PATCH, et cache mémoire des référentiels `AGENTS` / `FOURNISSEURS`. En mode Entra ID, la vue diagnostic affiche directement les compteurs réels SharePoint dès la connexion.
 
 ### 5.4 Vue explorateur & diagnostic
 
-Après connexion, la vue affiche l'état de synchronisation des 12 listes (nombre d'éléments **chargés** par liste depuis SQLite, PostgreSQL ou Microsoft Lists, avec message d'erreur par liste) et le parc unifié `COMPTEUR VÉHICULES HTC` croisé avec `SPECS VÉHICULES HTC` (`vehiculeSpecId` puis `refVehiculeCompteurId`).
+Après connexion, la vue affiche l'état de synchronisation des 12 listes (nombre d'éléments **chargés** par liste depuis SQLite, PostgreSQL ou Microsoft Lists, avec message d'erreur par liste) et le parc unifié `COMPTEUR VÉHICULES` croisé avec `SPECS VÉHICULES` (`vehiculeSpecId` puis `refVehiculeCompteurId`).
 

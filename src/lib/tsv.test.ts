@@ -5,7 +5,7 @@ import { listDef } from "./schemas";
 const lookups: LookupProvider = {
   specsByImmat: (l) => (l.replace(/-/g, "").toUpperCase() === "AB123CD" ? "spec-1" : null),
   compteurByRef: (l) => (l === "CPT-1" ? "cpt-1" : null),
-  byList: (list, l) => (list === "fournisseurs" && l === "Garage HTC" ? "fourn-1" : list === "agents" && l === "Dupont Jean" ? "agent-1" : null),
+  byList: (list, l) => (list === "fournisseurs" && l === "Garage FLEET" ? "fourn-1" : list === "agents" && l === "Dupont Jean" ? "agent-1" : null),
 };
 
 describe("parseTsvGrid", () => {
@@ -58,7 +58,7 @@ describe("mapping + import", () => {
   });
   it("résout les lookups par immat/libellé et valide les lignes", () => {
     const grid: string[][] = [
-      ["x", "AB-123-CD", "14/12/2026", "Garage HTC", "1 200,50 €", "curatif"],
+      ["x", "AB-123-CD", "14/12/2026", "Garage FLEET", "1 200,50 €", "curatif"],
       ["y", "ZZ-999-ZZ", "32/01/2026", "Inconnu", "abc", "Bizarre"],
     ];
     const map = autoMapColumns(entretiens, null, 6);

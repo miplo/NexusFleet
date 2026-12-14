@@ -1,12 +1,34 @@
 use crate::entra;
-use crate::models::{AppError, AppResult, AuthSession, ConnectionProfile, HTC_LISTS, User};
+use crate::models::{AppError, AppResult, AuthSession, ConnectionProfile, FLEET_LISTS, User};
 use crate::security;
 use crate::store::{BoxFuture, FleetDataStore};
 use std::collections::HashMap;
 use std::sync::Mutex;
 
 fn norm_title(s: &str) -> String { s.trim().to_uppercase() }
-fn list_title_for_key(key: &str) -> Option<&'static str> { HTC_LISTS.iter().find(|(k, _)| *k == key).map(|(_, t)| *t) }
+fn list_title_for_key(key: &str) -> Option<&'static str> { FLEET_LISTS.iter().find(|(k, _)| *k == key).map(|(_, t)| *t) }
+// Correspondance souple : le titre SharePoint existant peut porter un suffixe
+// (ex. l'ancien suffixe de 3 lettres) ou non — on compare le préfixe de base
+// normalisé, sans aucune référence codée en dur à ce suffixe.
+fn matches_base_title(display: &str, base: &str) -> bool {
+    let d = norm_title(display);
+    let b = norm_title(base);
+    d == b || d.starts_with(&b)
+}
+fn legacy_stem(display: &str) -> String {
+    // Retire un éventuel suffixe final de 3 lettres (ancienne dénomination)
+    // pour retrouver le titre de base, quel que soit son contenu.
+    let d = display.trim();
+    let words: Vec<&str> = d.split_whitespace().collect();
+    if words.len() > 1 {
+        if let Some(last) = words.last() {
+            if last.chars().count() == 3 && last.chars().all(|c| c.is_alphabetic()) {
+                return words[..words.len() - 1].join(" ");
+            }
+        }
+    }
+    d.to_string()
+}
 fn cache_find(cache: &HashMap<String, Vec<serde_json::Value>>, key: &str) -> Option<Vec<serde_json::Value>> { cache.get(key).cloned() }
 
 pub struct GraphListsStore {
@@ -42,9 +64,9 @@ impl GraphListsStore {
         if let Some(arr) = body["value"].as_array() {
             for item in arr {
                 if let (Some(id), Some(name)) = (item["id"].as_str(), item["displayName"].as_str().or_else(|| item["name"].as_str())) {
-                    for (key, title) in HTC_LISTS { if norm_title(title) == norm_title(name) { map.insert(key.to_string(), id.to_string()); } }
+                    for (key, title) in FLEET_LISTS { if matches_base_title(name, title) || matches_base_title(&legacy_stem(name), title) { map.insert(key.to_string(), id.to_string()); } }
                     if norm_title(name) == "COMPTEUR AGENTS" { map.entry("agents".to_string()).or_insert_with(|| id.to_string()); }
-                    if norm_title(name) == "PRESTATAIRES HTC" { map.entry("fournisseurs".to_string()).or_insert_with(|| id.to_string()); }
+                    if norm_title(name) == "PRESTATAIRES" { map.entry("fournisseurs".to_string()).or_insert_with(|| id.to_string()); }
                 }
             }
         }
@@ -120,7 +142,7 @@ impl FleetDataStore for GraphListsStore {
     fn authenticate_local(&self, _u: &str, _p: &str) -> AppResult<AuthSession> { Err(AppError::Message("entra: authentification SSO OAuth2/PKCE".into())) }
     fn set_user_active(&self, _a: &User, _t: &str, _b: bool) -> AppResult<()> { Err(AppError::Message("entra: set_user_active non applicable".into())) }
     fn count_users(&self) -> AppResult<usize> { Ok(0) }
-    fn htc_list<'a>(&'a self, key: &'a str) -> BoxFuture<'a, AppResult<Vec<serde_json::Value>>> {
+    fn fleet_list<'a>(&'a self, key: &'a str) -> BoxFuture<'a, AppResult<Vec<serde_json::Value>>> {
         Box::pin(async move {
                 if matches!(key, "agents" | "fournisseurs") {
                 { let g = self.cache.lock().map_err(|_| AppError::Message("lock".into()))?; if let Some(cached) = cache_find(&g, key) { return Ok(cached); } }
@@ -135,7 +157,7 @@ impl FleetDataStore for GraphListsStore {
             Ok(mapped)
         })
     }
-    fn htc_upsert<'a>(&'a self, key: &'a str, value: serde_json::Value) -> BoxFuture<'a, AppResult<serde_json::Value>> {
+    fn fleet_upsert<'a>(&'a self, key: &'a str, value: serde_json::Value) -> BoxFuture<'a, AppResult<serde_json::Value>> {
         Box::pin(async move {
             let token = self.token().await?;
             self.discover(&token).await?;
@@ -158,7 +180,7 @@ impl FleetDataStore for GraphListsStore {
             Ok(self.map_fields(key, &[created]).into_iter().next().unwrap_or(value))
         })
     }
-    fn htc_delete<'a>(&'a self, key: &'a str, id: &'a str) -> BoxFuture<'a, AppResult<()>> {
+    fn fleet_delete<'a>(&'a self, key: &'a str, id: &'a str) -> BoxFuture<'a, AppResult<()>> {
         Box::pin(async move {
             let token = self.token().await?;
             self.discover(&token).await?;
@@ -175,7 +197,11 @@ mod tests {
     use super::*;
     #[test]
     fn title_norm_and_lookup() {
-        assert_eq!(norm_title("  agents htc "), "AGENTS HTC");
+        assert_eq!(norm_title("  agents  "), "AGENTS");
+        // Correspondance souple : titre de base seul ou suffixe hérité ignoré.
+        assert!(matches_base_title("AGENTS", "AGENTS"));
+        assert!(matches_base_title("agents xyz", "AGENTS"));
+        assert_eq!(legacy_stem("AGENTS XYZ"), "AGENTS");
         let s = GraphListsStore::new(ConnectionProfile { id: "t".into(), name: "t".into(), kind: "entra".into(), host: None, port: None, database: None, username: None, ssl_mode: None, tenant_id: None, client_id: None, site_url: Some("https://x.sharepoint.com/sites/H".to_string()) });
         let item = serde_json::json!({"id":"42","eTag":"\"3\"","fields":{"Title":"Vehicule A","VehiculeSpecId":{"LookupId":7,"LookupValue":"SPEC-7"},"Statut":"En circulation"}});
         let mapped = s.map_fields("specs", &[item]);

@@ -1,6 +1,6 @@
 [package]
 name = "nexus-fleet"
-version = "0.3.3"
+version = "0.3.4"
 edition = "2021"
 license = "AGPL-3.0-or-later"
 description = "Nexus Fleet - Gestion souveraine de flotte automobile (Tauri v2)"
