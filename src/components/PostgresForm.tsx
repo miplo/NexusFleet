@@ -2,13 +2,23 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, type ConnectionProfile } from "../lib/api";
 
-export default function PostgresForm({ profile, setProfile, onInfo, onError }: {
+export default function PostgresForm({ profile, setProfile, onInfo, onError, onSession }: {
   profile: ConnectionProfile; setProfile: (p: ConnectionProfile) => void; onInfo: (m: string) => void; onError: (m: string) => void;
+  onSession?: (s: import("../lib/api").AuthSession) => void;
 }) {
   const { t } = useTranslation();
   const [password, setPassword] = useState("");
   const [save, setSave] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [role, setRole] = useState<import("../lib/api").Role>("FleetManager");
+  const openWorkspace = async () => {
+    setBusy(true); onError("");
+    try {
+      await api.testPostgres(profile, password || undefined);
+      if (save && password) await api.savePostgresPassword(profile, password);
+      onSession?.({ userId: "postgres", username: profile.username ?? "postgres", role, mode: "postgres", issuedAt: new Date().toISOString(), expiresAt: "" });
+    } catch (e) { onError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+  };
   const cls = "rounded-lg border border-border bg-transparent px-3 py-2";
   const test = async () => {
     setBusy(true); onError("");
@@ -33,6 +43,14 @@ export default function PostgresForm({ profile, setProfile, onInfo, onError }: {
       </div>
       <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} />{t("postgres.savePassword")}</label>
       <button disabled={busy} onClick={test} className="mt-4 rounded-lg bg-accent px-5 py-2 font-medium text-white disabled:opacity-50">{busy ? t("common.loading") : t("common.test")}</button>
+      {onSession && (
+        <span className="mt-4 ml-3 inline-flex items-center gap-2">
+          <select className={cls} value={role} onChange={(e) => setRole(e.target.value as import("../lib/api").Role)}>
+            {(["Admin", "FleetManager", "Direction", "FieldAgent"] as const).map((r) => <option key={r} value={r}>{t(`roles.${r}`)}</option>)}
+          </select>
+          <button disabled={busy} onClick={() => void openWorkspace()} className="rounded-lg border border-border px-5 py-2 font-medium">{t("common.openWorkspace")}</button>
+        </span>
+      )}
     </section>
   );
 }

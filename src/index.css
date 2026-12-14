@@ -3,14 +3,33 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-surface: light-dark(#f8fafc, #0f172a);
-  --color-card: light-dark(#ffffff, #1e293b);
-  --color-border: light-dark(#e2e8f0, #334155);
-  --color-fg: light-dark(#0f172a, #f1f5f9);
-  --color-muted: light-dark(#64748b, #94a3b8);
-  --color-accent: #2563eb;
+  --color-surface: #edf1f4;
+  --color-card: #ffffff;
+  --color-border: #e2e8f0;
+  --color-fg: #0c2b3e;
+  --color-muted: #64748b;
+  --color-accent: #62a6a5;
+  --color-accent-dark: #4c8a89;
+  --color-sidebar: #0e2f44;
+  --color-sidebar-hover: #17425f;
+  --color-sidebar-fg: #d9e6ee;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+html.dark body {
+  --color-surface: #0f1c26;
+  --color-card: #1b303f;
+  --color-border: #2f4b5e;
+  --color-fg: #e6f1f7;
+  --color-muted: #93a9ba;
 }
 
 html { color-scheme: light; }
-html.dark { color-scheme: dark; }
-body { @apply bg-surface text-fg antialiased; }
+body { @apply bg-surface text-fg antialiased; font-family: "Segoe UI", system-ui, sans-serif; }
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: #fff; }
+}
