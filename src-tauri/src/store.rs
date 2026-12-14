@@ -42,7 +42,7 @@ pub fn vault_path() -> PathBuf {
     let base = std::env::var("APPDATA")
         .map(PathBuf::from)
         .unwrap_or_else(|_| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
-    base.join("NexusCars").join("nexuscars.nxdb")
+    base.join("Nexus Fleet").join("nexusfleet.nxdb")
 }
 
 pub fn make_session(user: &User, mode: &str) -> AuthSession {

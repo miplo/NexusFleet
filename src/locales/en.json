@@ -1,9 +1,9 @@
 {
-  "app": { "name": "NexusCars", "tagline": "Sovereign vehicle fleet management" },
+  "app": { "name": "Nexus Fleet", "tagline": "Sovereign vehicle fleet management" },
   "theme": { "light": "Light", "dark": "Dark", "system": "System", "label": "Theme" },
   "lang": { "label": "Language", "fr": "Français", "en": "English" },
   "modes": {
-    "local": { "title": "Local vault encrypted AES-256", "desc": "Offline mode, embedded SQLite persisted in encrypted vault nexuscars.nxdb. No server required." },
+    "local": { "title": "Local vault encrypted AES-256", "desc": "Offline mode, embedded SQLite persisted in encrypted vault nexusfleet.nxdb. No server required." },
     "postgres": { "title": "PostgreSQL server over TLS", "desc": "Direct connection via native Windows TLS (Schannel). Password stored in Credential Manager, never on disk." },
     "entra": { "title": "Microsoft Entra ID / Lists", "desc": "SSO OAuth 2.0 + PKCE, tokens in Credential Manager, verified via Microsoft Graph (User.Read, Sites.Selected)." }
   },

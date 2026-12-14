@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    nexuscars_lib::run()
+    nexus_fleet_lib::run()
 }

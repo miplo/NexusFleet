@@ -6,7 +6,7 @@ pub fn build_config(p: &ConnectionProfile, password: Option<&str>) -> AppResult<
     let mut cfg = Config::new();
     cfg.host(p.host.as_deref().unwrap_or("localhost"));
     cfg.port(p.port.unwrap_or(5432));
-    cfg.dbname(p.database.as_deref().unwrap_or("nexuscars"));
+    cfg.dbname(p.database.as_deref().unwrap_or("nexusfleet"));
     cfg.user(p.username.as_deref().unwrap_or("postgres"));
     if let Some(pw) = password { cfg.password(pw); }
     // TLS handled by caller via native-tls connector when ssl_mode != disable.

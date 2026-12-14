@@ -1,12 +1,12 @@
-﻿[package]
-name = "nexuscars"
-version = "0.1.0"
+[package]
+name = "nexus-fleet"
+version = "0.1.1"
 edition = "2021"
 license = "AGPL-3.0-or-later"
-description = "NexusCars - Gestion souveraine de flotte automobile (Tauri v2)"
+description = "Nexus Fleet - Gestion souveraine de flotte automobile (Tauri v2)"
 
 [lib]
-name = "nexuscars_lib"
+name = "nexus_fleet_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

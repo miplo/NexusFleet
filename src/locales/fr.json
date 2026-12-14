@@ -1,9 +1,9 @@
 {
-  "app": { "name": "NexusCars", "tagline": "Gestion souveraine de flotte automobile" },
+  "app": { "name": "Nexus Fleet", "tagline": "Gestion souveraine de flotte automobile" },
   "theme": { "light": "Clair", "dark": "Sombre", "system": "Système", "label": "Thème" },
   "lang": { "label": "Langue", "fr": "Français", "en": "English" },
   "modes": {
-    "local": { "title": "Coffre Local chiffré AES-256", "desc": "Mode hors-ligne, SQLite embarqué persisté en coffre chiffré nexuscars.nxdb. Aucun serveur requis." },
+    "local": { "title": "Coffre Local chiffré AES-256", "desc": "Mode hors-ligne, SQLite embarqué persisté en coffre chiffré nexusfleet.nxdb. Aucun serveur requis." },
     "postgres": { "title": "Serveur PostgreSQL TLS", "desc": "Connexion directe via TLS natif Windows (Schannel). Mot de passe stocké dans le Gestionnaire d’identifiants, jamais sur disque." },
     "entra": { "title": "Microsoft Entra ID / Lists", "desc": "SSO OAuth 2.0 + PKCE, jetons dans le Gestionnaire d’identifiants, vérification via Microsoft Graph (User.Read, Sites.Selected)." }
   },
