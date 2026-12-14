@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.5] - 2026-12-14
+
+### Corrigé / Ajouté (Suppression du bandeau RBAC permanent + vraie page Administration)
+- **Bandeau permanent supprimé** : le bloc « Administration des utilisateurs (RBAC) » qui s'affichait en permanence tout en haut de la zone centrale (au-dessus de toutes les vues) est intégralement retiré de `App.tsx`. Aucune vue métier ne l'affiche plus ; l'ancien composant `AdminUsers` est supprimé.
+- **Entrée « Administration » dédiée** : tout en bas de la colonne latérale gauche (`#62a6a7`, `mt-auto`, filet discret `border-t border-white/25`), l'entrée **⚙️ Administration** n'est visible que pour un utilisateur connecté de rôle `Admin` (`roles.admin` / `Role::Admin`). Elle a été retirée de la section « Gestion » du menu principal.
+- **Page Administration complète (CRUD utilisateurs)** : barre d'actions avec bouton primaire `+ Nouvel utilisateur` (accent `#62a6a7`, modale floutée `backdrop-blur-md`), champ de recherche/filtre par rôle et par statut, tableau complet (`Nom affiché`, `Identifiant / Email`, `Rôle` en badge traduit Administrateur/Gestionnaire de flotte/Direction/Agent terrain, `Statut` Actif/Désactivé) et colonne Actions par ligne : **Modifier** (modale floutée pré-remplie, auto-déclassement et auto-désactivation interdits), **🔑 Mot de passe** (réinitialisation, hachage Argon2id côté Rust), **Supprimer** (modale de confirmation explicite floutée, suppression définitive et irréversible, interdite sur le compte connecté et sur le dernier administrateur actif).
+- **Backend Rust durci** : `FleetDataStore` étendu (`update_user`, `reset_user_password`, `delete_user`, variantes async `*_admin`) avec garde-fous centralisés (`require_admin`, `validate_admin_user_change` : acteur Admin actif relu en BDD, auto-suppression/auto-déclassement/auto-désactivation interdits, protection du dernier administrateur actif). Implémenté en SQLite AES-256-GCM (`local_store.rs`, snapshot chiffré) et PostgreSQL TLS (`postgres_store.rs`, table `users` créée automatiquement) ; stubs explicites en mode Entra (SSO). Commandes IPC `admin_list_users`, `admin_create_user`, `admin_update_user`, `admin_reset_user_password`, `admin_delete_user` vérifiant strictement `Role::Admin` côté Rust.
+- **Tests** : nouveau test unitaire Rust `update_and_delete_user_protects_last_admin` (mise à jour, réinitialisation refusée à un non-admin, protection du dernier administrateur actif, suppression) — 12 tests Rust au vert.
+- Version portée de 0.3.4 à 0.3.5 (`package.json`, `Cargo.toml`, `tauri.conf.json`, pied de page de l'application, README, CDC §2.3).
+
+### Tests
+- `npm run typecheck`, `npm run lint`, `cargo check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` (12 tests) et Vitest (15 tests) au vert.
+
+
 ## [0.3.4] - 2026-12-14
 
 ### Corrigé (Rôles propres, CRUD Administrateur débloqué, doublon Carburant, retrait intégral de l'ancienne dénomination)

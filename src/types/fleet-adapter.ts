@@ -56,3 +56,17 @@ export function fleetSyncStatus(mode: string, profile?: ConnectionProfile | null
 export function unifiedVehicles(mode: string, profile?: ConnectionProfile | null): Promise<UnifiedVehicle[]> {
   return invoke<UnifiedVehicle[]>("unified_vehicles_cmd", { mode, profile: profile ?? null });
 }
+
+/** Contexte d'administration des utilisateurs (CRUD réservé Role::Admin, vérifié côté Rust). */
+export function adminCtx(ctx: StoreCtx): { mode: string; profile: ConnectionProfile | null; actorId: string | null; actorRole: string | null; actorUsername: string | null } {
+  return {
+    mode: ctx.mode,
+    profile: ctx.profile,
+    actorId: ctx.session?.userId ?? null,
+    actorRole: normalizeRole(ctx.session?.role) ?? ctx.session?.role ?? null,
+    actorUsername: ctx.session?.username ?? null,
+  };
+}
+export function isAdminSession(ctx: StoreCtx): boolean {
+  return normalizeRole(ctx.session?.role) === "Admin";
+}

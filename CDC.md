@@ -94,7 +94,7 @@ Toute la logique métier s'appuie sur une interface d'abstraction unique `FleetD
 
 Les droits sont appliqués côté backend Rust (et hérités des permissions SharePoint en mode Entra ID) :
 
-1\. \*\*Administrateur (DSI) :\*\* Gestion des comptes locaux/PostgreSQL, configuration des connexions (Entra ID, PostgreSQL, connecteur télémétrie OBD, SMTP/Graph mail), sauvegardes et journaux d'audit.
+1\. \*\*Administrateur (DSI) :\*\* Gestion des comptes locaux/PostgreSQL, configuration des connexions (Entra ID, PostgreSQL, connecteur télémétrie OBD, SMTP/Graph mail), sauvegardes et journaux d'audit. **V0.3.5 :** la gestion des utilisateurs est une **page Administration dédiée** (CRUD complet : création, modification, réinitialisation de mot de passe Argon2id, suppression définitive avec confirmation floutée), accessible via l'entrée **⚙️ Administration** tout en bas de la colonne latérale gauche, visible uniquement pour le rôle Administrateur — aucun bandeau permanent sur les vues métier. Garde-fous Rust : acteur `Role::Admin` actif relu en BDD, auto-suppression/auto-déclassement/auto-désactivation interdits, protection du dernier administrateur actif.
 
 2\. \*\*Gestionnaire de flotte (Agent référent) :\*\* Accès complet en lecture/écriture (création/modification véhicules, prestataires, entretiens, factures, sinistres, règles d'alertes, résolution des conflits Outlook, exports).
 

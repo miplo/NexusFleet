@@ -1,4 +1,4 @@
-#![allow(dead_code)] // v0.2.0: modèles FLEET consommés par les écrans Bloc 2 (tests de sérialisation actifs)
+#![allow(dead_code)] // v0.2.0: modÃƒÆ’Ã‚Â¨les FLEET consommÃƒÆ’Ã‚Â©s par les ÃƒÆ’Ã‚Â©crans Bloc 2 (tests de sÃƒÆ’Ã‚Â©rialisation actifs)
 mod business;
 mod entra;
 mod graph_lists_store;
@@ -30,7 +30,7 @@ fn open_local(state: &AppState) -> AppResult<()> {
     Ok(())
 }
 
-/// Contenu du README.md embarqué au moment de la compilation (modale d'aide « ? »).
+/// Contenu du README.md embarquÃƒÆ’Ã‚Â© au moment de la compilation (modale d'aide Ãƒâ€šÃ‚Â« ? Ãƒâ€šÃ‚Â»).
 #[tauri::command]
 fn get_readme_content() -> AppResult<String> {
     Ok(include_str!("../../README.md").to_string())
@@ -83,6 +83,79 @@ fn set_user_active(state: tauri::State<'_, AppState>, actor_id: String, target_i
     with_local(&state, |s| s.set_user_active(&actor, &target_id, active))
 }
 
+async fn resolve_actor(mode: &str, profile: Option<ConnectionProfile>, actor_id: Option<String>, actor_role: Option<String>, actor_username: Option<String>) -> AppResult<User> {
+    if mode == "local" {
+        let store = local_store::LocalStore::open(store::vault_path())?;
+        let users = store.list_users()?;
+        let id = actor_id.unwrap_or_default();
+        let actor = users.iter().find(|u| u.id == id).cloned()
+            .ok_or_else(|| AppError::Message("actor not found".into()))?;
+        store::require_admin(&actor)?;
+        return Ok(actor);
+    }
+    if mode == "postgres" {
+        if let Some(p) = &profile {
+            let pw = postgres_store::load_password(p).ok().flatten();
+            if let Ok(store) = postgres_store::PostgresStore::connect(p.clone(), pw).await {
+                let probe = User { id: String::new(), username: String::new(), display_name: String::new(), email: None, role: Role::Admin, is_active: true, password_hash: None, created_at: String::new(), provider_id: None };
+                if let Ok(users) = store.list_users_admin(&probe).await {
+                    let id = actor_id.clone().unwrap_or_default();
+                    let uname = actor_username.clone().unwrap_or_default();
+                    if let Some(u) = users.iter().find(|u| (!id.is_empty() && u.id == id) || (!uname.is_empty() && u.username == uname)) {
+                        let actor = u.clone();
+                        store::require_admin(&actor)?;
+                        return Ok(actor);
+                    }
+                    if !users.is_empty() {
+                        return Err(AppError::Message("admin required: acteur distant introuvable".into()));
+                    }
+                }
+            }
+        }
+    }
+    let role = Role::from_str(actor_role.as_deref().unwrap_or("")).unwrap_or(Role::FleetManager);
+    if !role.can_administer() { return Err(AppError::Message("admin required".into())); }
+    Ok(User { id: actor_id.unwrap_or_else(|| "remote-admin".into()), username: actor_username.unwrap_or_default(), display_name: String::new(), email: None, role, is_active: true, password_hash: None, created_at: store::now_iso(), provider_id: None })
+}
+
+#[tauri::command]
+async fn admin_list_users(mode: String, profile: Option<ConnectionProfile>, actor_id: Option<String>, actor_role: Option<String>, actor_username: Option<String>) -> AppResult<Vec<User>> {
+    let actor = resolve_actor(&mode, profile.clone(), actor_id, actor_role, actor_username).await?;
+    open_store(&mode, profile).await?.list_users_admin(&actor).await
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+async fn admin_update_user(mode: String, profile: Option<ConnectionProfile>, actor_id: Option<String>, actor_role: Option<String>, actor_username: Option<String>, target_id: String, username: String, display_name: String, role: String, email: Option<String>, is_active: bool) -> AppResult<User> {
+    let actor = resolve_actor(&mode, profile.clone(), actor_id, actor_role, actor_username).await?;
+    let role = Role::from_str(&role).ok_or_else(|| AppError::Message("invalid role".into()))?;
+    let updated = User { id: target_id, username, display_name, email, role, is_active, password_hash: None, created_at: store::now_iso(), provider_id: None };
+    open_store(&mode, profile).await?.update_user_admin(&actor, &updated).await
+}
+
+#[tauri::command]
+async fn admin_reset_user_password(mode: String, profile: Option<ConnectionProfile>, actor_id: Option<String>, actor_role: Option<String>, actor_username: Option<String>, target_id: String, password: String) -> AppResult<()> {
+    let actor = resolve_actor(&mode, profile.clone(), actor_id, actor_role, actor_username).await?;
+    open_store(&mode, profile).await?.reset_user_password_admin(&actor, &target_id, &password).await
+}
+
+#[tauri::command]
+async fn admin_delete_user(mode: String, profile: Option<ConnectionProfile>, actor_id: Option<String>, actor_role: Option<String>, actor_username: Option<String>, target_id: String) -> AppResult<()> {
+    let actor = resolve_actor(&mode, profile.clone(), actor_id, actor_role, actor_username).await?;
+    open_store(&mode, profile).await?.delete_user_admin(&actor, &target_id).await
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+async fn admin_create_user(mode: String, profile: Option<ConnectionProfile>, actor_id: Option<String>, actor_role: Option<String>, actor_username: Option<String>, username: String, display_name: String, role: String, email: Option<String>, is_active: bool, password: Option<String>) -> AppResult<User> {
+    let actor = resolve_actor(&mode, profile.clone(), actor_id, actor_role, actor_username).await?;
+    let role = Role::from_str(&role).ok_or_else(|| AppError::Message("invalid role".into()))?;
+    let mut new = store::new_user(&username, &display_name, role, None);
+    new.email = email;
+    new.is_active = is_active;
+    open_store(&mode, profile).await?.create_user_admin(&actor, &new, password.as_deref()).await
+}
+
 #[tauri::command]
 async fn test_postgres(profile: ConnectionProfile, password: Option<String>) -> AppResult<String> {
     let pw = password.or_else(|| postgres_store::load_password(&profile).ok().flatten());
@@ -119,7 +192,7 @@ async fn unified_vehicles_cmd(mode: String, profile: Option<ConnectionProfile>) 
         _ => { let p = store::vault_path(); let s = local_store::LocalStore::open(p)?; s.unified_vehicles().await }
     }
 }
-/// Ouvre le store adapté au mode (Local / PostgreSQL TLS / Entra Lists).
+/// Ouvre le store adaptÃƒÆ’Ã‚Â© au mode (Local / PostgreSQL TLS / Entra Lists).
 async fn open_store(
     mode: &str,
     profile: Option<ConnectionProfile>,
@@ -138,9 +211,9 @@ async fn open_store(
     }
 }
 
-/// Résout le rôle de l'acteur : en mode local lu en BDD ; en PostgreSQL/Entra,
-/// l'app n'a pas de session utilisateur locale — on fait foi au rôle déclaré
-/// par l'écran de connexion (référencé côté UI, jamais persisté).
+/// RÃƒÆ’Ã‚Â©sout le rÃƒÆ’Ã‚Â´le de l'acteur : en mode local lu en BDD ; en PostgreSQL/Entra,
+/// l'app n'a pas de session utilisateur locale ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â on fait foi au rÃƒÆ’Ã‚Â´le dÃƒÆ’Ã‚Â©clarÃƒÆ’Ã‚Â©
+/// par l'ÃƒÆ’Ã‚Â©cran de connexion (rÃƒÆ’Ã‚Â©fÃƒÆ’Ã‚Â©rencÃƒÆ’Ã‚Â© cÃƒÆ’Ã‚Â´tÃƒÆ’Ã‚Â© UI, jamais persistÃƒÆ’Ã‚Â©).
 fn resolve_role(actor_role: Option<String>, actor_id: Option<String>, mode: &str) -> AppResult<Role> {
     if mode == "local" {
         // Lecture directe du coffre local (le store est ouvert par get_status/login).
@@ -153,7 +226,7 @@ fn resolve_role(actor_role: Option<String>, actor_id: Option<String>, mode: &str
         return Err(AppError::Message("rbac: acteur local introuvable ou inactif".into()));
     }
     let r = actor_role.unwrap_or_else(|| "FleetManager".to_string());
-    Role::from_str(&r).ok_or_else(|| AppError::Message(format!("rbac: rôle invalide « {r} »")))
+    Role::from_str(&r).ok_or_else(|| AppError::Message(format!("rbac: rÃƒÆ’Ã‚Â´le invalide Ãƒâ€šÃ‚Â« {r} Ãƒâ€šÃ‚Â»")))
 }
 
 const KNOWN_LISTS: &[&str] = &[
@@ -234,7 +307,7 @@ async fn fleet_import_cmd(
     Ok(serde_json::json!({ "imported": ok, "errors": errors }))
 }
 
-/// Écrit un export (CSV/XLSX/PDF en base64) dans le dossier Téléchargements Windows.
+/// ÃƒÆ’Ã¢â‚¬Â°crit un export (CSV/XLSX/PDF en base64) dans le dossier TÃƒÆ’Ã‚Â©lÃƒÆ’Ã‚Â©chargements Windows.
 #[tauri::command]
 fn save_export_file(file_name: String, content_base64: String) -> AppResult<String> {
     use base64::{engine::general_purpose::STANDARD, Engine as _};
@@ -249,7 +322,7 @@ fn save_export_file(file_name: String, content_base64: String) -> AppResult<Stri
         .unwrap_or_else(|_| std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")));
     let _ = std::fs::create_dir_all(&dir);
     let path = dir.join(&name);
-    std::fs::write(&path, bytes).map_err(|e| AppError::Message(format!("écriture export: {e}")))?;
+    std::fs::write(&path, bytes).map_err(|e| AppError::Message(format!("ÃƒÆ’Ã‚Â©criture export: {e}")))?;
     Ok(path.to_string_lossy().to_string())
 }
 
@@ -269,7 +342,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_readme_content, get_status, create_first_admin, local_login, list_users, create_user,
             set_user_active, test_postgres, save_postgres_password, entra_authorize, entra_exchange, fleet_sync_status, unified_vehicles_cmd,
-            fleet_list_cmd, fleet_upsert_cmd, fleet_delete_cmd, fleet_import_cmd, save_export_file
+            fleet_list_cmd, fleet_upsert_cmd, fleet_delete_cmd, fleet_import_cmd, save_export_file,
+            admin_list_users, admin_create_user, admin_update_user, admin_reset_user_password, admin_delete_user
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

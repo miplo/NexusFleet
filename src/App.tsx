@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import { api, type AuthSession, type ConnectionProfile } from "./lib/api";
 import { setLanguage } from "./lib/i18n";
 import { useTheme, type ThemeMode } from "./lib/theme";
-import AdminUsers from "./components/AdminUsers";
 import EntraForm from "./components/EntraForm";
 import LocalForm from "./components/LocalForm";
 import PostgresForm from "./components/PostgresForm";
@@ -72,7 +71,6 @@ export default function App() {
       <main className="w-full min-w-0 flex-1 overflow-y-auto">
         {session ? (
           <div className="flex h-full w-full min-w-0 flex-col">
-            {normalizeRole(session.role) === "Admin" && session.mode === "local" && <div className="px-4 pt-4"><AdminUsers actorId={session.userId} onError={setError} /></div>}
             <Workspace ctx={ctx} />
           </div>
         ) : (
@@ -92,7 +90,7 @@ export default function App() {
           </div>
         )}
       </main>
-      <footer className="border-t border-border px-6 py-2 text-sm text-muted">{t("app.name")} v0.3.4 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</footer>
+      <footer className="border-t border-border px-6 py-2 text-sm text-muted">{t("app.name")} v0.3.5 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</footer>
     </div>
   );
 }
