@@ -13,6 +13,8 @@ import { FuelView, OrganizationView, RenewalLom, TelemetryView } from "./ExtraVi
 import VehicleModal from "./VehicleModal";
 import ModalDialog from "./ModalDialog";
 import { CrudForm } from "./CrudForm";
+import { DeleteConfirmModal } from "./DeleteConfirmModal";
+import { btnAdd, rowLabel } from "./ui";
 import { bytesToBase64, toCsv, toPdf, toXlsx } from "../lib/exporters";
 import { roleCanWrite } from "../types/fleet-adapter";
 
@@ -49,6 +51,8 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
   const [fuelBusy, setFuelBusy] = useState(false);
   const [genericCreate, setGenericCreate] = useState<HtcListKey | null>(null);
   const [genericBusy, setGenericBusy] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<{ label: string; run: () => Promise<void> } | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [sync, setSync] = useState<{ listKey: string; title: string; count: number; loaded: boolean; message?: string | null }[]>([]);
@@ -148,29 +152,34 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
     }
   };
 
-  const deleteRow = async (key: HtcListKey, row: Row) => {
-    if (!window.confirm(t("common.confirmDelete"))) return;
+  const askDelete = (label: string, run: () => Promise<void>) => setPendingDelete({ label, run });
+  const confirmPendingDelete = async () => {
+    if (!pendingDelete) return;
+    setDeleteBusy(true);
     try {
-      await htcDelete(ctx, key, String(row.id ?? ""));
+      await pendingDelete.run();
+      setPendingDelete(null);
+      setInfo(t("common.deleted"));
       changed();
-    } catch (e) { setError(errMsg(e)); }
+    } catch (e) { setError(errMsg(e)); } finally { setDeleteBusy(false); }
   };
+  const deleteRow = (key: HtcListKey, row: Row) =>
+    askDelete(rowLabel(row), async () => { await htcDelete(ctx, key, String(row.id ?? "")); });
 
-  // Barre d'outils unitaire : « + Ajouter … » explicite (selon l'onglet actif) à côté de « Importer (coller) ».
+  // Barre d'outils unitaire : bouton « + AJOUT … » visible (selon l'onglet actif) à côté de « Importer (coller) ».
   // Pour COMPTEUR/SPECS, l'ajout ouvre la fiche unifiée (création conjointe SPECS + COMPTEUR liée).
   const listToolbar = (key: HtcListKey) => (
     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
       <span />
       <div className="flex flex-wrap gap-2">
-        {canWriteFor(key) && (
-          <button
-            className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-dark focus-visible:ring-2 focus-visible:ring-accent"
-            onClick={() => (isUnifiedVehicleList(key) ? setVehicleEdit({ compteur: null, specs: null }) : setGenericCreate(key))}
-          >
-            {t(ADD_LABEL_KEYS[key])}
-          </button>
-        )}
-        <button className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-dark focus-visible:ring-2 focus-visible:ring-accent" onClick={() => setImportList(key)}>
+        <button
+          className={btnAdd}
+          disabled={!canWriteFor(key)}
+          onClick={() => (isUnifiedVehicleList(key) ? setVehicleEdit({ compteur: null, specs: null }) : setGenericCreate(key))}
+        >
+          {t(ADD_LABEL_KEYS[key])}
+        </button>
+        <button type="button" className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-dark focus-visible:ring-2 focus-visible:ring-accent" onClick={() => setImportList(key)}>
           📋 {t("import.open")}
         </button>
       </div>
@@ -189,6 +198,12 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
         externalAdd
         onEditExternal={isUnifiedVehicleList(key) ? (row: Row) => openUnifiedEdit(row, key) : undefined}
       />
+      <div>
+        <button className={btnAdd} disabled={!canWriteFor(key)}
+          onClick={() => (isUnifiedVehicleList(key) ? setVehicleEdit({ compteur: null, specs: null }) : setGenericCreate(key))}>
+          {t(ADD_LABEL_KEYS[key])}
+        </button>
+      </div>
     </div>
   );
 
@@ -235,7 +250,8 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
           <PasteImport ctx={ctx} def={listDef(importList)} lookups={lookups} onClose={() => setImportList(null)} onDone={changed} />
         )}
         {vehicleEdit && (
-          <VehicleModal ctx={ctx} compteur={vehicleEdit.compteur} specs={vehicleEdit.specs} lookupOptions={lookupOptions} onClose={() => setVehicleEdit(null)} onChanged={changed} />
+          <VehicleModal ctx={ctx} compteur={vehicleEdit.compteur} specs={vehicleEdit.specs} lookupOptions={lookupOptions}
+            onClose={() => setVehicleEdit(null)} onSaved={() => { setInfo(t("common.saved")); changed(); }} />
         )}
         {genericCreate && (
           <ModalDialog wide onClose={() => setGenericCreate(null)} title={`${t(ADD_LABEL_KEYS[genericCreate])} — ${listDef(genericCreate).title}`}>
@@ -251,14 +267,19 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
                 try {
                   await htcUpsert(ctx, genericCreate, v);
                   setGenericCreate(null);
+                  setInfo(`${t("common.saved")} — ${t(ADD_LABEL_KEYS[genericCreate])}`);
                   changed();
                 } catch (e) { setError(errMsg(e)); } finally { setGenericBusy(false); }
               }}
             />
           </ModalDialog>
         )}
+        {pendingDelete && (
+          <DeleteConfirmModal label={pendingDelete.label} busy={deleteBusy}
+            onCancel={() => setPendingDelete(null)} onConfirm={() => void confirmPendingDelete()} />
+        )}
         {fuelEdit && (
-          <ModalDialog wide onClose={() => setFuelEdit(null)} title={`${t("common.edit")} — ${t("fuel.title")}`}>
+          <ModalDialog wide onClose={() => setFuelEdit(null)} title={`✏️ ${t("common.edit")} — ${t("fuel.title")}`}>
             <CrudForm
               embedded
               def={listDef("consommationsCarb")}
@@ -271,6 +292,7 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
                 try {
                   await htcUpsert(ctx, "consommationsCarb", v);
                   setFuelEdit(null);
+                  setInfo(t("common.saved"));
                   changed();
                 } catch (e) { setError(errMsg(e)); } finally { setFuelBusy(false); }
               }}
@@ -303,11 +325,13 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
             echeances={docs.echeances ?? []}
             canWrite={canWrite}
             onEdit={(v) => setVehicleEdit({ compteur: (v.compteur as unknown as Row | null) ?? null, specs: (v.specs as unknown as Row | null) ?? null })}
+            onAddVehicle={() => setVehicleEdit({ compteur: null, specs: null })}
             onDelete={(v) => {
-              const specId = v.specs?.id ? String(v.specs.id) : "";
-              const compId = v.compteur?.id ? String(v.compteur.id) : "";
-              if (specId) void deleteRow("specs", { id: specId });
-              if (compId) void deleteRow("compteur", { id: compId });
+              const label = v.specs?.immat ?? v.specs?.titre ?? v.compteur?.refId ?? v.compteur?.id ?? "—";
+              askDelete(String(label), async () => {
+                if (v.specs?.id) await htcDelete(ctx, "specs", String(v.specs.id));
+                if (v.compteur?.id) await htcDelete(ctx, "compteur", String(v.compteur.id));
+              });
             }}
           />
           <div>
@@ -324,6 +348,12 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
               externalAdd
               onEditExternal={(row) => openUnifiedEdit(row, tab)}
             />
+            <div className="mt-3">
+              <button className={btnAdd} disabled={!canWriteFor(tab)}
+                onClick={() => setVehicleEdit({ compteur: null, specs: null })}>
+                {t(ADD_LABEL_KEYS[tab])}
+              </button>
+            </div>
           </div>
         </section>
       );
@@ -337,8 +367,9 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
             rows={docs.consommationsCarb ?? []}
             vehicleLabel={(id) => lookupLabel({ key: "vehiculeCompteurId", label: "", kind: "lookup", lookupList: "compteurByRef", aliases: [] }, id)}
             canWrite={canWriteFor("consommationsCarb")}
+            onAdd={() => setGenericCreate("consommationsCarb")}
             onEdit={(row) => setFuelEdit(row)}
-            onDelete={(row) => void deleteRow("consommationsCarb", row)}
+            onDelete={(row) => deleteRow("consommationsCarb", row)}
           />
           <div>{tabsFor(["cartesCarb", "relevesKm", "sinistres", "consommationsCarb"], tab)}{renderList(tab)}</div>
         </section>

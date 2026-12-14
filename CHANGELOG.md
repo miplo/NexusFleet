@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.3] - 2026-12-14
+
+### Ajouté (Boutons « + AJOUT … » + édition/suppression en modales floutées sur chaque écran HTC)
+- **Boutons primaires « + AJOUT … » visibles partout** (couleur `#62a6a7`, texte blanc, gras — `btnAdd`) à côté de « Importer (coller) » **et juste sous chaque tableau HTC**, sur chaque écran : Parc (« + AJOUT VÉHICULE », « + AJOUT SPÉCIFICATION »), Entretiens (« + AJOUT ENTRETIEN », « + AJOUT FOURNISSEUR »), Échéances & équipements (« + AJOUT CONTRÔLE », « + AJOUT ÉQUIPEMENT SÉCURITÉ »), Carburant & relevés (« + AJOUT RELEVÉ KM », « + AJOUT CARTE CARBURANT », « + AJOUT CONSOMMATION »), Conflits Outlook (« + AJOUT CONFLIT OUTLOOK »), Sinistres (« + AJOUT SINISTRE »), Agents & Fournisseurs (« + AJOUT AGENT », « + AJOUT FOURNISSEUR »). Les boutons restent visibles (désactivés si le rôle n'a pas le droit d'écriture, rejet RBAC côté Rust). Les modales floutées (`fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-md`) contiennent tous les champs CDC de l'entité ; l'enregistrement appelle `htc_upsert_cmd` → `FleetDataStore::htc_upsert`, ferme la modale, affiche « Enregistré ✓ » et recharge immédiatement tableaux, KPIs et graphiques. La fiche véhicule unifiée est présentée en **sections empilées SPECS + COMPTEUR** (création conjointe liée, tous les champs visibles).
+- **Colonne « Actions » à droite de chaque tableau HTC** (dont le parc unifié et le tableau des consommations) avec **✏️ Modifier** (modale floutée pré-remplie via `htc_upsert`) et **🗑 Supprimer** ouvrant une **modale de confirmation floutée** (`DeleteConfirmModal`) rappelant le libellé de l'élément et précisant que la suppression est définitive et irréversible (« Annuler » / « Confirmer la suppression » rouge → `htc_delete_cmd`). Le `window.confirm` natif est supprimé partout ; la suppression d'un véhicule unifié se fait en **une seule confirmation** (SPECS + COMPTEUR liés). Clés i18n `common.actions`, `common.confirmDeleteTitle/Body/Btn`, `common.saved`, `common.deleted` dans `fr.json`/`en.json`.
+
+### Modifié
+- Version portée de 0.3.2 à 0.3.3 (`package.json`, `Cargo.toml`, `tauri.conf.json`, pied de page de l'application, README). Aucune modification du backend Rust (les commandes `htc_upsert_cmd`/`htc_delete_cmd` existantes sont réutilisées telles quelles).
+
+### Tests
+- 15 tests Vitest verts : TSV existants (9) + `markdown.test.ts` (4) + `addLabels.test.ts` mis à jour (libellés « + AJOUT … » des 12 listes, clés i18n `add.*`/`help.*`/`common.*` FR+EN).
+
 ## [0.3.2] - 2026-12-14
 
 ### Ajouté (Boutons d'ajout unitaire + modale README + nettoyage sidebar)

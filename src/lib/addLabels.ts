@@ -1,6 +1,6 @@
 import type { HtcListKey } from "../types/fleet";
 
-/** Libellés explicites des boutons « + Ajouter … » par liste HTC (CDC V0.3.2). */
+/** Libellés explicites des boutons « + AJOUT … » par liste HTC (CDC V0.3.3). */
 export const ADD_LABEL_KEYS: Record<HtcListKey, string> = {
   compteur: "add.compteur",
   specs: "add.specs",
@@ -16,20 +16,20 @@ export const ADD_LABEL_KEYS: Record<HtcListKey, string> = {
   fournisseurs: "add.fournisseurs",
 };
 
-/** Libellé « + Ajouter … » FR par défaut (repli si la clé i18n est absente). */
+/** Libellé « + AJOUT … » FR par défaut (repli si la clé i18n est absente). */
 export const ADD_LABELS_FR: Record<HtcListKey, string> = {
-  compteur: "+ Ajouter un compteur véhicule",
-  specs: "+ Ajouter un véhicule",
-  entretiens: "+ Ajouter un entretien",
-  echeances: "+ Ajouter un contrôle",
-  relevesKm: "+ Ajouter un relevé km",
-  consommationsCarb: "+ Ajouter une consommation",
-  cartesCarb: "+ Ajouter une carte carburant",
-  sinistres: "+ Ajouter un sinistre",
-  equipementsSec: "+ Ajouter une check-list sécurité",
-  conflitsOutlook: "+ Ajouter un conflit Outlook",
-  agents: "+ Ajouter un agent",
-  fournisseurs: "+ Ajouter un fournisseur",
+  compteur: "+ AJOUT VÉHICULE",
+  specs: "+ AJOUT SPÉCIFICATION",
+  entretiens: "+ AJOUT ENTRETIEN",
+  echeances: "+ AJOUT CONTRÔLE",
+  relevesKm: "+ AJOUT RELEVÉ KM",
+  consommationsCarb: "+ AJOUT CONSOMMATION",
+  cartesCarb: "+ AJOUT CARTE CARBURANT",
+  sinistres: "+ AJOUT SINISTRE",
+  equipementsSec: "+ AJOUT ÉQUIPEMENT SÉCURITÉ",
+  conflitsOutlook: "+ AJOUT CONFLIT OUTLOOK",
+  agents: "+ AJOUT AGENT",
+  fournisseurs: "+ AJOUT FOURNISSEUR",
 };
 
 export const addLabel = (key: HtcListKey): string => ADD_LABELS_FR[key];

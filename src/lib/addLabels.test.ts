@@ -15,24 +15,25 @@ const get = (obj: Json, topic: string, field: string): unknown => {
   return t ? t[field] : undefined;
 };
 
-describe("libellés « + Ajouter … » (CDC V0.3.2)", () => {
+describe("libellés « + AJOUT … » (CDC V0.3.3)", () => {
   it("couvre les 12 listes HTC avec des libellés explicites en FR", () => {
     for (const k of KEYS) {
       expect(ADD_LABEL_KEYS[k]).toBe(`add.${k}`);
       expect(ADD_LABELS_FR[k]).toMatch(/^\+\s/);
       expect(ADD_LABELS_FR[k].length).toBeGreaterThan(8);
     }
-    expect(ADD_LABELS_FR.specs).toBe("+ Ajouter un véhicule");
-    expect(ADD_LABELS_FR.entretiens).toBe("+ Ajouter un entretien");
-    expect(ADD_LABELS_FR.fournisseurs).toBe("+ Ajouter un fournisseur");
-    expect(ADD_LABELS_FR.echeances).toBe("+ Ajouter un contrôle");
-    expect(ADD_LABELS_FR.equipementsSec).toBe("+ Ajouter une check-list sécurité");
-    expect(ADD_LABELS_FR.relevesKm).toBe("+ Ajouter un relevé km");
-    expect(ADD_LABELS_FR.cartesCarb).toBe("+ Ajouter une carte carburant");
-    expect(ADD_LABELS_FR.consommationsCarb).toBe("+ Ajouter une consommation");
-    expect(ADD_LABELS_FR.sinistres).toBe("+ Ajouter un sinistre");
-    expect(ADD_LABELS_FR.conflitsOutlook).toBe("+ Ajouter un conflit Outlook");
-    expect(ADD_LABELS_FR.agents).toBe("+ Ajouter un agent");
+    expect(ADD_LABELS_FR.compteur).toBe("+ AJOUT VÉHICULE");
+    expect(ADD_LABELS_FR.specs).toBe("+ AJOUT SPÉCIFICATION");
+    expect(ADD_LABELS_FR.entretiens).toBe("+ AJOUT ENTRETIEN");
+    expect(ADD_LABELS_FR.fournisseurs).toBe("+ AJOUT FOURNISSEUR");
+    expect(ADD_LABELS_FR.echeances).toBe("+ AJOUT CONTRÔLE");
+    expect(ADD_LABELS_FR.equipementsSec).toBe("+ AJOUT ÉQUIPEMENT SÉCURITÉ");
+    expect(ADD_LABELS_FR.relevesKm).toBe("+ AJOUT RELEVÉ KM");
+    expect(ADD_LABELS_FR.cartesCarb).toBe("+ AJOUT CARTE CARBURANT");
+    expect(ADD_LABELS_FR.consommationsCarb).toBe("+ AJOUT CONSOMMATION");
+    expect(ADD_LABELS_FR.sinistres).toBe("+ AJOUT SINISTRE");
+    expect(ADD_LABELS_FR.conflitsOutlook).toBe("+ AJOUT CONFLIT OUTLOOK");
+    expect(ADD_LABELS_FR.agents).toBe("+ AJOUT AGENT");
   });
 
   it("clés i18n add.* et help.* présentes en FR et EN", () => {
@@ -45,6 +46,10 @@ describe("libellés « + Ajouter … » (CDC V0.3.2)", () => {
     for (const h of ["open", "title", "copy", "copied"] as const) {
       expect(String(get(fr, "help", h) ?? "").length).toBeGreaterThan(1);
       expect(String(get(en, "help", h) ?? "").length).toBeGreaterThan(1);
+    }
+    for (const c of ["actions", "confirmDeleteTitle", "confirmDeleteBody", "confirmDeleteBtn", "saved", "deleted"] as const) {
+      expect(String(get(fr, "common", c) ?? "").length).toBeGreaterThan(1);
+      expect(String(get(en, "common", c) ?? "").length).toBeGreaterThan(1);
     }
   });
 });
