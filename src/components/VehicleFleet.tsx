@@ -4,6 +4,7 @@ import type { UnifiedVehicle } from "../types/fleet";
 import { BUDGETS, SERVICES } from "../lib/schemas";
 import { cnilSuppressed, vehicleColor } from "../lib/business";
 import { dot, fmtEur, btnGhost } from "./ui";
+import { ChartsSection, KpiCards } from "./KpiCharts";
 
 export function CnilPanel({ spec, suppressed }: { spec: UnifiedVehicle["specs"]; suppressed: boolean }) {
   const { t } = useTranslation();
@@ -61,7 +62,7 @@ function Detail({ v, tab, setTab, onClose }: {
   );
 }
 
-export function VehicleFleet({ vehicles }: { vehicles: UnifiedVehicle[] }) {
+export function VehicleFleet({ vehicles, releves = [], consommations = [], echeances = [] }: { vehicles: UnifiedVehicle[]; releves?: Record<string, unknown>[]; consommations?: Record<string, unknown>[]; echeances?: Record<string, unknown>[] }) {
   const { t } = useTranslation();
   const [service, setService] = useState("");
   const [budget, setBudget] = useState("");
@@ -85,6 +86,8 @@ export function VehicleFleet({ vehicles }: { vehicles: UnifiedVehicle[] }) {
 
   return (
     <section className="space-y-4">
+      <KpiCards vehicles={vehicles} releves={releves} consommations={consommations} />
+      <ChartsSection vehicles={vehicles} releves={releves} echeances={echeances} />
       <div className="flex flex-wrap items-center gap-2">
         <input className="w-56 rounded-lg border border-border bg-card px-3 py-2 text-sm" placeholder={t("common.search")} value={search} onChange={(e) => setSearch(e.target.value)} />
         <select className={sel} value={service} onChange={(e) => setService(e.target.value)}><option value="">{t("fleet.allServices")}</option>{SERVICES.map((s) => <option key={s} value={s}>{s}</option>)}</select>

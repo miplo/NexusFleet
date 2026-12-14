@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import type { UnifiedVehicle } from "../types/fleet";
 import { budgetByService, colorCounts, daysUntil, nextDeadlineFor, tcoForVehicle, vehicleColor, type VehicleColor } from "../lib/business";
 import { btnGhost, dot, fmtEur, strVal } from "./ui";
+import { ChartsSection, KpiCards } from "./KpiCharts";
 
 export interface DashboardData {
   vehicles: UnifiedVehicle[];
@@ -57,6 +58,8 @@ export default function Dashboard({ data, onExport, onNavigate }: {
         </div>
       </div>
 
+      <KpiCards vehicles={data.vehicles} releves={data.releves} consommations={data.consommations} />
+      <ChartsSection vehicles={data.vehicles} releves={data.releves} echeances={data.echeances} />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {colors.map((c) => (
           <div key={c} className="rounded-2xl border border-border bg-card p-4 shadow-sm">

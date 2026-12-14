@@ -9,9 +9,11 @@ import PasteImport from "./PasteImport";
 import Dashboard from "./Dashboard";
 import { VehicleFleet } from "./VehicleFleet";
 import { FuelView, OrganizationView, RenewalLom, TelemetryView } from "./ExtraViews";
+import VehicleModal from "./VehicleModal";
 import { bytesToBase64, toCsv, toPdf, toXlsx } from "../lib/exporters";
+import { roleCanWrite } from "../types/fleet-adapter";
 
-export type ViewKey = "dashboard" | "parc" | "entretiens" | "echeances" | "carburant" | "conflits" | "telemetrie" | "lom" | "organisation" | "administration";
+export type ViewKey = "dashboard" | "parc" | "entretiens" | "echeances" | "carburant" | "conflits" | "telemetrie" | "lom" | "organisation" | "referentiels" | "administration";
 
 const NAV: { key: ViewKey; icon: string; section: string }[] = [
   { key: "dashboard", icon: "▦", section: "navFleet" },
@@ -22,6 +24,7 @@ const NAV: { key: ViewKey; icon: string; section: string }[] = [
   { key: "conflits", icon: "⚠", section: "navOps" },
   { key: "telemetrie", icon: "📡", section: "navTech" },
   { key: "lom", icon: "♻", section: "navTech" },
+  { key: "referentiels", icon: "👥", section: "navManage" },
   { key: "organisation", icon: "🏢", section: "navManage" },
   { key: "administration", icon: "⚙", section: "navManage" },
 ];
@@ -34,6 +37,7 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
   const [vehicles, setVehicles] = useState<UnifiedVehicle[]>([]);
   const [docs, setDocs] = useState<Record<string, Row[]>>({});
   const [importList, setImportList] = useState<HtcListKey | null>(null);
+  const [vehicleEdit, setVehicleEdit] = useState<{ compteur: Row | null; specs: Row | null } | null>(null);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [sync, setSync] = useState<{ listKey: string; title: string; count: number; loaded: boolean; message?: string | null }[]>([]);
@@ -118,10 +122,16 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
   };
 
   const changed = () => setTick((n) => n + 1);
+  const canWrite = roleCanWrite(ctx.session?.role, "specs");
   const renderList = (key: HtcListKey) => (
     <div className="space-y-3">
-      <div className="flex justify-end">
-        <button className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-dark" onClick={() => setImportList(key)}>
+      <div className="flex flex-wrap justify-end gap-2">
+        {canWrite && (key === "compteur" || key === "specs") && (
+          <button className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-dark focus-visible:ring-2 focus-visible:ring-accent" onClick={() => setVehicleEdit({ compteur: null, specs: null })}>
+            + {t("fleet.addVehicle")}
+          </button>
+        )}
+        <button className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-dark focus-visible:ring-2 focus-visible:ring-accent" onClick={() => setImportList(key)}>
           📋 {t("import.open")}
         </button>
       </div>
@@ -131,7 +141,7 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
   const tabsFor = (keys: HtcListKey[]) => (
     <div className="mb-4 flex flex-wrap gap-2">
       {keys.map((k) => (
-        <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-3 py-1.5 text-sm ${tab === k ? "bg-accent text-white" : "border border-border bg-card"}`}>
+        <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:ring-accent ${tab === k ? "bg-accent text-white hover:bg-accent-dark" : "border border-border bg-card"}`}>
           {listDef(k).title}
         </button>
       ))}
@@ -140,21 +150,17 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
   const openConflicts = (docs.conflitsOutlook ?? []).filter((c) => c.statutConflit !== "Résolu").length;
 
   return (
-    <div className="flex min-h-screen">
-      <aside className="no-print sticky top-0 flex h-screen w-64 shrink-0 flex-col bg-sidebar text-sidebar-fg">
-        <div className="px-5 py-5">
-          <p className="text-xl font-light tracking-wide">NEXUS<span className="font-medium text-accent">FLEET</span><sup className="text-accent">•</sup></p>
-          <p className="mt-1 text-[11px] uppercase tracking-widest text-sidebar-fg/60">{t("nav.parc")}</p>
-        </div>
-        <nav className="flex-1 space-y-5 overflow-y-auto px-3 pb-4">
+    <div className="flex w-full min-w-0 flex-1">
+      <aside className="no-print flex w-64 shrink-0 flex-col bg-sidebar text-white">
+        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
           {["navFleet", "navOps", "navTech", "navManage"].map((sec) => (
             <div key={sec}>
-              <p className="px-2 text-[11px] font-semibold uppercase tracking-widest text-sidebar-fg/50">{t(`nav.${sec}`)}</p>
+              <p className="border-b border-white/20 px-2 pb-1 text-[11px] font-semibold uppercase tracking-widest text-white/80">{t(`nav.${sec}`)}</p>
               {NAV.filter((n) => n.section === sec).map((n) => (
                 <button
                   key={n.key}
                   onClick={() => setView(n.key)}
-                  className={`mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm ${view === n.key ? "bg-sidebar-hover font-semibold text-white" : "hover:bg-sidebar-hover/60"}`}
+                  className={`mt-1 flex w-full items-center gap-2 rounded-lg border-l-4 px-3 py-2 text-left text-sm text-white focus-visible:ring-2 focus-visible:ring-white ${view === n.key ? "border-white bg-slate-900/25 font-semibold" : "border-transparent hover:bg-white/20"}`}
                 >
                   <span aria-hidden>{n.icon}</span>{t(`nav.${n.key}`)}
                   {n.key === "conflits" && openConflicts > 0 && (
@@ -165,17 +171,20 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
             </div>
           ))}
         </nav>
-        <div className="border-t border-white/10 px-5 py-3 text-xs text-sidebar-fg/70">
-          {ctx.session ? `${t("session.welcome")} ${ctx.session.username}` : ctx.mode} · v0.3.0
+        <div className="border-t border-white/20 px-5 py-3 text-xs text-white/80">
+          {ctx.session ? `${t("session.welcome")} ${ctx.session.username}` : ctx.mode} · v0.3.1
         </div>
       </aside>
 
-      <main className="min-w-0 flex-1 p-6">
+      <main className="min-w-0 flex-1 overflow-y-auto p-6">
         {error && <div className="mb-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200" role="alert">{error}</div>}
         {info && <div className="mb-4 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" role="status">{info}</div>}
         {renderView()}
         {importList && (
           <PasteImport ctx={ctx} def={listDef(importList)} lookups={lookups} onClose={() => setImportList(null)} onDone={changed} />
+        )}
+        {vehicleEdit && (
+          <VehicleModal ctx={ctx} compteur={vehicleEdit.compteur} specs={vehicleEdit.specs} lookupOptions={lookupOptions} onClose={() => setVehicleEdit(null)} onChanged={changed} />
         )}
       </main>
     </div>
@@ -196,11 +205,18 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
     if (view === "parc") {
       return (
         <section className="space-y-5">
-          <VehicleFleet vehicles={vehicles} />
+          <VehicleFleet vehicles={vehicles} releves={docs.relevesKm ?? []} consommations={docs.consommationsCarb ?? []} echeances={docs.echeances ?? []} />
           <div>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               {tabsFor(["compteur", "specs"])}
-              <button className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-dark" onClick={() => setImportList(tab)}>📋 {t("import.open")}</button>
+              <div className="flex flex-wrap gap-2">
+                {canWrite && (
+                  <button className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-dark focus-visible:ring-2 focus-visible:ring-accent" onClick={() => setVehicleEdit({ compteur: null, specs: null })}>
+                    + {t("fleet.addVehicle")}
+                  </button>
+                )}
+                <button className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-dark focus-visible:ring-2 focus-visible:ring-accent" onClick={() => setImportList(tab)}>📋 {t("import.open")}</button>
+              </div>
             </div>
             <CrudTable ctx={ctx} def={listDef(tab)} lookupLabel={lookupLabel} lookupOptions={lookupOptions} onChanged={changed} />
           </div>
@@ -220,6 +236,7 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
     if (view === "conflits") return renderList("conflitsOutlook");
     if (view === "telemetrie") return <TelemetryView ctx={ctx} vehicles={vehicles} records={[]} />;
     if (view === "lom") return <RenewalLom vehicles={vehicles} releves={docs.relevesKm ?? []} />;
+    if (view === "referentiels") return <>{tabsFor(["agents", "fournisseurs"])}{renderList(tab === "agents" || tab === "fournisseurs" ? tab : "agents")}</>;
     if (view === "organisation") return <OrganizationView />;
     return (
       <section className="space-y-6">
@@ -234,6 +251,7 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
           </ul>
         </div>
         {renderList("agents")}
+        {renderList("fournisseurs")}
       </section>
     );
   }

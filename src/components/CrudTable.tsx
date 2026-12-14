@@ -4,6 +4,7 @@ import type { HtcListKey } from "../types/fleet";
 import type { FieldDef, ListDef } from "../lib/schemas";
 import { errMsg, htcDelete, htcList, htcUpsert, roleCanWrite, type StoreCtx } from "../types/fleet-adapter";
 import { CrudForm } from "./CrudForm";
+import ModalDialog from "./ModalDialog";
 import { btnGhost, btnPrimary, strVal } from "./ui";
 
 export type Row = Record<string, unknown>;
@@ -66,25 +67,23 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
     } catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
   };
 
-  if (creating || editing) {
-    return (
-      <CrudForm
-        def={def} initial={editing ?? {}} lookupOptions={lookupOptions}
-        onCancel={() => { setCreating(false); setEditing(null); }} onSave={(v) => void save(v)} busy={busy}
-      />
-    );
-  }
-
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold">{title ?? def.title}</h2>
-          <p className="text-sm text-muted">{rows.length} {t("common.records")}{!canWrite && readOnlyNote ? ` · ${t("common.readOnly")}` : ""}</p>
+          <p className="text-sm text-muted">{rows.length} {t("common.records")}{canWrite ? ` · ${t("common.writable")}` : (!canWrite && readOnlyNote ? ` · ${t("common.readOnly")}` : "")}</p>
         </div>
-        {canWrite && <button className={btnPrimary} onClick={() => setCreating(true)}>{t("common.new")}</button>}
+        {canWrite && <button className={btnPrimary} onClick={() => setCreating(true)}>+ {t("common.add")}</button>}
       </div>
       {error && <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200" role="alert">{error}</div>}
+      {(creating || editing) && (
+        <ModalDialog wide title={`${editing ? t("common.edit") : `+ ${t("common.add")}`} — ${def.title}`}
+          onClose={() => { setCreating(false); setEditing(null); }}>
+          <CrudForm embedded def={def} initial={editing ?? {}} lookupOptions={lookupOptions}
+            onCancel={() => { setCreating(false); setEditing(null); }} onSave={(v) => void save(v)} busy={busy} />
+        </ModalDialog>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <input className="w-64 rounded-lg border border-border bg-card px-3 py-2 text-sm" placeholder={t("common.search")} value={search} onChange={(e) => setSearch(e.target.value)} />
         {filterExtra}

@@ -8,6 +8,7 @@ import EntraForm from "./components/EntraForm";
 import LocalForm from "./components/LocalForm";
 import PostgresForm from "./components/PostgresForm";
 import Workspace from "./components/Workspace";
+import Logo from "./components/Logo";
 import type { StoreCtx } from "./types/fleet-adapter";
 
 type Mode = "local" | "postgres" | "entra";
@@ -26,33 +27,43 @@ export default function App() {
 
   useEffect(() => { api.getStatus().then((s) => setNeedsFirstAdmin(s.needsFirstAdmin)).catch(() => undefined); }, []);
   const modes: { id: Mode; icon: string }[] = [{ id: "local", icon: "🔒" }, { id: "postgres", icon: "🗄️" }, { id: "entra", icon: "☁️" }];
-  const sel = "rounded-lg border border-border bg-transparent px-2 py-1";
   const ctx: StoreCtx = { mode: session?.mode ?? mode, profile: session && session.mode !== "local" ? profile : null, session };
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-4">
-        <div><h1 className="text-2xl font-bold">{t("app.name")}</h1><p className="text-sm text-muted">{t("app.tagline")}</p></div>
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-muted">{t("lang.label")}</span>
-          <select className={sel} value={i18n.language} onChange={(e) => setLanguage(e.target.value)}><option value="fr">{t("lang.fr")}</option><option value="en">{t("lang.en")}</option></select>
-          <span className="text-sm text-muted">{t("theme.label")}</span>
-          <select className={sel} value={theme} onChange={(e) => setTheme(e.target.value as ThemeMode)}><option value="light">{t("theme.light")}</option><option value="dark">{t("theme.dark")}</option><option value="system">{t("theme.system")}</option></select>
+    <div className="flex h-screen w-full flex-col overflow-hidden">
+      <header className="sticky top-0 z-30 flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-white/20 bg-accent px-4 py-2.5 text-white shadow-sm">
+        <div className="flex min-w-0 items-center gap-3">
+          <Logo size={40} />
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-bold leading-tight">{t("app.name")}</h1>
+            <p className="truncate text-xs text-white/80">{t("app.tagline")}</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {session && (
+            <div className="no-print flex items-center gap-2 text-sm">
+              <span className="hidden lg:inline">{t("session.welcome")}, <strong>{session.username}</strong></span>
+              <span className="hidden rounded-full bg-white/20 px-2.5 py-1 text-xs font-medium md:inline">{t("session.role")}: {t(`roles.${session.role}`)}</span>
+              <span className="hidden rounded-full bg-white/20 px-2.5 py-1 text-xs font-medium md:inline">{t("status.modeActive")}: {session.mode}</span>
+              <button onClick={() => setSession(null)} className="rounded-lg bg-slate-900/25 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-900/40 focus-visible:ring-2 focus-visible:ring-white">{t("common.logout")}</button>
+            </div>
+          )}
+          <label className="flex items-center gap-1.5 text-sm text-white/90"><span className="text-white/80">{t("lang.label")}</span>
+            <select aria-label={t("lang.label")} className="rounded-lg border border-white/40 bg-white px-2 py-1 text-fg" value={i18n.language} onChange={(e) => setLanguage(e.target.value)}><option value="fr">{t("lang.fr")}</option><option value="en">{t("lang.en")}</option></select>
+          </label>
+          <label className="flex items-center gap-1.5 text-sm text-white/90"><span className="text-white/80">{t("theme.label")}</span>
+            <select aria-label={t("theme.label")} className="rounded-lg border border-white/40 bg-white px-2 py-1 text-fg" value={theme} onChange={(e) => setTheme(e.target.value as ThemeMode)}><option value="light">{t("theme.light")}</option><option value="dark">{t("theme.dark")}</option><option value="system">{t("theme.system")}</option></select>
+          </label>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">
+      <main className="w-full min-w-0 flex-1 overflow-y-auto">
         {session ? (
-          <div className="space-y-6">
-            <div className="no-print rounded-2xl border border-border bg-card p-5 shadow">
-              <h2 className="text-xl font-semibold">{t("session.welcome")}, {session.username}</h2>
-              <p className="text-muted">{t("session.role")}: {t(`roles.${session.role}`)} · {t("status.modeActive")}: {session.mode}</p>
-              <button onClick={() => setSession(null)} className="mt-4 rounded-lg border border-border px-4 py-2">{t("common.logout")}</button>
-            </div>
-            {session.role === "Admin" && session.mode === "local" && <AdminUsers actorId={session.userId} onError={setError} />}
+          <div className="flex h-full w-full min-w-0 flex-col">
+            {session.role === "Admin" && session.mode === "local" && <div className="px-4 pt-4"><AdminUsers actorId={session.userId} onError={setError} /></div>}
             <Workspace ctx={ctx} />
           </div>
         ) : (
-          <>
+          <div className="mx-auto w-full max-w-5xl px-6 py-8">
             <div className="mb-6 grid gap-4 md:grid-cols-3">
               {modes.map((m) => (
                 <button key={m.id} onClick={() => { setMode(m.id); setProfile({ ...profile, kind: m.id }); setError(""); }} className={`rounded-2xl border p-5 text-left shadow ${mode === m.id ? "border-accent bg-card ring-2 ring-accent" : "border-border bg-card"}`}>
@@ -65,10 +76,10 @@ export default function App() {
             {mode === "local" && <LocalForm needsFirstAdmin={needsFirstAdmin} onSession={(s) => { setSession(s); setNeedsFirstAdmin(false); }} onError={setError} setBusy={setBusy} />}
             {mode === "postgres" && <PostgresForm profile={profile} setProfile={setProfile} onInfo={setInfo} onError={setError} onSession={setSession} />}
             {mode === "entra" && <EntraForm profile={profile} setProfile={setProfile} onInfo={setInfo} onError={setError} onSession={setSession} />}
-          </>
+          </div>
         )}
       </main>
-      <footer className="border-t border-border px-6 py-2 text-sm text-muted">{t("app.name")} v0.3.0 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</footer>
+      <footer className="border-t border-border px-6 py-2 text-sm text-muted">{t("app.name")} v0.3.1 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</footer>
     </div>
   );
 }

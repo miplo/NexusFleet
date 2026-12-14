@@ -5,6 +5,7 @@ import { autoMapColumns, buildImportRows, detectHeader, parseTsvGrid, type Looku
 import { errMsg, htcImport, roleCanWrite, type StoreCtx } from "../types/fleet-adapter";
 import type { HtcListKey } from "../types/fleet";
 import { btnGhost, btnPrimary } from "./ui";
+import ModalDialog from "./ModalDialog";
 
 const badge: Record<ParsedRow["status"], string> = {
   valid: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-100",
@@ -49,15 +50,8 @@ export default function PasteImport({ ctx, def, lookups, onClose, onDone }: {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4" role="dialog" aria-modal="true">
-      <div className="w-full max-w-6xl rounded-2xl bg-card p-5 shadow-xl">
-        <div className="mb-3 flex items-start justify-between">
-          <div>
-            <h3 className="text-lg font-semibold">{t("import.title")} — {def.title}</h3>
-            <p className="text-sm text-muted">{t("import.hint")}</p>
-          </div>
-          <button className={btnGhost} onClick={onClose}>{t("common.cancel")}</button>
-        </div>
+    <ModalDialog wide onClose={onClose} title={<span>{t("import.title")} — {def.title}<span className="mt-1 block text-sm font-normal text-muted">{t("import.hint")}</span></span>}>
+      <div>
 
         <textarea
           className="h-36 w-full rounded-lg border border-border bg-transparent p-3 font-mono text-xs"
@@ -72,7 +66,7 @@ export default function PasteImport({ ctx, def, lookups, onClose, onDone }: {
           <>
             <label className="mt-3 flex items-center gap-2 text-sm">
               <input
-                type="checkbox" className="h-4 w-4 accent-[#62a6a5]" checked={headerDetected}
+                type="checkbox" className="h-4 w-4 accent-[#62a6a7]" checked={headerDetected}
                 onChange={(e) => { setHasHeader(e.target.checked); setMapping(null); }}
               />
               {t("import.hasHeader")}
@@ -134,6 +128,6 @@ export default function PasteImport({ ctx, def, lookups, onClose, onDone }: {
           </>
         )}
       </div>
-    </div>
+    </ModalDialog>
   );
 }
