@@ -15,5 +15,6 @@
   "roles": { "Admin": "Administrateur", "FleetManager": "Gestionnaire de flotte", "Direction": "Direction", "FieldAgent": "Agent terrain" },
   "status": { "modeActive": "Mode actif", "offline": "Hors-ligne", "connected": "Connecté", "ready": "Prêt" },
   "errors": { "generic": "Une erreur est survenue.", "invalidCredentials": "Identifiants invalides." },
-  "session": { "welcome": "Bienvenue", "role": "Rôle" }
+  "session": { "welcome": "Bienvenue", "role": "Rôle" },
+  "explorer": { "title": "Explorateur & diagnostic des données connectées", "refresh": "Actualiser", "notLoaded": "Non chargée", "empty": "Aucun véhicule pour le moment.", "vehicles": "Parc unifié (COMPTEUR × SPECS)", "colRef": "Réf.", "colImmat": "Immatriculation", "colBrand": "Marque", "colStatus": "Statut", "colService": "Service" }
 }

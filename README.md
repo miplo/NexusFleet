@@ -2,13 +2,22 @@
 
 Solution open source et souveraine de gestion et suivi de flotte automobile — application desktop Windows (`.exe`), sans abonnement.
 
-**Licence :** GNU AGPL-3.0 (`LICENSE`). **Version :** 0.1.1 (Bloc 1 : Authentification à 3 modes & trait `FleetDataStore`). Voir `CDC.md` et `CHANGELOG.md`.
+**Licence :** GNU AGPL-3.0 (`LICENSE`). **Version :** 0.2.0 (Modèle de domaine unifié calé sur les listes SharePoint HTC & connecteur Microsoft Lists). Voir `CDC.md` (§5) et `CHANGELOG.md`.
 
 ## 3 modes de connexion
 
 1. **Local (Offline)** — SQLite embarqué (`rusqlite`), coffre chiffré AES-256-GCM (`nexusfleet.nxdb`), clé maître 256 bits et hashes Argon2id ; création du premier Administrateur au premier lancement.
 2. **PostgreSQL (Online)** — connexion directe TLS natif Windows (Schannel), profils sans mot de passe sur disque (mot de passe en Gestionnaire d’identifiants Windows), bouton « Tester la connexion », table `users` créée automatiquement.
 3. **Microsoft 365 / Entra ID** — OAuth 2.0 + PKCE (Public Client / Native Desktop, `http://localhost`), Tenant ID / Client ID / URL SharePoint, jetons en `keyring`, vérification Microsoft Graph (`User.Read`, `Sites.Selected`).
+
+## Modèle de données v0.2.0 (12 listes HTC)
+
+Aligned 1:1 sur les listes SharePoint existantes (CDC §5) : 10 listes métier (`COMPTEUR VÉHICULES HTC`, `SPECS VÉHICULES HTC`, `ENTRETIENS VÉHICULES HTC`, `ÉCHÉANCES ET CONTRÔLES HTC`, `RELEVÉS KM HTC`, `CONSOMMATIONS CARB. HTC`, `CARTES CARB. HTC`, `SINISTRES VÉHICULES HTC`, `ÉQUIPEMENTS SÉC. VÉHICULES HTC`, `CONFLITS OUTLOOK HTC`), 2 référentielles (`AGENTS HTC` alias `COMPTEUR AGENTS`, `FOURNISSEURS HTC` alias `PRESTATAIRES HTC`) et les tables techniques `telemetrie_obd` / `pointage_depot` (CNIL).
+
+- **Rust :** `src-tauri/src/models.rs` — structs typées + enums `Choix` (valeur inconnue → `Unknown`).
+- **TypeScript :** `src/types/fleet.ts` — miroir strict des modèles.
+- **Connecteur Microsoft Lists :** `src-tauri/src/graph_lists_store.rs` — découverte par titre, colonnes/`internalName`/`LookupId`, `$expand=fields`, pagination, `If-Match`/`ETag`, cache référentiels. En mode Entra ID, les compteurs réels SharePoint s'affichent dès la connexion.
+- **Vue diagnostic :** après connexion, état de synchronisation des 12 listes + parc unifié `COMPTEUR × SPECS`.
 
 ## Rôles (RBAC)
 

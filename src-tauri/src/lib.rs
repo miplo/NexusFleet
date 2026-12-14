@@ -1,4 +1,6 @@
+#![allow(dead_code)] // v0.2.0: modèles HTC consommés par les écrans Bloc 2 (tests de sérialisation actifs)
 mod entra;
+mod graph_lists_store;
 mod local_store;
 mod models;
 mod postgres_store;
@@ -95,6 +97,22 @@ fn entra_authorize(profile: ConnectionProfile) -> AppResult<serde_json::Value> {
 }
 
 #[tauri::command]
+async fn htc_sync_status(mode: String, profile: Option<ConnectionProfile>) -> AppResult<Vec<models::ListSyncStatus>> {
+    match mode.as_str() {
+        "entra" => { let p = profile.ok_or_else(|| AppError::Message("profil Entra requis".into()))?; graph_lists_store::GraphListsStore::new(p).htc_sync_status().await }
+        "postgres" => { let p = profile.ok_or_else(|| AppError::Message("profil PostgreSQL requis".into()))?; let pw = postgres_store::load_password(&p).ok().flatten(); let store = postgres_store::PostgresStore::connect(p, pw).await?; store.htc_sync_status().await }
+        _ => { let p = store::vault_path(); let s = local_store::LocalStore::open(p)?; s.htc_sync_status().await }
+    }
+}
+#[tauri::command]
+async fn unified_vehicles_cmd(mode: String, profile: Option<ConnectionProfile>) -> AppResult<Vec<models::UnifiedVehicle>> {
+    match mode.as_str() {
+        "entra" => { let p = profile.ok_or_else(|| AppError::Message("profil Entra requis".into()))?; graph_lists_store::GraphListsStore::new(p).unified_vehicles().await }
+        "postgres" => { let p = profile.ok_or_else(|| AppError::Message("profil PostgreSQL requis".into()))?; let pw = postgres_store::load_password(&p).ok().flatten(); let store = postgres_store::PostgresStore::connect(p, pw).await?; store.unified_vehicles().await }
+        _ => { let p = store::vault_path(); let s = local_store::LocalStore::open(p)?; s.unified_vehicles().await }
+    }
+}
+#[tauri::command]
 async fn entra_exchange(profile: ConnectionProfile, code: String) -> AppResult<serde_json::Value> {
     let verifier = security::load_secret("entra-pkce-verifier")?.unwrap_or_default();
     let token = entra::exchange_code(&profile, &code, &verifier).await?;
@@ -109,7 +127,7 @@ pub fn run() {
         .manage(AppState { local: Mutex::new(None) })
         .invoke_handler(tauri::generate_handler![
             get_status, create_first_admin, local_login, list_users, create_user,
-            set_user_active, test_postgres, save_postgres_password, entra_authorize, entra_exchange
+            set_user_active, test_postgres, save_postgres_password, entra_authorize, entra_exchange, htc_sync_status, unified_vehicles_cmd
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

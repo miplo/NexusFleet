@@ -60,6 +60,24 @@ pub async fn exchange_code(p: &ConnectionProfile, code: &str, verifier: &str) ->
     Ok(access)
 }
 
+pub async fn refresh_access_token(p: &ConnectionProfile) -> AppResult<String> {
+    let rt = security::load_secret("entra-refresh-token")?.unwrap_or_default();
+    if rt.is_empty() { return Err(AppError::Message("entra refresh token missing".into())); }
+    let tenant = p.tenant_id.as_deref().unwrap_or("common");
+    let client = p.client_id.as_deref().unwrap_or("");
+    let url = format!("https://login.microsoftonline.com/{}/oauth2/v2.0/token", tenant);
+    let resp = reqwest::Client::new().post(&url).form(&[
+        ("client_id", client), ("grant_type", "refresh_token"), ("refresh_token", &rt),
+        ("scope", "openid profile offline_access User.Read Sites.Selected"),
+    ]).send().await.map_err(|e| AppError::Message(format!("entra refresh http: {e}")))?;
+    let body: serde_json::Value = resp.json().await.map_err(|e| AppError::Message(format!("entra refresh json: {e}")))?;
+    let access = body["access_token"].as_str().unwrap_or("").to_owned();
+    if access.is_empty() { return Err(AppError::Message(format!("entra refresh error: {}", body["error_description"].as_str().unwrap_or("unknown")))); }
+    if let Some(nrt) = body["refresh_token"].as_str() { let _ = security::store_secret("entra-refresh-token", nrt); }
+    security::store_secret("entra-access-token", &access)?;
+    Ok(access)
+}
+
 pub async fn graph_me(access_token: &str) -> AppResult<serde_json::Value> {
     let me = reqwest::Client::new()
         .get("https://graph.microsoft.com/v1.0/me")

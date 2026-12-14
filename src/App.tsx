@@ -4,6 +4,7 @@ import { api, type AuthSession, type ConnectionProfile } from "./lib/api";
 import { setLanguage } from "./lib/i18n";
 import { useTheme, type ThemeMode } from "./lib/theme";
 import AdminUsers from "./components/AdminUsers";
+import DataExplorer from "./components/DataExplorer";
 import EntraForm from "./components/EntraForm";
 import LocalForm from "./components/LocalForm";
 import PostgresForm from "./components/PostgresForm";
@@ -46,6 +47,7 @@ export default function App() {
               <button onClick={() => setSession(null)} className="mt-4 rounded-lg border border-border px-4 py-2">{t("common.logout")}</button>
             </div>
             {session.role === "Admin" && session.mode === "local" && <AdminUsers actorId={session.userId} onError={setError} />}
+            <DataExplorer mode={session.mode} profile={session.mode === "local" ? null : profile} />
           </div>
         ) : (
           <>
@@ -64,7 +66,7 @@ export default function App() {
           </>
         )}
       </main>
-      <footer className="border-t border-border px-6 py-2 text-sm text-muted">{t("app.name")} v0.1.1 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</footer>
+      <footer className="border-t border-border px-6 py-2 text-sm text-muted">{t("app.name")} v0.2.0 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</footer>
     </div>
   );
 }

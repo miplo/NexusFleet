@@ -15,5 +15,6 @@
   "roles": { "Admin": "Administrator", "FleetManager": "Fleet manager", "Direction": "Management", "FieldAgent": "Field agent" },
   "status": { "modeActive": "Active mode", "offline": "Offline", "connected": "Connected", "ready": "Ready" },
   "errors": { "generic": "An error occurred.", "invalidCredentials": "Invalid credentials." },
-  "session": { "welcome": "Welcome", "role": "Role" }
+  "session": { "welcome": "Welcome", "role": "Role" },
+  "explorer": { "title": "Connected data explorer & diagnostics", "refresh": "Refresh", "notLoaded": "Not loaded", "empty": "No vehicles yet.", "vehicles": "Unified fleet (COMPTEUR × SPECS)", "colRef": "Ref.", "colImmat": "Plate", "colBrand": "Brand", "colStatus": "Status", "colService": "Service" }
 }
