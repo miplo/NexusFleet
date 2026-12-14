@@ -14,7 +14,7 @@ export default function ModalDialog({ title, onClose, children, wide }: {
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-md"
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-md"
       role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div ref={ref} className={`flex max-h-[92vh] w-full ${wide ? "max-w-5xl" : "max-w-3xl"} flex-col overflow-hidden rounded-2xl bg-card text-fg shadow-2xl`}>

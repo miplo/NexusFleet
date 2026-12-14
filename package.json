@@ -1,7 +1,7 @@
 {
   "name": "nexus-fleet",
   "private": true,
-  "version": "0.3.2",
+  "version": "0.3.3",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "scripts": {
@@ -40,3 +40,4 @@
     "esbuild@0.25.12": true
   }
 }
+

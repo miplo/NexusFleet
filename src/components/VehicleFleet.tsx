@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import type { UnifiedVehicle } from "../types/fleet";
 import { BUDGETS, SERVICES } from "../lib/schemas";
 import { cnilSuppressed, vehicleColor } from "../lib/business";
-import { dot, fmtEur, btnGhost } from "./ui";
+import { btnAdd, dot, fmtEur, btnGhost } from "./ui";
+import { ADD_LABEL_KEYS } from "../lib/addLabels";
 import { ChartsSection, KpiCards } from "./KpiCharts";
 
 export function CnilPanel({ spec, suppressed }: { spec: UnifiedVehicle["specs"]; suppressed: boolean }) {
@@ -62,7 +63,7 @@ function Detail({ v, tab, setTab, onClose }: {
   );
 }
 
-export function VehicleFleet({ vehicles, releves = [], consommations = [], echeances = [], canWrite, onEdit, onDelete }: {
+export function VehicleFleet({ vehicles, releves = [], consommations = [], echeances = [], canWrite, onEdit, onDelete, onAddVehicle }: {
   vehicles: UnifiedVehicle[];
   releves?: Record<string, unknown>[];
   consommations?: Record<string, unknown>[];
@@ -70,6 +71,7 @@ export function VehicleFleet({ vehicles, releves = [], consommations = [], echea
   canWrite?: boolean;
   onEdit?: (v: UnifiedVehicle) => void;
   onDelete?: (v: UnifiedVehicle) => void;
+  onAddVehicle?: () => void;
 }) {
   const { t } = useTranslation();
   const [service, setService] = useState("");
@@ -112,7 +114,7 @@ export function VehicleFleet({ vehicles, releves = [], consommations = [], echea
             <th className="px-3 py-2">{t("fleet.state")}</th><th className="px-3 py-2">{t("explorer.colImmat")}</th>
             <th className="px-3 py-2">{t("explorer.colBrand")}</th><th className="px-3 py-2">{t("fleet.category")}</th>
             <th className="px-3 py-2">{t("explorer.colStatus")}</th><th className="px-3 py-2">{t("explorer.colService")}</th><th className="px-3 py-2">{t("fleet.budget")}</th>
-            {canWrite && <th className="px-3 py-2 text-right"><span className="sr-only">{t("common.edit")}</span></th>}
+            <th className="px-3 py-2 text-right">{t("common.actions")}</th>
           </tr></thead>
           <tbody>
             {filtered.map((v, i) => {
@@ -126,19 +128,22 @@ export function VehicleFleet({ vehicles, releves = [], consommations = [], echea
                   <td className="px-3 py-2">{v.specs?.statut ?? "—"}</td>
                   <td className="px-3 py-2">{v.compteur?.service ?? "—"}</td>
                   <td className="px-3 py-2">{v.compteur?.budget ?? "—"}</td>
-                  {canWrite && (
-                    <td className="whitespace-nowrap px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>
-                      <button className={btnGhost} onClick={() => onEdit?.(v)}>{t("common.edit")}</button>{" "}
-                      <button className={btnGhost} onClick={() => onDelete?.(v)}>{t("common.delete")}</button>
-                    </td>
-                  )}
+                  <td className="whitespace-nowrap px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>
+                    <button className={btnGhost} disabled={!canWrite} onClick={() => onEdit?.(v)}>✏️ {t("common.edit")}</button>{" "}
+                    <button className={btnGhost} disabled={!canWrite} onClick={() => onDelete?.(v)}>🗑 {t("common.delete")}</button>
+                  </td>
                 </tr>
               );
             })}
-            {filtered.length === 0 && <tr><td colSpan={canWrite ? 8 : 7} className="px-3 py-6 text-center text-muted">{t("common.empty")}</td></tr>}
+            {filtered.length === 0 && <tr><td colSpan={8} className="px-3 py-6 text-center text-muted">{t("common.empty")}</td></tr>}
           </tbody>
         </table>
       </div>
+      {onAddVehicle && (
+        <div>
+          <button className={btnAdd} disabled={!canWrite} onClick={onAddVehicle}>{t(ADD_LABEL_KEYS.compteur)}</button>
+        </div>
+      )}
       {selected && <Detail v={selected} tab={tab} setTab={setTab} onClose={() => setSelected(null)} />}
     </section>
   );

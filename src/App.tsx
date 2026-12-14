@@ -91,7 +91,7 @@ export default function App() {
           </div>
         )}
       </main>
-      <footer className="border-t border-border px-6 py-2 text-sm text-muted">{t("app.name")} v0.3.2 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</footer>
+      <footer className="border-t border-border px-6 py-2 text-sm text-muted">{t("app.name")} v0.3.3 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</footer>
     </div>
   );
 }

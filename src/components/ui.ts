@@ -1,5 +1,17 @@
+
+/** Libellé lisible d'une ligne pour la modale de confirmation de suppression. */
+export function rowLabel(row: Record<string, unknown>): string {
+  for (const k of ["titre", "immat", "refId", "nomFournis", "agentNom", "refCarte", "id"]) {
+    const v = row[k];
+    if (v != null && String(v).trim() !== "") return String(v);
+  }
+  return String(row.id ?? "—");
+}
+
 export const btnPrimary = "rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50";
 export const btnGhost = "rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50";
+/** Bouton primaire « + AJOUT … » bien visible (accent #62a6a7, texte blanc, gras). */
+export const btnAdd = "rounded-lg bg-[#62a6a7] px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-[#4f8f90] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#62a6a7] disabled:opacity-50";
 export const dot: Record<string, string> = { green: "bg-emerald-500", orange: "bg-amber-500", red: "bg-red-500", blue: "bg-slate-400" };
 export const fmtEur = (n: number) => n.toLocaleString("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 export function strVal(v: unknown): string {

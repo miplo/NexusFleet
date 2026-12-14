@@ -3,16 +3,18 @@ import { useTranslation } from "react-i18next";
 import type { UnifiedVehicle } from "../types/fleet";
 import { consumptionsWithL100, isObsolete, lastKmFor } from "../lib/business";
 import type { Row } from "./CrudTable";
-import { btnGhost, btnPrimary, fmtEur, loadOrg, strVal, type OrgProfile } from "./ui";
+import { btnAdd, btnGhost, btnPrimary, fmtEur, loadOrg, strVal, type OrgProfile } from "./ui";
+import { ADD_LABEL_KEYS } from "../lib/addLabels";
 import { CnilPanel } from "./VehicleFleet";
 import { errMsg, htcUpsert, roleCanWrite, type StoreCtx } from "../types/fleet-adapter";
 
-export function FuelView({ rows, vehicleLabel, canWrite, onEdit, onDelete }: {
+export function FuelView({ rows, vehicleLabel, canWrite, onEdit, onDelete, onAdd }: {
   rows: Row[];
   vehicleLabel: (id: unknown) => string;
   canWrite?: boolean;
   onEdit?: (row: Row) => void;
   onDelete?: (row: Row) => void;
+  onAdd?: () => void;
 }) {
   const { t } = useTranslation();
   const enriched = consumptionsWithL100(rows as never);
@@ -25,7 +27,7 @@ export function FuelView({ rows, vehicleLabel, canWrite, onEdit, onDelete }: {
             <th className="px-3 py-2">{t("fleet.date")}</th><th className="px-3 py-2">{t("fleet.vehicle")}</th>
             <th className="px-3 py-2">{t("fuel.card")}</th><th className="px-3 py-2">{t("fuel.litres")}</th>
             <th className="px-3 py-2">{t("fuel.amount")}</th><th className="px-3 py-2">{t("fuel.km")}</th><th className="px-3 py-2">{t("fuel.consumption")}</th>
-            {canWrite && <th className="px-3 py-2 text-right"><span className="sr-only">{t("common.edit")}</span></th>}
+            <th className="px-3 py-2 text-right">{t("common.actions")}</th>
           </tr></thead>
           <tbody>
             {enriched.map((r) => (
@@ -34,18 +36,21 @@ export function FuelView({ rows, vehicleLabel, canWrite, onEdit, onDelete }: {
                 <td className="px-3 py-2">{strVal(r.refCarteCarb)}</td><td className="px-3 py-2">{r.litres != null ? `${r.litres} L` : "—"}</td>
                 <td className="px-3 py-2">{r.montant != null ? fmtEur(r.montant) : "—"}</td><td className="px-3 py-2">{r.kilometrage != null ? r.kilometrage.toLocaleString("fr-FR") : "—"}</td>
                 <td className="px-3 py-2 font-medium">{r.l100 != null ? `${r.l100.toFixed(1)} L/100 km` : "—"}</td>
-                {canWrite && (
-                  <td className="whitespace-nowrap px-3 py-2 text-right">
-                    <button className={btnGhost} onClick={() => onEdit?.(r as unknown as Row)}>{t("common.edit")}</button>{" "}
-                    <button className={btnGhost} onClick={() => onDelete?.(r as unknown as Row)}>{t("common.delete")}</button>
-                  </td>
-                )}
+                <td className="whitespace-nowrap px-3 py-2 text-right">
+                  <button className={btnGhost} disabled={!canWrite} onClick={() => onEdit?.(r as unknown as Row)}>✏️ {t("common.edit")}</button>{" "}
+                  <button className={btnGhost} disabled={!canWrite} onClick={() => onDelete?.(r as unknown as Row)}>🗑 {t("common.delete")}</button>
+                </td>
               </tr>
             ))}
-            {enriched.length === 0 && <tr><td colSpan={canWrite ? 8 : 7} className="px-3 py-6 text-center text-muted">{t("common.empty")}</td></tr>}
+            {enriched.length === 0 && <tr><td colSpan={8} className="px-3 py-6 text-center text-muted">{t("common.empty")}</td></tr>}
           </tbody>
         </table>
       </div>
+      {onAdd && (
+        <div>
+          <button className={btnAdd} disabled={!canWrite} onClick={onAdd}>{t(ADD_LABEL_KEYS.consommationsCarb)}</button>
+        </div>
+      )}
     </section>
   );
 }

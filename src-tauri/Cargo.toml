@@ -1,6 +1,6 @@
 [package]
 name = "nexus-fleet"
-version = "0.3.2"
+version = "0.3.3"
 edition = "2021"
 license = "AGPL-3.0-or-later"
 description = "Nexus Fleet - Gestion souveraine de flotte automobile (Tauri v2)"
@@ -35,3 +35,4 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 uuid = { version = "1", features = ["v4", "serde"] }
 url = "2"
 postgres-native-tls = "0.5"
+
