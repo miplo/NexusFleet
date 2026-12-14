@@ -30,6 +30,12 @@ fn open_local(state: &AppState) -> AppResult<()> {
     Ok(())
 }
 
+/// Contenu du README.md embarqué au moment de la compilation (modale d'aide « ? »).
+#[tauri::command]
+fn get_readme_content() -> AppResult<String> {
+    Ok(include_str!("../../README.md").to_string())
+}
+
 #[tauri::command]
 fn get_status(state: tauri::State<'_, AppState>) -> AppResult<serde_json::Value> {
     let _ = open_local(&state);
@@ -261,7 +267,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(AppState { local: Mutex::new(None) })
         .invoke_handler(tauri::generate_handler![
-            get_status, create_first_admin, local_login, list_users, create_user,
+            get_readme_content, get_status, create_first_admin, local_login, list_users, create_user,
             set_user_active, test_postgres, save_postgres_password, entra_authorize, entra_exchange, htc_sync_status, unified_vehicles_cmd,
             htc_list_cmd, htc_upsert_cmd, htc_delete_cmd, htc_import_cmd, save_export_file
         ])

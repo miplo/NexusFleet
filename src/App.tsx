@@ -8,6 +8,7 @@ import EntraForm from "./components/EntraForm";
 import LocalForm from "./components/LocalForm";
 import PostgresForm from "./components/PostgresForm";
 import Workspace from "./components/Workspace";
+import ReadmeModal from "./components/ReadmeModal";
 import Logo from "./components/Logo";
 import type { StoreCtx } from "./types/fleet-adapter";
 
@@ -22,6 +23,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [needsFirstAdmin, setNeedsFirstAdmin] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
   const [, setBusy] = useState(false);
   const [profile, setProfile] = useState<ConnectionProfile>(emptyProfile);
 
@@ -54,8 +56,18 @@ export default function App() {
           <label className="flex items-center gap-1.5 text-sm text-white/90"><span className="text-white/80">{t("theme.label")}</span>
             <select aria-label={t("theme.label")} className="rounded-lg border border-white/40 bg-white px-2 py-1 text-fg" value={theme} onChange={(e) => setTheme(e.target.value as ThemeMode)}><option value="light">{t("theme.light")}</option><option value="dark">{t("theme.dark")}</option><option value="system">{t("theme.system")}</option></select>
           </label>
+          <button
+            type="button"
+            onClick={() => setShowHelp(true)}
+            aria-label={t("help.open")}
+            title={t("help.open")}
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-base font-bold text-white shadow-sm transition hover:bg-white/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            ?
+          </button>
         </div>
       </header>
+      {showHelp && <ReadmeModal onClose={() => setShowHelp(false)} />}
       <main className="w-full min-w-0 flex-1 overflow-y-auto">
         {session ? (
           <div className="flex h-full w-full min-w-0 flex-col">
@@ -79,7 +91,7 @@ export default function App() {
           </div>
         )}
       </main>
-      <footer className="border-t border-border px-6 py-2 text-sm text-muted">{t("app.name")} v0.3.1 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</footer>
+      <footer className="border-t border-border px-6 py-2 text-sm text-muted">{t("app.name")} v0.3.2 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</footer>
     </div>
   );
 }

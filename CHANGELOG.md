@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.3.2] - 2026-12-14
+
+### Ajouté (Boutons d'ajout unitaire + modale README + nettoyage sidebar)
+- **Boutons « + Ajouter … » explicites** à côté de « Importer (coller) » sur toutes les listes HTC, selon l'onglet actif : « + Ajouter un véhicule », « + Ajouter un entretien », « + Ajouter un fournisseur », « + Ajouter un contrôle », « + Ajouter une check-list sécurité », « + Ajouter un relevé km », « + Ajouter une carte carburant », « + Ajouter une consommation », « + Ajouter un sinistre », « + Ajouter un conflit Outlook », « + Ajouter un agent » (et « + Ajouter un compteur véhicule »). Clés i18n `add.*` dans `fr.json`/`en.json`.
+- **Modales CRUD floutées** (`fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-md`, Échap / clic extérieur) pour l'ajout et la modification de chaque entité, avec tous les champs et listes de choix CDC (`LIST_DEFS`/`CrudForm`) ; soumission via `htc_upsert_cmd` → `FleetDataStore::htc_upsert`, puis rafraîchissement immédiat des tableaux, KPIs et graphiques (tick Workspace). Boutons **Modifier** et **Supprimer** (avec confirmation) sur chaque ligne, y compris le parc unifié (`VehicleFleet`) et le tableau des consommations (`FuelView`).
+- **Fiche véhicule unifiée** : « + Ajouter un véhicule » (onglets COMPTEUR/SPECS) crée simultanément la fiche `SPECS VÉHICULES HTC` et sa ligne liée `COMPTEUR VÉHICULES HTC` ; l'édition unitaire d'une ligne COMPTEUR ou SPECS ouvre la même fiche pré-remplie avec l'enregistrement lié.
+- **Bouton « ? »** rond en haut à droite de la barre supérieure (juste après le sélecteur Thème) ouvrant une **modale README floutée** : contenu complet du `README.md` embarqué côté Rust via `include_str!("../../README.md")` (commande `get_readme_content`), rendu Markdown propre (titres, listes, tableaux, blocs de code), bouton de copie presser-papier et fermeture Échap. Clés i18n `help.*`.
+- **Onglets par vue indépendants** dans `Workspace` (état `onglet par vue`) : plus de liste d'une autre vue affichée par erreur.
+
+### Modifié
+- **Mention « Lecture seule » supprimée** sous les titres des 12 listes HTC (`COMPTEUR`, `SPECS`, `ENTRETIENS`, `FOURNISSEURS`, `ÉCHÉANCES ET CONTRÔLES`, `ÉQUIPEMENTS SÉC.`, `RELEVÉS KM`, `CARTES CARB.`, `CONSOMMATIONS CARB.`, `SINISTRES`, `CONFLITS OUTLOOK`, `AGENTS`) pour les rôles `Admin` et `FleetManager` (et même retirée partout dans `CrudTable`).
+- **Pied de la barre latérale gauche supprimé** : le texte en double « Bienvenue … · v0.3.x » n'est plus affiché en bas de la colonne `#62a6a7` (ces informations restent dans la barre supérieure et la barre d'état).
+- Version portée de 0.3.1 à 0.3.2 (`package.json`, `Cargo.toml`, `tauri.conf.json`, pied de page de l'application, README).
+
+### Tests
+- 15 tests Vitest verts : TSV existants (9) + `markdown.test.ts` (rendu titres/listes/tableaux/blocs de code, échappement HTML) + `addLabels.test.ts` (libellés FR des 12 listes, clés i18n `add.*`/`help.*` FR+EN).
+
 ## [0.3.1] - 2026-12-14
 
 ### Ajouté (Refonte ergonomique pleine largeur)
