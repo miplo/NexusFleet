@@ -1,5 +1,5 @@
 import type { FieldDef, ListDef } from "./schemas";
-import type { HtcListKey } from "../types/fleet";
+import type { FleetListKey } from "../types/fleet";
 
 /** Parse du TSV copié depuis Lists « Modifier en mode grille » ou Excel :
  *  tabulations comme séparateurs, guillemets gérant cellules multi-lignes et
@@ -54,7 +54,7 @@ export function autoMapColumns(list: ListDef, header: string[] | null, colCount:
 export interface LookupProvider {
   specsByImmat: (label: string) => string | null;
   compteurByRef: (label: string) => string | null;
-  byList: (list: HtcListKey, label: string) => string | null;
+  byList: (list: FleetListKey, label: string) => string | null;
 }
 
 export type RowStatus = "valid" | "warning" | "error";

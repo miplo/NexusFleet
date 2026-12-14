@@ -1,4 +1,4 @@
-#![allow(dead_code)] // v0.2.0: modèles HTC consommés par les écrans Bloc 2 (tests de sérialisation actifs)
+#![allow(dead_code)] // v0.2.0: modèles FLEET consommés par les écrans Bloc 2 (tests de sérialisation actifs)
 mod business;
 mod entra;
 mod graph_lists_store;
@@ -104,11 +104,11 @@ fn entra_authorize(profile: ConnectionProfile) -> AppResult<serde_json::Value> {
 }
 
 #[tauri::command]
-async fn htc_sync_status(mode: String, profile: Option<ConnectionProfile>) -> AppResult<Vec<models::ListSyncStatus>> {
+async fn fleet_sync_status(mode: String, profile: Option<ConnectionProfile>) -> AppResult<Vec<models::ListSyncStatus>> {
     match mode.as_str() {
-        "entra" => { let p = profile.ok_or_else(|| AppError::Message("profil Entra requis".into()))?; graph_lists_store::GraphListsStore::new(p).htc_sync_status().await }
-        "postgres" => { let p = profile.ok_or_else(|| AppError::Message("profil PostgreSQL requis".into()))?; let pw = postgres_store::load_password(&p).ok().flatten(); let store = postgres_store::PostgresStore::connect(p, pw).await?; store.htc_sync_status().await }
-        _ => { let p = store::vault_path(); let s = local_store::LocalStore::open(p)?; s.htc_sync_status().await }
+        "entra" => { let p = profile.ok_or_else(|| AppError::Message("profil Entra requis".into()))?; graph_lists_store::GraphListsStore::new(p).fleet_sync_status().await }
+        "postgres" => { let p = profile.ok_or_else(|| AppError::Message("profil PostgreSQL requis".into()))?; let pw = postgres_store::load_password(&p).ok().flatten(); let store = postgres_store::PostgresStore::connect(p, pw).await?; store.fleet_sync_status().await }
+        _ => { let p = store::vault_path(); let s = local_store::LocalStore::open(p)?; s.fleet_sync_status().await }
     }
 }
 #[tauri::command]
@@ -166,22 +166,22 @@ fn ensure_list(key: &str) -> AppResult<()> {
     if KNOWN_LISTS.contains(&key) {
         Ok(())
     } else {
-        Err(AppError::Message(format!("liste HTC inconnue : {key}")))
+        Err(AppError::Message(format!("liste FLEET inconnue : {key}")))
     }
 }
 
 #[tauri::command]
-async fn htc_list_cmd(
+async fn fleet_list_cmd(
     mode: String,
     profile: Option<ConnectionProfile>,
     list_key: String,
 ) -> AppResult<Vec<serde_json::Value>> {
     ensure_list(&list_key)?;
-    open_store(&mode, profile).await?.htc_list(&list_key).await
+    open_store(&mode, profile).await?.fleet_list(&list_key).await
 }
 
 #[tauri::command]
-async fn htc_upsert_cmd(
+async fn fleet_upsert_cmd(
     mode: String,
     profile: Option<ConnectionProfile>,
     actor_id: Option<String>,
@@ -192,11 +192,11 @@ async fn htc_upsert_cmd(
     ensure_list(&list_key)?;
     let role = resolve_role(actor_role, actor_id, &mode)?;
     business::require_write(&role, &list_key)?;
-    open_store(&mode, profile).await?.htc_upsert(&list_key, value).await
+    open_store(&mode, profile).await?.fleet_upsert(&list_key, value).await
 }
 
 #[tauri::command]
-async fn htc_delete_cmd(
+async fn fleet_delete_cmd(
     mode: String,
     profile: Option<ConnectionProfile>,
     actor_id: Option<String>,
@@ -207,11 +207,11 @@ async fn htc_delete_cmd(
     ensure_list(&list_key)?;
     let role = resolve_role(actor_role, actor_id, &mode)?;
     business::require_write(&role, &list_key)?;
-    open_store(&mode, profile).await?.htc_delete(&list_key, &id).await
+    open_store(&mode, profile).await?.fleet_delete(&list_key, &id).await
 }
 
 #[tauri::command]
-async fn htc_import_cmd(
+async fn fleet_import_cmd(
     mode: String,
     profile: Option<ConnectionProfile>,
     actor_id: Option<String>,
@@ -226,7 +226,7 @@ async fn htc_import_cmd(
     let mut ok = 0usize;
     let mut errors: Vec<String> = Vec::new();
     for (i, row) in rows.iter().enumerate() {
-        match store.htc_upsert(&list_key, row.clone()).await {
+        match store.fleet_upsert(&list_key, row.clone()).await {
             Ok(_) => ok += 1,
             Err(e) => errors.push(format!("ligne {} : {}", i + 1, e)),
         }
@@ -268,8 +268,8 @@ pub fn run() {
         .manage(AppState { local: Mutex::new(None) })
         .invoke_handler(tauri::generate_handler![
             get_readme_content, get_status, create_first_admin, local_login, list_users, create_user,
-            set_user_active, test_postgres, save_postgres_password, entra_authorize, entra_exchange, htc_sync_status, unified_vehicles_cmd,
-            htc_list_cmd, htc_upsert_cmd, htc_delete_cmd, htc_import_cmd, save_export_file
+            set_user_active, test_postgres, save_postgres_password, entra_authorize, entra_exchange, fleet_sync_status, unified_vehicles_cmd,
+            fleet_list_cmd, fleet_upsert_cmd, fleet_delete_cmd, fleet_import_cmd, save_export_file
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

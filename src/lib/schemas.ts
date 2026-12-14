@@ -1,8 +1,8 @@
 import type {
-  BudgetHtc, CategorieVehiculeHtc, EnergieHtc, GenreVehiculeHtc, HtcListKey,
-  ModeAcquisitionHtc, OrigineConflitHtc, ServiceHtc, SourceReleveHtc,
-  StatutConflitHtc, StatutDossierSinistreHtc, StatutVehiculeHtc,
-  TypeControleHtc, TypeInterventionHtc, TypeVehiculeHtc, TypesCarbHtc,
+  Budget, CategorieVehicule, Energie, GenreVehicule, FleetListKey,
+  ModeAcquisition, OrigineConflit, Service, SourceReleve,
+  StatutConflit, StatutDossierSinistre, StatutVehicule,
+  TypeControle, TypeIntervention, TypeVehicule, TypesCarb,
 } from "../types/fleet";
 
 export type FieldKind = "text" | "date" | "datetime" | "number" | "money" | "bool" | "select" | "lookup" | "textarea";
@@ -11,39 +11,39 @@ export interface FieldDef {
   label: string;
   kind: FieldKind;
   options?: string[];
-  lookupList?: HtcListKey | "specsByImmat" | "compteurByRef";
+  lookupList?: FleetListKey | "specsByImmat" | "compteurByRef";
   required?: boolean;
   aliases: string[];
 }
 export interface ListDef {
-  key: HtcListKey;
+  key: FleetListKey;
   title: string;
   fields: FieldDef[];
   requiredFields: string[];
 }
 
-export const SERVICES: ServiceHtc[] = ["Rando", "Chantier insertion", "OM", "Bâtiment Noël", "Bâtiment Hervé", "Jeunesse - RPE2", "Général", "Jeunesse - Tupac", "Jeunesse - Laurent"];
-export const BUDGETS: BudgetHtc[] = ["Budget général", "Rando", "Chantier insertion", "OM", "Voirie", "RPE 2", "Jeunesse"];
-export const CATEGORIES: CategorieVehiculeHtc[] = ["Véhicule de moins de 3T5", "Véhicule de plus de 3T5", "Remorques & semi-remorques", "Engins immatriculés ou non"];
-export const ENERGIES: EnergieHtc[] = ["Essence", "Diesel", "Électrique", "Hybride", "Autre (GPL…)"];
-export const GENRES: GenreVehiculeHtc[] = ["VP", "CTTE", "Engin de chantier", "Camion", "Remorque", "Tracteur", "TRA"];
-export const TYPES_VEHICULE: TypeVehiculeHtc[] = ["4x4", "Minibus", "Utilitaire", "Tractopelle", "Camion benne", "BOM", "Pelle à pneu", "Porte engin", "Remorque", "Plateau", "Comptacteur/rouleau", "Broyeur", "Tracteur agricole", "Tracteur fauchage", "Chenillette/dameuse"];
-export const STATUTS_VEHICULE: StatutVehiculeHtc[] = ["En circulation", "Immobilisé", "Hors Service/Panne", "Vendu"];
-export const MODES_ACQUISITION: ModeAcquisitionHtc[] = ["Achat comptant", "Leasing", "Contrat entretien", "Occasion"];
-export const TYPES_INTERVENTION: TypeInterventionHtc[] = ["Préventif", "Curatif"];
-export const TYPES_CONTROLE: TypeControleHtc[] = ["CT", "Mines", "VGP", "Hayon", "Tachygraphe"];
-export const SOURCES_RELEVE: SourceReleveHtc[] = ["Manuelle", "Réservation", "Entretien", "Carburant"];
-export const TYPES_CARB: TypesCarbHtc[] = ["Essence", "Gasoil", "GNR", "GPL"];
-export const STATUTS_DOSSIER: StatutDossierSinistreHtc[] = ["Ouvert", "En cours", "Clos"];
-export const ORIGINES_CONFLIT: OrigineConflitHtc[] = ["Entretien programmé", "Immobilisation / Panne", "Prolongation garage"];
-export const STATUTS_CONFLIT: StatutConflitHtc[] = ["À traiter", "Agent notifié", "Résolu"];
+export const SERVICES: Service[] = ["Rando", "Chantier insertion", "OM", "Bâtiment Noël", "Bâtiment Hervé", "Jeunesse - RPE2", "Général", "Jeunesse - Tupac", "Jeunesse - Laurent"];
+export const BUDGETS: Budget[] = ["Budget général", "Rando", "Chantier insertion", "OM", "Voirie", "RPE 2", "Jeunesse"];
+export const CATEGORIES: CategorieVehicule[] = ["Véhicule de moins de 3T5", "Véhicule de plus de 3T5", "Remorques & semi-remorques", "Engins immatriculés ou non"];
+export const ENERGIES: Energie[] = ["Essence", "Diesel", "Électrique", "Hybride", "Autre (GPL…)"];
+export const GENRES: GenreVehicule[] = ["VP", "CTTE", "Engin de chantier", "Camion", "Remorque", "Tracteur", "TRA"];
+export const TYPES_VEHICULE: TypeVehicule[] = ["4x4", "Minibus", "Utilitaire", "Tractopelle", "Camion benne", "BOM", "Pelle à pneu", "Porte engin", "Remorque", "Plateau", "Comptacteur/rouleau", "Broyeur", "Tracteur agricole", "Tracteur fauchage", "Chenillette/dameuse"];
+export const STATUTS_VEHICULE: StatutVehicule[] = ["En circulation", "Immobilisé", "Hors Service/Panne", "Vendu"];
+export const MODES_ACQUISITION: ModeAcquisition[] = ["Achat comptant", "Leasing", "Contrat entretien", "Occasion"];
+export const TYPES_INTERVENTION: TypeIntervention[] = ["Préventif", "Curatif"];
+export const TYPES_CONTROLE: TypeControle[] = ["CT", "Mines", "VGP", "Hayon", "Tachygraphe"];
+export const SOURCES_RELEVE: SourceReleve[] = ["Manuelle", "Réservation", "Entretien", "Carburant"];
+export const TYPES_CARB: TypesCarb[] = ["Essence", "Gasoil", "GNR", "GPL"];
+export const STATUTS_DOSSIER: StatutDossierSinistre[] = ["Ouvert", "En cours", "Clos"];
+export const ORIGINES_CONFLIT: OrigineConflit[] = ["Entretien programmé", "Immobilisation / Panne", "Prolongation garage"];
+export const STATUTS_CONFLIT: StatutConflit[] = ["À traiter", "Agent notifié", "Résolu"];
 
 const F = (key: string, label: string, kind: FieldKind, aliases: string[], extra?: Partial<FieldDef>): FieldDef =>
   ({ key, label, kind, aliases, ...extra });
 
 export const LIST_DEFS: ListDef[] = [
   {
-    key: "compteur", title: "COMPTEUR VÉHICULES HTC",
+    key: "compteur", title: "COMPTEUR VÉHICULES",
     fields: [
       F("refId", "Réf. ID", "text", ["Ref ID", "Ref_x0020ID", "Référence", "reference", "id"]),
       F("vehiculeSpecId", "Véhicule (SPECS)", "lookup", ["VehiculeSpecId", "Véhicule", "Immatriculation"], { lookupList: "specsByImmat" }),
@@ -58,7 +58,7 @@ export const LIST_DEFS: ListDef[] = [
     requiredFields: ["service", "budget"],
   },
   {
-    key: "specs", title: "SPECS VÉHICULES HTC",
+    key: "specs", title: "SPECS VÉHICULES",
     fields: [
       F("titre", "Titre", "text", ["Title", "Titre", "Immatriculation"], { required: true }),
       F("immat", "Immatriculation", "text", ["Immat", "Immatriculation"], { required: true }),
@@ -89,7 +89,7 @@ export const LIST_DEFS: ListDef[] = [
     requiredFields: ["immat"],
   },
   {
-    key: "entretiens", title: "ENTRETIENS VÉHICULES HTC",
+    key: "entretiens", title: "ENTRETIENS VÉHICULES",
     fields: [
       F("titre", "Titre", "text", ["Title", "Titre"]),
       F("vehiculeSpecId", "Véhicule", "lookup", ["VehiculeSpecId", "Véhicule", "Immatriculation"], { lookupList: "specsByImmat" }),
@@ -107,7 +107,7 @@ export const LIST_DEFS: ListDef[] = [
     requiredFields: ["vehiculeSpecId", "dateInterv"],
   },
   {
-    key: "echeances", title: "ÉCHÉANCES ET CONTRÔLES HTC",
+    key: "echeances", title: "ÉCHÉANCES ET CONTRÔLES",
     fields: [
       F("titre", "Titre", "text", ["Title", "Titre"]),
       F("vehiculeSpecId", "Véhicule", "lookup", ["VehiculeSpecId", "Véhicule", "Immatriculation"], { lookupList: "specsByImmat" }),
@@ -121,7 +121,7 @@ export const LIST_DEFS: ListDef[] = [
     requiredFields: ["vehiculeSpecId", "typeControle"],
   },
   {
-    key: "relevesKm", title: "RELEVÉS KM HTC",
+    key: "relevesKm", title: "RELEVÉS KM",
     fields: [
       F("titre", "Titre", "text", ["Title", "Titre"]),
       F("vehiculeSpecId", "Véhicule", "lookup", ["VehiculeSpecId", "Véhicule", "Immatriculation"], { lookupList: "specsByImmat" }),
@@ -133,7 +133,7 @@ export const LIST_DEFS: ListDef[] = [
     requiredFields: ["vehiculeSpecId", "kilometrage"],
   },
   {
-    key: "consommationsCarb", title: "CONSOMMATIONS CARB. HTC",
+    key: "consommationsCarb", title: "CONSOMMATIONS CARBURANT",
     fields: [
       F("titre", "Titre", "text", ["Title", "Titre"]),
       F("vehiculeCompteurId", "Véhicule (Compteur)", "lookup", ["VehiculeCompteurId", "Véhicule", "Immatriculation"], { lookupList: "compteurByRef" }),
@@ -147,7 +147,7 @@ export const LIST_DEFS: ListDef[] = [
     requiredFields: ["date", "litres"],
   },
   {
-    key: "cartesCarb", title: "CARTES CARB. HTC",
+    key: "cartesCarb", title: "CARTES CARBURANT",
     fields: [
       F("titre", "Titre", "text", ["Title", "Titre"]),
       F("nomFourn", "Fournisseur", "text", ["NomFourn", "Fournisseur"]),
@@ -160,7 +160,7 @@ export const LIST_DEFS: ListDef[] = [
     requiredFields: ["refCarte"],
   },
   {
-    key: "sinistres", title: "SINISTRES VÉHICULES HTC",
+    key: "sinistres", title: "SINISTRES VÉHICULES",
     fields: [
       F("vehiculeCompteurId", "Véhicule (Compteur)", "lookup", ["VehiculeCompteurId", "Véhicule", "Immatriculation"], { lookupList: "compteurByRef" }),
       F("conducteurAgentId", "Conducteur / agent", "lookup", ["ConducteurAgentId", "Conducteur", "Agent"], { lookupList: "agents" }),
@@ -172,7 +172,7 @@ export const LIST_DEFS: ListDef[] = [
     requiredFields: ["vehiculeCompteurId", "description"],
   },
   {
-    key: "equipementsSec", title: "ÉQUIPEMENTS SÉC. VÉHICULES HTC",
+    key: "equipementsSec", title: "ÉQUIPEMENTS SÉCURITÉ VÉHICULES",
     fields: [
       F("titre", "Titre", "text", ["Title", "Titre"]),
       F("vehiculeSpecId", "Véhicule", "lookup", ["VehiculeSpecId", "Véhicule", "Immatriculation"], { lookupList: "specsByImmat" }),
@@ -190,7 +190,7 @@ export const LIST_DEFS: ListDef[] = [
     requiredFields: ["vehiculeSpecId", "dateControle"],
   },
   {
-    key: "conflitsOutlook", title: "CONFLITS OUTLOOK HTC",
+    key: "conflitsOutlook", title: "CONFLITS OUTLOOK",
     fields: [
       F("titre", "Titre", "text", ["Title", "Titre"]),
       F("vehiculeSpecId", "Véhicule", "lookup", ["VehiculeSpecId", "Véhicule", "Immatriculation"], { lookupList: "specsByImmat" }),
@@ -205,7 +205,7 @@ export const LIST_DEFS: ListDef[] = [
   },
 
   {
-    key: "agents", title: "AGENTS HTC",
+    key: "agents", title: "AGENTS",
     fields: [
       F("titre", "Titre", "text", ["Title", "Titre"]),
       F("referenceAgent", "Réf. agent", "text", ["ReferenceAgent", "Réf. agent", "Matricule"]),
@@ -229,7 +229,7 @@ export const LIST_DEFS: ListDef[] = [
     requiredFields: ["agentNom"],
   },
   {
-    key: "fournisseurs", title: "FOURNISSEURS HTC",
+    key: "fournisseurs", title: "FOURNISSEURS",
     fields: [
       F("titre", "Titre", "text", ["Title", "Titre"]),
       F("nomFournis", "Nom du fournisseur", "text", ["NomFournis", "Nom du fournisseur", "Fournisseur", "Nom"]),
@@ -248,6 +248,6 @@ export const LIST_DEFS: ListDef[] = [
   },
 ];
 
-export const listDef = (key: HtcListKey): ListDef => LIST_DEFS.find((l) => l.key === key) ?? LIST_DEFS[0];
-export const fieldDef = (key: HtcListKey, fieldKey: string): FieldDef | undefined =>
+export const listDef = (key: FleetListKey): ListDef => LIST_DEFS.find((l) => l.key === key) ?? LIST_DEFS[0];
+export const fieldDef = (key: FleetListKey, fieldKey: string): FieldDef | undefined =>
   listDef(key).fields.find((f) => f.key === fieldKey);

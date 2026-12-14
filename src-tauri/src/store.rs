@@ -1,4 +1,4 @@
-use crate::models::{AppError, AppResult, AuthSession, CompteurVehiculeHtc, HTC_LISTS, ListSyncStatus, Role, SpecsVehiculeHtc, UnifiedVehicle, User};
+use crate::models::{AppError, AppResult, AuthSession, CompteurVehicule, FLEET_LISTS, ListSyncStatus, Role, SpecsVehicule, UnifiedVehicle, User};
 use chrono::Utc;
 use std::future::Future;
 use std::path::PathBuf;
@@ -15,15 +15,15 @@ pub trait FleetDataStore: Send + Sync {
     fn authenticate_local(&self, username: &str, password: &str) -> AppResult<AuthSession>;
     fn set_user_active(&self, actor: &User, target_id: &str, active: bool) -> AppResult<()>;
     fn count_users(&self) -> AppResult<usize>;
-    // --- v0.2.0 : listes HTC (générique, clés : voir HTC_LISTS) ---
-    fn htc_list<'a>(&'a self, key: &'a str) -> BoxFuture<'a, AppResult<Vec<serde_json::Value>>>;
-    fn htc_upsert<'a>(&'a self, key: &'a str, value: serde_json::Value) -> BoxFuture<'a, AppResult<serde_json::Value>>;
-    fn htc_delete<'a>(&'a self, key: &'a str, id: &'a str) -> BoxFuture<'a, AppResult<()>>;
-    fn htc_sync_status<'a>(&'a self) -> BoxFuture<'a, AppResult<Vec<ListSyncStatus>>> {
+    // --- v0.2.0 : listes FLEET (générique, clés : voir FLEET_LISTS) ---
+    fn fleet_list<'a>(&'a self, key: &'a str) -> BoxFuture<'a, AppResult<Vec<serde_json::Value>>>;
+    fn fleet_upsert<'a>(&'a self, key: &'a str, value: serde_json::Value) -> BoxFuture<'a, AppResult<serde_json::Value>>;
+    fn fleet_delete<'a>(&'a self, key: &'a str, id: &'a str) -> BoxFuture<'a, AppResult<()>>;
+    fn fleet_sync_status<'a>(&'a self) -> BoxFuture<'a, AppResult<Vec<ListSyncStatus>>> {
         Box::pin(async move {
             let mut out = Vec::new();
-            for (key, title) in HTC_LISTS {
-                match self.htc_list(key).await {
+            for (key, title) in FLEET_LISTS {
+                match self.fleet_list(key).await {
                     Ok(items) => out.push(ListSyncStatus { list_key: key.to_string(), title: title.to_string(), count: items.len(), loaded: true, message: None }),
                     Err(e) => out.push(ListSyncStatus { list_key: key.to_string(), title: title.to_string(), count: 0, loaded: false, message: Some(e.to_string()) }),
                 }
@@ -33,14 +33,14 @@ pub trait FleetDataStore: Send + Sync {
     }
     fn unified_vehicles<'a>(&'a self) -> BoxFuture<'a, AppResult<Vec<UnifiedVehicle>>> {
         Box::pin(async move {
-            let compteurs: Vec<CompteurVehiculeHtc> = serde_json::from_value(serde_json::Value::Array(self.htc_list("compteur").await?)).map_err(|e| AppError::Message(format!("compteur decode: {e}")))?;
-            let specs: Vec<SpecsVehiculeHtc> = serde_json::from_value(serde_json::Value::Array(self.htc_list("specs").await?)).map_err(|e| AppError::Message(format!("specs decode: {e}")))?;
+            let compteurs: Vec<CompteurVehicule> = serde_json::from_value(serde_json::Value::Array(self.fleet_list("compteur").await?)).map_err(|e| AppError::Message(format!("compteur decode: {e}")))?;
+            let specs: Vec<SpecsVehicule> = serde_json::from_value(serde_json::Value::Array(self.fleet_list("specs").await?)).map_err(|e| AppError::Message(format!("specs decode: {e}")))?;
             Ok(unify_vehicles(compteurs, specs))
         })
     }
 }
 
-pub fn unify_vehicles(compteurs: Vec<CompteurVehiculeHtc>, specs: Vec<SpecsVehiculeHtc>) -> Vec<UnifiedVehicle> {
+pub fn unify_vehicles(compteurs: Vec<CompteurVehicule>, specs: Vec<SpecsVehicule>) -> Vec<UnifiedVehicle> {
     let mut out: Vec<UnifiedVehicle> = Vec::new();
     let mut used = vec![false; specs.len()];
     for c in &compteurs {

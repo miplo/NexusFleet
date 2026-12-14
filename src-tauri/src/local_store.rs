@@ -1,4 +1,4 @@
-﻿use crate::models::{AppError, AppResult, AuthSession, Role, User};
+use crate::models::{AppError, AppResult, AuthSession, Role, User};
 use crate::security;
 use crate::store::{make_session, validate_self_deactivation, BoxFuture, FleetDataStore};
 use rusqlite::{params, Connection};
@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 pub struct LocalStore { path: PathBuf, conn: Mutex<Connection> }
-pub const HTC_SCHEMA: &str = r#"
+pub const FLEET_SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS compteur (id TEXT PRIMARY KEY, ref_id TEXT, vehicule_spec_id TEXT, site_rattachement TEXT, parking TEXT, assurance TEXT, photo_url TEXT, disponible INTEGER, service TEXT, budget TEXT, etag TEXT);
 CREATE TABLE IF NOT EXISTS specs (id TEXT PRIMARY KEY, titre TEXT, categorie TEXT, ref_vehicule_compteur_id TEXT, marque TEXT, version TEXT, energie TEXT, genre TEXT, type_vehicule TEXT, immat TEXT, mise_en_circ TEXT, dimensions_pneus TEXT, num_serie TEXT, code_certif_immat TEXT, valeur_ht REAL, statut TEXT, commentaire TEXT, date_acquisition TEXT, mode_acquisition TEXT, agenda_outlook TEXT, period_rev_km REAL, period_rev_mois REAL, obd_device_id TEXT, cnil_geo_enabled INTEGER, service_hours_start TEXT, service_hours_end TEXT, etag TEXT);
 CREATE TABLE IF NOT EXISTS entretiens (id TEXT PRIMARY KEY, titre TEXT, vehicule_spec_id TEXT, date_interv TEXT, prestataire_id TEXT, facture_jointe INTEGER, immobilisation_reelle REAL, interv_couverte_garantie INTEGER, description TEXT, date_restit TEXT, montant_devis_ht REAL, cout_reel_ttc REAL, type_intervention TEXT, etag TEXT);
@@ -22,10 +22,10 @@ CREATE TABLE IF NOT EXISTS agents (id TEXT PRIMARY KEY, titre TEXT, reference_ag
 CREATE TABLE IF NOT EXISTS fournisseurs (id TEXT PRIMARY KEY, titre TEXT, nom_fournis TEXT, type_fournis TEXT, contact_princ TEXT, tel TEXT, adresse TEXT, site_web TEXT, num_contrat_marche TEXT, date_deb_contrat TEXT, date_fin_contrat TEXT, actif INTEGER, commentaire TEXT, etag TEXT);
 CREATE TABLE IF NOT EXISTS telemetrie_obd (id TEXT PRIMARY KEY, vehicule_spec_id TEXT, obd_device_id TEXT, recorded_at TEXT, latitude REAL, longitude REAL, speed_kmh REAL, fuel_level_pct REAL, fuel_used_litres REAL, odometer_km REAL, event_type TEXT, cnil_suppressed INTEGER, etag TEXT);
 CREATE TABLE IF NOT EXISTS pointage_depot (id TEXT PRIMARY KEY, vehicule_spec_id TEXT, agent_id TEXT, depot TEXT, checked_at TEXT, method TEXT, direction TEXT, etag TEXT);
-CREATE TABLE IF NOT EXISTS htc_items (list_key TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY (list_key, id));
+CREATE TABLE IF NOT EXISTS fleet_items (list_key TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY (list_key, id));
 "#;
-pub const HTC_TABLES: &[(&str, &str)] = &[("compteur","compteur"),("specs","specs"),("entretiens","entretiens"),("echeances","echeances"),("relevesKm","releves_km"),("consommationsCarb","consommations_carb"),("cartesCarb","cartes_carb"),("sinistres","sinistres"),("equipementsSec","equipements_sec"),("conflitsOutlook","conflits_outlook"),("agents","agents"),("fournisseurs","fournisseurs"),("telemetrieObd","telemetrie_obd"),("pointageDepot","pointage_depot")];
-fn htc_table(key: &str) -> AppResult<&'static str> { HTC_TABLES.iter().find(|(k,_)| *k == key).map(|(_,t)| *t).ok_or_else(|| AppError::Message(format!("unknown HTC list key: {key}"))) }
+pub const FLEET_TABLES: &[(&str, &str)] = &[("compteur","compteur"),("specs","specs"),("entretiens","entretiens"),("echeances","echeances"),("relevesKm","releves_km"),("consommationsCarb","consommations_carb"),("cartesCarb","cartes_carb"),("sinistres","sinistres"),("equipementsSec","equipements_sec"),("conflitsOutlook","conflits_outlook"),("agents","agents"),("fournisseurs","fournisseurs"),("telemetrieObd","telemetrie_obd"),("pointageDepot","pointage_depot")];
+fn fleet_table(key: &str) -> AppResult<&'static str> { FLEET_TABLES.iter().find(|(k,_)| *k == key).map(|(_,t)| *t).ok_or_else(|| AppError::Message(format!("unknown FLEET list key: {key}"))) }
 const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, display_name TEXT NOT NULL, email TEXT, role TEXT NOT NULL, is_active INTEGER NOT NULL DEFAULT 1, password_hash TEXT, created_at TEXT NOT NULL, provider_id TEXT);";
 
 impl LocalStore {
@@ -33,7 +33,7 @@ impl LocalStore {
         if let Some(p) = path.parent() { let _ = fs::create_dir_all(p); }
         let conn = Connection::open(&path).map_err(|e| AppError::Message(format!("sqlite open: {e}")))?;
         conn.execute_batch(SCHEMA).map_err(|e| AppError::Message(format!("sqlite schema: {e}")))?;
-        conn.execute_batch(HTC_SCHEMA).map_err(|e| AppError::Message(format!("sqlite htc schema: {e}")))?;
+        conn.execute_batch(FLEET_SCHEMA).map_err(|e| AppError::Message(format!("sqlite fleet schema: {e}")))?;
         let s = LocalStore { path, conn: Mutex::new(conn) };
         let _ = s.persist_encrypted_snapshot();
         Ok(s)
@@ -84,37 +84,37 @@ impl FleetDataStore for LocalStore {
         { let conn = self.conn.lock().map_err(|_| AppError::Message("lock poisoned".into()))?; conn.execute("UPDATE users SET is_active=?1 WHERE id=?2", params![active as i64, target_id]).map_err(|e| AppError::Message(e.to_string()))?; }
         let _ = self.persist_encrypted_snapshot(); Ok(())
     }
-    fn htc_upsert<'a>(&'a self, key: &'a str, value: serde_json::Value) -> BoxFuture<'a, AppResult<serde_json::Value>> {
+    fn fleet_upsert<'a>(&'a self, key: &'a str, value: serde_json::Value) -> BoxFuture<'a, AppResult<serde_json::Value>> {
         Box::pin(async move {
-            let table = htc_table(key)?;
+            let table = fleet_table(key)?;
             let mut v = value;
             if v["id"].as_str().unwrap_or("").is_empty() { v["id"] = serde_json::Value::String(uuid::Uuid::new_v4().to_string()); }
             let id = v["id"].as_str().unwrap_or_default().to_owned();
             let payload = serde_json::to_string(&v).map_err(|e| AppError::Message(e.to_string()))?;
             { let conn = self.conn.lock().map_err(|_| AppError::Message("lock poisoned".into()))?;
-              conn.execute(&format!("INSERT OR REPLACE INTO {table} (id, etag) VALUES (?1, ?2)"), params![id, v["etag"].as_str()]).map_err(|e| AppError::Message(format!("htc upsert: {e}")))?;
-              conn.execute("INSERT OR REPLACE INTO htc_items (list_key, id, payload) VALUES (?1, ?2, ?3)", params![key, id, payload]).map_err(|e| AppError::Message(format!("htc mirror: {e}")))?; }
+              conn.execute(&format!("INSERT OR REPLACE INTO {table} (id, etag) VALUES (?1, ?2)"), params![id, v["etag"].as_str()]).map_err(|e| AppError::Message(format!("fleet upsert: {e}")))?;
+              conn.execute("INSERT OR REPLACE INTO fleet_items (list_key, id, payload) VALUES (?1, ?2, ?3)", params![key, id, payload]).map_err(|e| AppError::Message(format!("fleet mirror: {e}")))?; }
             let _ = self.persist_encrypted_snapshot();
             Ok(v)
         })
     }
-    fn htc_list<'a>(&'a self, key: &'a str) -> BoxFuture<'a, AppResult<Vec<serde_json::Value>>> {
+    fn fleet_list<'a>(&'a self, key: &'a str) -> BoxFuture<'a, AppResult<Vec<serde_json::Value>>> {
         Box::pin(async move {
-            let _ = htc_table(key)?;
+            let _ = fleet_table(key)?;
             let conn = self.conn.lock().map_err(|_| AppError::Message("lock poisoned".into()))?;
-            let mut stmt = conn.prepare("SELECT payload FROM htc_items WHERE list_key=?1 ORDER BY id").map_err(|e| AppError::Message(e.to_string()))?;
+            let mut stmt = conn.prepare("SELECT payload FROM fleet_items WHERE list_key=?1 ORDER BY id").map_err(|e| AppError::Message(e.to_string()))?;
             let rows = stmt.query_map(params![key], |row| row.get::<_, String>(0)).map_err(|e| AppError::Message(e.to_string()))?;
             let mut out = Vec::new();
             for r in rows { let s = r.map_err(|e| AppError::Message(e.to_string()))?; out.push(serde_json::from_str(&s).map_err(|e| AppError::Message(e.to_string()))?); }
             Ok(out)
         })
     }
-    fn htc_delete<'a>(&'a self, key: &'a str, id: &'a str) -> BoxFuture<'a, AppResult<()>> {
+    fn fleet_delete<'a>(&'a self, key: &'a str, id: &'a str) -> BoxFuture<'a, AppResult<()>> {
         Box::pin(async move {
-            let table = htc_table(key)?;
+            let table = fleet_table(key)?;
             { let conn = self.conn.lock().map_err(|_| AppError::Message("lock poisoned".into()))?;
               conn.execute(&format!("DELETE FROM {table} WHERE id=?1"), params![id]).map_err(|e| AppError::Message(e.to_string()))?;
-              conn.execute("DELETE FROM htc_items WHERE list_key=?1 AND id=?2", params![key, id]).map_err(|e| AppError::Message(e.to_string()))?; }
+              conn.execute("DELETE FROM fleet_items WHERE list_key=?1 AND id=?2", params![key, id]).map_err(|e| AppError::Message(e.to_string()))?; }
             let _ = self.persist_encrypted_snapshot();
             Ok(())
         })

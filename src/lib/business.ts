@@ -1,6 +1,6 @@
 import type {
-  ConsommationCarbHtc, EcheanceControleHtc, EntretienVehiculeHtc,
-  ReleveKmHtc, SinistreVehiculeHtc, SpecsVehiculeHtc, UnifiedVehicle,
+  ConsommationCarb, EcheanceControle, EntretienVehicule,
+  ReleveKm, SinistreVehicule, SpecsVehicule, UnifiedVehicle,
 } from "../types/fleet";
 import { parseFrDate } from "./tsv";
 
@@ -16,7 +16,7 @@ export const toDate = (s?: string | null): Date | null => {
 export const daysUntil = (d: Date | null, today = new Date()): number | null =>
   d ? Math.round((startOfDay(d).getTime() - startOfDay(today).getTime()) / 86400000) : null;
 
-export function nextDeadlineFor(specId: string, echeances: EcheanceControleHtc[]): { date: Date; label: string } | null {
+export function nextDeadlineFor(specId: string, echeances: EcheanceControle[]): { date: Date; label: string } | null {
   let best: { date: Date; label: string } | null = null;
   for (const e of echeances) {
     if (e.vehiculeSpecId !== specId) continue;
@@ -28,7 +28,7 @@ export function nextDeadlineFor(specId: string, echeances: EcheanceControleHtc[]
   return best;
 }
 
-export function lastKmFor(specId: string, releves: ReleveKmHtc[]): number | null {
+export function lastKmFor(specId: string, releves: ReleveKm[]): number | null {
   let best: { date: Date; km: number } | null = null;
   for (const r of releves) {
     if (r.vehiculeSpecId !== specId || r.kilometrage == null) continue;
@@ -39,7 +39,7 @@ export function lastKmFor(specId: string, releves: ReleveKmHtc[]): number | null
 }
 
 export function vehicleColor(
-  v: UnifiedVehicle, echeances: EcheanceControleHtc[], releves: ReleveKmHtc[], today = new Date(),
+  v: UnifiedVehicle, echeances: EcheanceControle[], releves: ReleveKm[], today = new Date(),
 ): VehicleColor {
   const statut = v.specs?.statut;
   if (statut === "Immobilisé") return "blue";
@@ -70,8 +70,8 @@ export function consumptionL100(
   return dist > 0 ? (cur.litres / dist) * 100 : null;
 }
 
-export function consumptionsWithL100(rows: ConsommationCarbHtc[]): (ConsommationCarbHtc & { l100?: number | null })[] {
-  const prevByVeh = new Map<string, ConsommationCarbHtc>();
+export function consumptionsWithL100(rows: ConsommationCarb[]): (ConsommationCarb & { l100?: number | null })[] {
+  const prevByVeh = new Map<string, ConsommationCarb>();
   const sorted = [...rows].sort((a, b) => (toDate(a.date ?? null)?.getTime() ?? 0) - (toDate(b.date ?? null)?.getTime() ?? 0));
   const result = new Map<string, number | null>();
   for (const r of sorted) {
@@ -85,9 +85,9 @@ export function consumptionsWithL100(rows: ConsommationCarbHtc[]): (Consommation
 
 export function tcoForVehicle(
   specId: string,
-  entretiens: EntretienVehiculeHtc[],
-  consommations: ConsommationCarbHtc[],
-  sinistres: SinistreVehiculeHtc[],
+  entretiens: EntretienVehicule[],
+  consommations: ConsommationCarb[],
+  sinistres: SinistreVehicule[],
   compteurId?: string | null,
   valeurHt?: number | null,
 ): { entretienTtc: number; carburant: number; sinistres: number; amortissement: number; total: number } {
@@ -98,7 +98,7 @@ export function tcoForVehicle(
   return { entretienTtc: ent, carburant: carb, sinistres: sin, amortissement: amort, total: ent + carb + sin + amort };
 }
 
-export function isObsolete(spec: SpecsVehiculeHtc, km: number | null, entretienAnnuel: number, today = new Date()): boolean {
+export function isObsolete(spec: SpecsVehicule, km: number | null, entretienAnnuel: number, today = new Date()): boolean {
   const mise = toDate(spec.miseEnCirc ?? null);
   if (mise && (today.getTime() - mise.getTime()) / 86400000 > 10 * 365) return true;
   if (km !== null && km > 150000) return true;
@@ -106,7 +106,7 @@ export function isObsolete(spec: SpecsVehiculeHtc, km: number | null, entretienA
   return false;
 }
 
-export function cnilSuppressed(spec: SpecsVehiculeHtc | null, at = new Date()): boolean {
+export function cnilSuppressed(spec: SpecsVehicule | null, at = new Date()): boolean {
   if (!spec) return true;
   if (spec.cnilGeoEnabled === false) return true;
   const toMin = (s?: string | null): number | null => {
@@ -121,7 +121,7 @@ export function cnilSuppressed(spec: SpecsVehiculeHtc | null, at = new Date()): 
   return start <= end ? now < start || now > end : !(now >= start || now <= end);
 }
 
-export function colorCounts(vehicles: UnifiedVehicle[], echeances: EcheanceControleHtc[], releves: ReleveKmHtc[]) {
+export function colorCounts(vehicles: UnifiedVehicle[], echeances: EcheanceControle[], releves: ReleveKm[]) {
   const counts: Record<VehicleColor, number> = { green: 0, orange: 0, red: 0, blue: 0 };
   for (const v of vehicles) counts[vehicleColor(v, echeances, releves)] += 1;
   return counts;

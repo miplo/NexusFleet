@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { HtcListKey } from "../types/fleet";
+import type { FleetListKey } from "../types/fleet";
 import type { FieldDef, ListDef } from "../lib/schemas";
-import { errMsg, htcDelete, htcList, htcUpsert, roleCanWrite, type StoreCtx } from "../types/fleet-adapter";
+import { errMsg, fleetDelete, fleetList, fleetUpsert, roleCanWrite, type StoreCtx } from "../types/fleet-adapter";
 import { ADD_LABEL_KEYS } from "../lib/addLabels";
 import { CrudForm } from "./CrudForm";
 import ModalDialog from "./ModalDialog";
@@ -43,7 +43,7 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
   const load = async () => {
     setLoading(true);
     try {
-      const data = await htcList(ctx, def.key as HtcListKey);
+      const data = await fleetList(ctx, def.key as FleetListKey);
       setRows(data);
       setError("");
     } catch (e) { setError(errMsg(e)); } finally { setLoading(false); }
@@ -59,7 +59,7 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
   const save = async (value: Row) => {
     setBusy(true);
     try {
-      await htcUpsert(ctx, def.key as HtcListKey, value);
+      await fleetUpsert(ctx, def.key as FleetListKey, value);
       setCreating(false); setEditing(null);
       setNotice(t("common.saved"));
       await load();
@@ -69,7 +69,7 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
   const del = async (r: Row) => {
     setBusy(true);
     try {
-      await htcDelete(ctx, def.key as HtcListKey, String(r.id ?? ""));
+      await fleetDelete(ctx, def.key as FleetListKey, String(r.id ?? ""));
       setToDelete(null);
       setNotice(t("common.deleted"));
       await load();
@@ -84,7 +84,7 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
           <h2 className="text-lg font-semibold">{title ?? def.title}</h2>
           <p className="text-sm text-muted">{rows.length} {t("common.records")}{canWrite ? ` · ${t("common.writable")}` : ""}</p>
         </div>
-        {canWrite && !externalAdd && <button className={btnAdd} disabled={!canWrite} onClick={() => setCreating(true)}>{t(ADD_LABEL_KEYS[def.key as HtcListKey])}</button>}
+        {canWrite && !externalAdd && <button className={btnAdd} disabled={!canWrite} onClick={() => setCreating(true)}>{t(ADD_LABEL_KEYS[def.key as FleetListKey])}</button>}
       </div>
       {error && <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200" role="alert">{error}</div>}
       {notice && <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" role="status">{notice}</div>}
@@ -93,7 +93,7 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
           onCancel={() => setToDelete(null)} onConfirm={() => void del(toDelete)} />
       )}
       {!onEditExternal && (creating || editing) && (
-        <ModalDialog wide title={`${editing ? t("common.edit") : t(ADD_LABEL_KEYS[def.key as HtcListKey])} — ${def.title}`}
+        <ModalDialog wide title={`${editing ? t("common.edit") : t(ADD_LABEL_KEYS[def.key as FleetListKey])} — ${def.title}`}
           onClose={() => { setCreating(false); setEditing(null); }}>
           <CrudForm embedded def={def} initial={editing ?? {}} lookupOptions={lookupOptions}
             onCancel={() => { setCreating(false); setEditing(null); }} onSave={(v) => void save(v)} busy={busy} />
@@ -135,7 +135,7 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
       )}
       {canWrite && !externalAdd && (
         <div>
-          <button className={btnAdd} disabled={!canWrite} onClick={() => setCreating(true)}>{t(ADD_LABEL_KEYS[def.key as HtcListKey])}</button>
+          <button className={btnAdd} disabled={!canWrite} onClick={() => setCreating(true)}>{t(ADD_LABEL_KEYS[def.key as FleetListKey])}</button>
         </div>
       )}
     </section>

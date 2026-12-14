@@ -2,8 +2,8 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ListDef } from "../lib/schemas";
 import { autoMapColumns, buildImportRows, detectHeader, parseTsvGrid, type LookupProvider, type ParsedRow } from "../lib/tsv";
-import { errMsg, htcImport, roleCanWrite, type StoreCtx } from "../types/fleet-adapter";
-import type { HtcListKey } from "../types/fleet";
+import { errMsg, fleetImport, roleCanWrite, type StoreCtx } from "../types/fleet-adapter";
+import type { FleetListKey } from "../types/fleet";
 import { btnGhost, btnPrimary } from "./ui";
 import ModalDialog from "./ModalDialog";
 
@@ -43,7 +43,7 @@ export default function PasteImport({ ctx, def, lookups, onClose, onDone }: {
   const doImport = async () => {
     setBusy(true);
     try {
-      const res = await htcImport(ctx, def.key as HtcListKey, importable.map((r) => r.values));
+      const res = await fleetImport(ctx, def.key as FleetListKey, importable.map((r) => r.values));
       setResult(t("import.done", { n: res.imported }) + (res.errors.length ? " · " + res.errors.join(" | ") : ""));
       onDone?.();
     } catch (e) { setResult(errMsg(e)); } finally { setBusy(false); }
