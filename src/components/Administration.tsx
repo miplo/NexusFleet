@@ -1,0 +1,252 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { adminCreateUser, adminDeleteUser, adminListUsers, adminResetUserPassword, adminUpdateUser, errMsg, type Role, type User } from "../lib/api";
+import { adminCtx, normalizeRole, type StoreCtx } from "../types/fleet-adapter";
+import ModalDialog from "./ModalDialog";
+import { btnAdd, btnGhost } from "./ui";
+
+const ROLES: Role[] = ["Admin", "FleetManager", "Direction", "FieldAgent"];
+const cls = "w-full rounded-lg border border-border bg-card px-3 py-2 text-sm";
+const roleBadge: Record<Role, string> = {
+  Admin: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200",
+  FleetManager: "bg-[#62a6a7]/15 text-[#2f6b6c] dark:text-[#9fd4d4]",
+  Direction: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200",
+  FieldAgent: "bg-slate-200 text-slate-700 dark:text-slate-200",
+};
+
+interface UserFormState { username: string; displayName: string; role: Role; email: string; isActive: boolean; password: string }
+const emptyForm = (): UserFormState => ({ username: "", displayName: "", role: "FieldAgent", email: "", isActive: true, password: "" });
+
+export default function Administration({ ctx }: { ctx: StoreCtx }) {
+  const { t } = useTranslation();
+  const [users, setUsers] = useState<User[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [form, setForm] = useState<UserFormState>(emptyForm());
+  const [editing, setEditing] = useState<User | null>(null);
+  const [editForm, setEditForm] = useState<UserFormState>(emptyForm());
+  const [pwTarget, setPwTarget] = useState<User | null>(null);
+  const [pwValue, setPwValue] = useState("");
+  const [pwConfirm, setPwConfirm] = useState("");
+  const [toDelete, setToDelete] = useState<User | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const actorId = ctx.session?.userId ?? "";
+  const isSelf = (u: User) => u.id === actorId && actorId !== "";
+  const load = useCallback(async () => {
+    setLoading(true);
+    try { setUsers(await adminListUsers(adminCtx(ctx))); setError(""); }
+    catch (e) { setError(errMsg(e)); }
+    finally { setLoading(false); }
+  }, [ctx]);
+  useEffect(() => { void load(); }, [load]);
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return users.filter((u) => {
+      if (roleFilter && normalizeRole(u.role) !== roleFilter) return false;
+      if (statusFilter === "active" && !u.isActive) return false;
+      if (statusFilter === "inactive" && u.isActive) return false;
+      if (!q) return true;
+      const roleLabel = t(`roles.${normalizeRole(u.role) ?? u.role}`).toLowerCase();
+      return [u.displayName, u.username, u.email ?? "", roleLabel, u.isActive ? t("admin.active").toLowerCase() : t("admin.disabled").toLowerCase()]
+        .some((s) => s.toLowerCase().includes(q));
+    });
+  }, [users, search, roleFilter, statusFilter, t]);
+
+  const activeAdminCount = users.filter((u) => normalizeRole(u.role) === "Admin" && u.isActive).length;
+  const isLastActiveAdmin = (u: User) => normalizeRole(u.role) === "Admin" && u.isActive && activeAdminCount <= 1;
+  const roleKey = (r: Role | string) => `roles.${normalizeRole(r) ?? r}`;
+
+  const submitCreate = async () => {
+    if (!form.username.trim() || !form.displayName.trim()) { setError(t("admin.requiredFields")); return; }
+    setBusy(true); setError("");
+    try {
+      await adminCreateUser(adminCtx(ctx), {
+        username: form.username.trim(), displayName: form.displayName.trim(), role: form.role,
+        email: form.email.trim() ? form.email.trim() : null, isActive: form.isActive,
+        password: form.password || undefined,
+      });
+      setCreating(false); setForm(emptyForm()); setNotice(t("common.saved"));
+      await load();
+    } catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
+  };
+
+  const openEdit = (u: User) => {
+    setEditing(u);
+    setEditForm({ username: u.username, displayName: u.displayName, role: (normalizeRole(u.role) ?? u.role) as Role, email: u.email ?? "", isActive: u.isActive, password: "" });
+    setError("");
+  };
+
+  const submitEdit = async () => {
+    if (!editing) return;
+    if (!editForm.username.trim() || !editForm.displayName.trim()) { setError(t("admin.requiredFields")); return; }
+    if (isSelf(editing) && editForm.role !== "Admin") { setError(t("admin.selfDemote")); return; }
+    if (isSelf(editing) && !editForm.isActive) { setError(t("admin.selfDeactivate")); return; }
+    if (isLastActiveAdmin(editing) && (editForm.role !== "Admin" || !editForm.isActive)) { setError(t("admin.lastAdminProtected")); return; }
+    setBusy(true); setError("");
+    try {
+      await adminUpdateUser(adminCtx(ctx), {
+        id: editing.id, username: editForm.username.trim(), displayName: editForm.displayName.trim(),
+        role: editForm.role, email: editForm.email.trim() ? editForm.email.trim() : null, isActive: editForm.isActive,
+      });
+      setEditing(null); setNotice(t("common.saved"));
+      await load();
+    } catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
+  };
+
+  const submitPassword = async () => {
+    if (!pwTarget) return;
+    if (!pwValue) { setError(t("admin.passwordRequired")); return; }
+    if (pwValue !== pwConfirm) { setError(t("admin.passwordMismatch")); return; }
+    setBusy(true); setError("");
+    try {
+      await adminResetUserPassword(adminCtx(ctx), pwTarget.id, pwValue);
+      setPwTarget(null); setPwValue(""); setPwConfirm(""); setNotice(t("admin.passwordResetDone"));
+      await load();
+    } catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
+  };
+
+  const confirmDelete = async () => {
+    if (!toDelete) return;
+    if (isSelf(toDelete)) { setError(t("admin.selfDelete")); return; }
+    if (isLastActiveAdmin(toDelete)) { setError(t("admin.lastAdminProtected")); return; }
+    setBusy(true); setError("");
+    try {
+      await adminDeleteUser(adminCtx(ctx), toDelete.id);
+      setToDelete(null); setNotice(t("common.deleted"));
+      await load();
+    } catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
+  };
+
+  const userFields = (f: UserFormState, setF: (v: UserFormState) => void, target: User | null, withPassword: boolean) => (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <label className="text-sm">{t("admin.displayName")}<input className={cls} value={f.displayName} onChange={(e) => setF({ ...f, displayName: e.target.value })} /></label>
+      <label className="text-sm">{t("admin.usernameEmail")}<input className={cls} value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} /></label>
+      <label className="text-sm">{t("admin.role")}<select className={cls} value={f.role} disabled={target !== null && isSelf(target)} onChange={(e) => setF({ ...f, role: e.target.value as Role })}>
+        {ROLES.map((r) => <option key={r} value={r}>{t(`roles.${r}`)}</option>)}
+      </select></label>
+      <label className="text-sm">{t("admin.status")}<select className={cls} value={f.isActive ? "active" : "inactive"} disabled={target !== null && isSelf(target)} onChange={(e) => setF({ ...f, isActive: e.target.value === "active" })}>
+        <option value="active">{t("admin.active")}</option><option value="inactive">{t("admin.disabled")}</option>
+      </select></label>
+      <label className="text-sm sm:col-span-2">{t("admin.email")}<input className={cls} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
+      {withPassword && <label className="text-sm sm:col-span-2">{t("admin.password")}<input type="password" className={cls} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete="new-password" /></label>}
+    </div>
+  );
+
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold">⚙️ {t("admin.pageTitle")}</h2>
+          <p className="text-sm text-muted">{t("admin.pageHint")}</p>
+        </div>
+        <button className={btnAdd} onClick={() => { setForm(emptyForm()); setError(""); setCreating(true); }}>{t("admin.newUser")}</button>
+      </div>
+      {error && <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200" role="alert">{error}</div>}
+      {notice && <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" role="status">{notice}</div>}
+      <div className="flex flex-wrap items-center gap-2">
+        <input className="w-64 rounded-lg border border-border bg-card px-3 py-2 text-sm" placeholder={t("admin.filterPlaceholder")} value={search} onChange={(e) => setSearch(e.target.value)} />
+        <select className="rounded-lg border border-border bg-card px-3 py-2 text-sm" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} aria-label={t("admin.role")}>
+          <option value="">{t("admin.allRoles")}</option>
+          {ROLES.map((r) => <option key={r} value={r}>{t(`roles.${r}`)}</option>)}
+        </select>
+        <select className="rounded-lg border border-border bg-card px-3 py-2 text-sm" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label={t("admin.status")}>
+          <option value="">{t("admin.allStatuses")}</option>
+          <option value="active">{t("admin.active")}</option>
+          <option value="inactive">{t("admin.disabled")}</option>
+        </select>
+        <button className={btnGhost} onClick={() => void load()}>{t("common.refresh")}</button>
+      </div>
+      {loading ? <p className="text-sm text-muted">{t("common.loading")}</p> : (
+        <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-border text-muted">
+                <th className="px-3 py-2 font-medium">{t("admin.displayName")}</th>
+                <th className="px-3 py-2 font-medium">{t("admin.usernameEmail")}</th>
+                <th className="px-3 py-2 font-medium">{t("admin.role")}</th>
+                <th className="px-3 py-2 font-medium">{t("admin.status")}</th>
+                <th className="px-3 py-2 text-right">{t("common.actions")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((u) => {
+                const r = (normalizeRole(u.role) ?? u.role) as Role;
+                return (
+                  <tr key={u.id} className="border-t border-border hover:bg-surface">
+                    <td className="px-3 py-2 font-medium">{u.displayName}{isSelf(u) && <span className="ml-2 rounded-full bg-[#62a6a7]/15 px-2 py-0.5 text-xs text-[#2f6b6c] dark:text-[#9fd4d4]">{t("admin.you")}</span>}</td>
+                    <td className="px-3 py-2">{u.username}{u.email && u.email !== u.username ? <span className="text-muted"> · {u.email}</span> : null}</td>
+                    <td className="px-3 py-2"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${roleBadge[r] ?? roleBadge.FieldAgent}`}>{t(roleKey(r))}</span></td>
+                    <td className="px-3 py-2">{u.isActive
+                      ? <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{t("admin.active")}</span>
+                      : <span className="rounded-full bg-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 dark:text-slate-300">{t("admin.disabled")}</span>}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right">
+                      <button className={btnGhost} onClick={() => openEdit(u)}>✏️ {t("common.edit")}</button>{" "}
+                      <button className={btnGhost} onClick={() => { setPwTarget(u); setPwValue(""); setPwConfirm(""); setError(""); }}>🔑 {t("admin.password")}</button>{" "}
+                      <button className={btnGhost} disabled={isSelf(u) || isLastActiveAdmin(u)} title={isSelf(u) ? t("admin.selfDelete") : isLastActiveAdmin(u) ? t("admin.lastAdminProtected") : undefined} onClick={() => setToDelete(u)}>🗑 {t("common.delete")}</button>
+                    </td>
+                  </tr>
+                );
+              })}
+              {visible.length === 0 && <tr><td colSpan={5} className="px-3 py-6 text-center text-muted">{t("common.empty")}</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {creating && (
+        <ModalDialog title={t("admin.newUser")} onClose={() => setCreating(false)}>
+          <div className="space-y-4">
+            {userFields(form, setForm, null, true)}
+            <div className="flex flex-wrap gap-2">
+              <button className={btnAdd} disabled={busy} onClick={() => void submitCreate()}>{t("admin.createUser")}</button>
+              <button className={btnGhost} disabled={busy} onClick={() => setCreating(false)}>{t("common.cancel")}</button>
+            </div>
+          </div>
+        </ModalDialog>
+      )}
+      {editing && (
+        <ModalDialog title={`${t("common.edit")} — ${editing.displayName}`} onClose={() => setEditing(null)}>
+          <div className="space-y-4">
+            {userFields(editForm, setEditForm, editing, false)}
+            {isSelf(editing) && <p className="text-xs text-muted">{t("admin.selfProtectionHint")}</p>}
+            <div className="flex flex-wrap gap-2">
+              <button className={btnAdd} disabled={busy} onClick={() => void submitEdit()}>{t("common.save")}</button>
+              <button className={btnGhost} disabled={busy} onClick={() => setEditing(null)}>{t("common.cancel")}</button>
+            </div>
+          </div>
+        </ModalDialog>
+      )}
+      {pwTarget && (
+        <ModalDialog title={`${t("admin.resetPasswordTitle")} — ${pwTarget.displayName}`} onClose={() => setPwTarget(null)}>
+          <div className="space-y-4">
+            <p className="text-sm text-muted">{t("admin.resetPasswordHint")}</p>
+            <label className="block text-sm">{t("admin.newPassword")}<input type="password" className={cls} value={pwValue} onChange={(e) => setPwValue(e.target.value)} autoComplete="new-password" /></label>
+            <label className="block text-sm">{t("admin.confirmPassword")}<input type="password" className={cls} value={pwConfirm} onChange={(e) => setPwConfirm(e.target.value)} autoComplete="new-password" /></label>
+            <div className="flex flex-wrap gap-2">
+              <button className={btnAdd} disabled={busy} onClick={() => void submitPassword()}>🔑 {t("admin.resetPassword")}</button>
+              <button className={btnGhost} disabled={busy} onClick={() => setPwTarget(null)}>{t("common.cancel")}</button>
+            </div>
+          </div>
+        </ModalDialog>
+      )}
+      {toDelete && (
+        <ModalDialog title={t("common.confirmDeleteTitle")} onClose={() => setToDelete(null)}>
+          <div className="space-y-4">
+            <p className="text-sm" role="alert">{t("admin.deleteUserBody", { label: `${toDelete.displayName} (${toDelete.username})` })}</p>
+            <div className="flex flex-wrap gap-2">
+              <button className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-50" disabled={busy} onClick={() => void confirmDelete()}>🗑 {t("common.confirmDeleteBtn")}</button>
+              <button className={btnGhost} disabled={busy} onClick={() => setToDelete(null)}>{t("common.cancel")}</button>
+            </div>
+          </div>
+        </ModalDialog>
+      )}
+    </section>
+  );
+}

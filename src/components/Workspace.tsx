@@ -14,9 +14,10 @@ import VehicleModal from "./VehicleModal";
 import ModalDialog from "./ModalDialog";
 import { CrudForm } from "./CrudForm";
 import { DeleteConfirmModal } from "./DeleteConfirmModal";
+import Administration from "./Administration";
 import { btnAdd } from "./ui";
 import { bytesToBase64, toCsv, toPdf, toXlsx } from "../lib/exporters";
-import { roleCanWrite } from "../types/fleet-adapter";
+import { isAdminSession, roleCanWrite } from "../types/fleet-adapter";
 
 export type ViewKey = "dashboard" | "parc" | "entretiens" | "echeances" | "carburant" | "conflits" | "telemetrie" | "lom" | "organisation" | "referentiels" | "administration";
 
@@ -31,7 +32,6 @@ const NAV: { key: ViewKey; icon: string; section: string }[] = [
   { key: "lom", icon: "♻", section: "navTech" },
   { key: "referentiels", icon: "👥", section: "navManage" },
   { key: "organisation", icon: "🏢", section: "navManage" },
-  { key: "administration", icon: "⚙", section: "navManage" },
 ];
 const ALL_KEYS: FleetListKey[] = ["entretiens", "echeances", "relevesKm", "consommationsCarb", "cartesCarb", "sinistres", "equipementsSec", "conflitsOutlook", "agents", "fournisseurs", "compteur", "specs"];
 
@@ -236,6 +236,16 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
             </div>
           ))}
         </nav>
+        {isAdminSession(ctx) && (
+          <div className="mt-auto border-t border-white/25 px-3 pb-4 pt-3">
+            <button
+              onClick={() => setView("administration")}
+              className={`flex w-full items-center gap-2 rounded-lg border-l-4 px-3 py-2 text-left text-sm text-white focus-visible:ring-2 focus-visible:ring-white ${view === "administration" ? "border-white bg-slate-900/25 font-semibold" : "border-transparent hover:bg-white/20"}`}
+            >
+              <span aria-hidden>⚙️</span>{t("nav.administration")}
+            </button>
+          </div>
+        )}
       </aside>
 
       <main className="min-w-0 flex-1 overflow-y-auto p-6">
@@ -344,6 +354,7 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
     if (view === "lom") return <RenewalLom vehicles={vehicles} releves={docs.relevesKm ?? []} />;
     if (view === "referentiels") return <>{tabsFor(["agents", "fournisseurs"], tab)}{renderList(tab === "agents" || tab === "fournisseurs" ? tab : "agents")}</>;
     if (view === "organisation") return <OrganizationView />;
+    if (view === "administration") return isAdminSession(ctx) ? <Administration ctx={ctx} /> : <p className="text-sm text-muted">{t("admin.adminRequired")}</p>;
     return (
       <section className="space-y-6">
         <div className="rounded-2xl border border-border bg-card p-5 shadow">

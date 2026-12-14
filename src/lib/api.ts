@@ -23,3 +23,20 @@ export const getReadmeContent = () => invoke<string>("get_readme_content");
 
 export const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export { fleetSyncStatus, unifiedVehicles } from "../types/fleet-adapter";
+
+export interface AdminUserCtx { mode: string; profile: ConnectionProfile | null; actorId: string | null; actorRole: string | null; actorUsername: string | null }
+export function adminListUsers(ctx: AdminUserCtx): Promise<User[]> {
+  return invoke<User[]>("admin_list_users", { mode: ctx.mode, profile: ctx.profile, actorId: ctx.actorId, actorRole: ctx.actorRole, actorUsername: ctx.actorUsername });
+}
+export function adminCreateUser(ctx: AdminUserCtx, input: { username: string; displayName: string; role: Role; email: string | null; isActive: boolean; password?: string }): Promise<User> {
+  return invoke<User>("admin_create_user", { mode: ctx.mode, profile: ctx.profile, actorId: ctx.actorId, actorRole: ctx.actorRole, actorUsername: ctx.actorUsername, username: input.username, displayName: input.displayName, role: input.role, email: input.email, isActive: input.isActive, password: input.password ?? null });
+}
+export function adminUpdateUser(ctx: AdminUserCtx, input: { id: string; username: string; displayName: string; role: Role; email: string | null; isActive: boolean }): Promise<User> {
+  return invoke<User>("admin_update_user", { mode: ctx.mode, profile: ctx.profile, actorId: ctx.actorId, actorRole: ctx.actorRole, actorUsername: ctx.actorUsername, targetId: input.id, username: input.username, displayName: input.displayName, role: input.role, email: input.email, isActive: input.isActive });
+}
+export function adminResetUserPassword(ctx: AdminUserCtx, targetId: string, password: string): Promise<void> {
+  return invoke<void>("admin_reset_user_password", { mode: ctx.mode, profile: ctx.profile, actorId: ctx.actorId, actorRole: ctx.actorRole, actorUsername: ctx.actorUsername, targetId, password });
+}
+export function adminDeleteUser(ctx: AdminUserCtx, targetId: string): Promise<void> {
+  return invoke<void>("admin_delete_user", { mode: ctx.mode, profile: ctx.profile, actorId: ctx.actorId, actorRole: ctx.actorRole, actorUsername: ctx.actorUsername, targetId });
+}

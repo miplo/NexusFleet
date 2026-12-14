@@ -14,6 +14,25 @@ pub trait FleetDataStore: Send + Sync {
     fn create_user(&self, actor: &User, user: &User, password: Option<&str>) -> AppResult<User>;
     fn authenticate_local(&self, username: &str, password: &str) -> AppResult<AuthSession>;
     fn set_user_active(&self, actor: &User, target_id: &str, active: bool) -> AppResult<()>;
+    fn update_user(&self, actor: &User, updated: &User) -> AppResult<User>;
+    fn reset_user_password(&self, actor: &User, target_id: &str, password: &str) -> AppResult<()>;
+    fn delete_user(&self, actor: &User, target_id: &str) -> AppResult<()>;
+    // Variantes async (PostgreSQL TLS) : par défaut délèguent aux méthodes sync (SQLite local).
+    fn list_users_admin<'a>(&'a self, actor: &'a User) -> BoxFuture<'a, AppResult<Vec<User>>> {
+        Box::pin(async move { require_admin(actor)?; self.list_users() })
+    }
+    fn create_user_admin<'a>(&'a self, actor: &'a User, user: &'a User, password: Option<&'a str>) -> BoxFuture<'a, AppResult<User>> {
+        Box::pin(async move { self.create_user(actor, user, password) })
+    }
+    fn update_user_admin<'a>(&'a self, actor: &'a User, updated: &'a User) -> BoxFuture<'a, AppResult<User>> {
+        Box::pin(async move { self.update_user(actor, updated) })
+    }
+    fn reset_user_password_admin<'a>(&'a self, actor: &'a User, target_id: &'a str, password: &'a str) -> BoxFuture<'a, AppResult<()>> {
+        Box::pin(async move { self.reset_user_password(actor, target_id, password) })
+    }
+    fn delete_user_admin<'a>(&'a self, actor: &'a User, target_id: &'a str) -> BoxFuture<'a, AppResult<()>> {
+        Box::pin(async move { self.delete_user(actor, target_id) })
+    }
     fn count_users(&self) -> AppResult<usize>;
     // --- v0.2.0 : listes FLEET (générique, clés : voir FLEET_LISTS) ---
     fn fleet_list<'a>(&'a self, key: &'a str) -> BoxFuture<'a, AppResult<Vec<serde_json::Value>>>;
@@ -63,6 +82,46 @@ pub fn validate_self_deactivation(actor_id: &str, target_id: &str, make_active: 
         return Err(AppError::Message("auto-deactivation forbidden".into()));
     }
     Ok(())
+}
+
+pub fn require_admin(actor: &User) -> AppResult<()> {
+    if actor.role.can_administer() && actor.is_active {
+        Ok(())
+    } else {
+        Err(AppError::Message("admin required".into()))
+    }
+}
+
+/// Garde-fous d'administration d'utilisateur (CDC V0.3.5) :
+/// - l'acteur doit être Admin actif ;
+/// - on ne peut ni retirer son propre rôle Admin, ni se désactiver soi-même ;
+/// - on ne peut ni déclasser/désactiver/supprimer le dernier Administrateur actif.
+pub fn validate_admin_user_change(actor: &User, target: &User, new_role: Role, new_active: bool, users: &[User], is_delete: bool) -> AppResult<()> {
+    require_admin(actor)?;
+    if target.id == actor.id {
+        if is_delete {
+            return Err(AppError::Message("self deletion forbidden".into()));
+        }
+        if target.role == Role::Admin && new_role != Role::Admin {
+            return Err(AppError::Message("self admin demotion forbidden".into()));
+        }
+        if !new_active {
+            return Err(AppError::Message("self deactivation forbidden".into()));
+        }
+    }
+    let remaining_active_admins = users.iter().filter(|u| {
+        u.id != target.id && u.role == Role::Admin && u.is_active
+    }).count();
+    let target_was_active_admin = target.role == Role::Admin && target.is_active;
+    let loses_admin = is_delete || new_role != Role::Admin || !new_active;
+    if target_was_active_admin && loses_admin && remaining_active_admins == 0 {
+        return Err(AppError::Message("last active administrator protected".into()));
+    }
+    Ok(())
+}
+
+pub fn count_active_admins(users: &[User]) -> usize {
+    users.iter().filter(|u| u.role == Role::Admin && u.is_active).count()
 }
 
 pub fn now_iso() -> String {

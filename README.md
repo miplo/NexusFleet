@@ -2,7 +2,7 @@
 
 Solution open source et souveraine de gestion et suivi de flotte automobile — application desktop Windows (`.exe`), sans abonnement.
 
-**Licence :** GNU AGPL-3.0 (`LICENSE`). **Version :** 0.3.4 (Libellés de rôles traduits partout — « Administrateur », « Gestionnaire de flotte », « Direction », « Agent terrain » — via normalisation des rôles bruts ; CRUD Administrateur/Gestionnaire débloqué sans restriction sur toutes les listes ; suppression du tableau doublon au-dessus des onglets « Carburant & relevés » ; retrait intégral de l'ancienne dénomination des listes, avec correspondance souple des listes SharePoint existantes par titre de base). Voir `CDC.md` (§5) et `CHANGELOG.md`.
+**Licence :** GNU AGPL-3.0 (`LICENSE`). **Version :** 0.3.5 (Suppression du bandeau permanent « Administration des utilisateurs (RBAC) » en haut de page ; vraie page **Administration** CRUD complet des utilisateurs accessible via l'entrée **⚙️ Administration** tout en bas de la colonne latérale gauche, visible uniquement pour le rôle Administrateur ; commandes IPC Rust `admin_list_users` / `admin_create_user` / `admin_update_user` / `admin_reset_user_password` / `admin_delete_user` avec vérification stricte `Role::Admin`, protection du dernier administrateur actif). Voir `CDC.md` (§2.3, §5) et `CHANGELOG.md`.
 
 ## 3 modes de connexion
 
@@ -30,6 +30,10 @@ Le bouton rond **« ? »** en haut à droite de la barre supérieure (juste apr�
 ## Rôles (RBAC)
 
 `Admin` (DSI) · `FleetManager` (Gestionnaire de flotte) · `Direction` (lecture seule) · `FieldAgent` (Agent terrain). Protection contre l’auto-désactivation.
+
+## Administration des utilisateurs (page dédiée, V0.3.5)
+
+L'entrée **⚙️ Administration**, tout en bas de la colonne latérale gauche (`#62a6a7`, `mt-auto`, séparée par un filet), est visible **uniquement** lorsque l'utilisateur connecté a le rôle Administrateur (`Admin` / `roles.admin`). Elle ouvre une **page dédiée complète** (aucun bandeau permanent sur les vues métier) : bouton primaire **« + Nouvel utilisateur »** (accent `#62a6a7`, modale floutée `backdrop-blur-md`), recherche/filtres par rôle et statut, tableau complet (`Nom affiché`, `Identifiant / Email`, `Rôle` en badge traduit, `Statut` Actif/Désactivé) et, par ligne : **✏️ Modifier** (modale floutée pré-remplie ; un administrateur ne peut ni se retirer son propre rôle Admin, ni se désactiver), **🔑 Mot de passe** (réinitialisation par l'administrateur, hachage Argon2id côté Rust), **🗑 Supprimer** (modale de confirmation explicite floutée : suppression définitive et irréversible, interdite sur le compte connecté et sur le dernier administrateur actif). Les commandes IPC `admin_list_users` / `admin_create_user` / `admin_update_user` / `admin_reset_user_password` / `admin_delete_user` vérifient strictement `Role::Admin` côté Rust (acteur relu en BDD en mode local, table `users` PostgreSQL relue en mode distant), sur SQLite AES-256-GCM comme sur PostgreSQL TLS.
 
 ## Développement
 

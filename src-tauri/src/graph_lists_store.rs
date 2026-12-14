@@ -141,6 +141,9 @@ impl FleetDataStore for GraphListsStore {
     fn create_user(&self, _a: &User, _u: &User, _p: Option<&str>) -> AppResult<User> { Err(AppError::Message("entra: create_user non applicable".into())) }
     fn authenticate_local(&self, _u: &str, _p: &str) -> AppResult<AuthSession> { Err(AppError::Message("entra: authentification SSO OAuth2/PKCE".into())) }
     fn set_user_active(&self, _a: &User, _t: &str, _b: bool) -> AppResult<()> { Err(AppError::Message("entra: set_user_active non applicable".into())) }
+    fn update_user(&self, _a: &User, _u: &User) -> AppResult<User> { Err(AppError::Message("entra: update_user non applicable (SSO)".into())) }
+    fn reset_user_password(&self, _a: &User, _t: &str, _p: &str) -> AppResult<()> { Err(AppError::Message("entra: reset_user_password non applicable (SSO)".into())) }
+    fn delete_user(&self, _a: &User, _t: &str) -> AppResult<()> { Err(AppError::Message("entra: delete_user non applicable (SSO)".into())) }
     fn count_users(&self) -> AppResult<usize> { Ok(0) }
     fn fleet_list<'a>(&'a self, key: &'a str) -> BoxFuture<'a, AppResult<Vec<serde_json::Value>>> {
         Box::pin(async move {

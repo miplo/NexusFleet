@@ -1,6 +1,6 @@
 use crate::models::{AppError, AppResult, AuthSession, Role, User};
 use crate::security;
-use crate::store::{make_session, validate_self_deactivation, BoxFuture, FleetDataStore};
+use crate::store::{make_session, validate_admin_user_change, validate_self_deactivation, BoxFuture, FleetDataStore};
 use rusqlite::{params, Connection};
 use std::fs;
 use std::path::PathBuf;
@@ -81,7 +81,53 @@ impl FleetDataStore for LocalStore {
     fn set_user_active(&self, actor: &User, target_id: &str, active: bool) -> AppResult<()> {
         if !actor.role.can_administer() { return Err(AppError::Message("admin required".into())); }
         validate_self_deactivation(&actor.id, target_id, active)?;
+        let users = self.list_users()?;
+        let target = users.iter().find(|u| u.id == target_id).cloned()
+            .ok_or_else(|| AppError::Message("user not found".into()))?;
+        validate_admin_user_change(actor, &target, target.role, active, &users, false)?;
         { let conn = self.conn.lock().map_err(|_| AppError::Message("lock poisoned".into()))?; conn.execute("UPDATE users SET is_active=?1 WHERE id=?2", params![active as i64, target_id]).map_err(|e| AppError::Message(e.to_string()))?; }
+        let _ = self.persist_encrypted_snapshot(); Ok(())
+    }
+    fn update_user(&self, actor: &User, updated: &User) -> AppResult<User> {
+        let users = self.list_users()?;
+        let target = users.iter().find(|u| u.id == updated.id).cloned()
+            .ok_or_else(|| AppError::Message("user not found".into()))?;
+        validate_admin_user_change(actor, &target, updated.role, updated.is_active, &users, false)?;
+        if users.iter().any(|u| u.id != updated.id && u.username == updated.username) {
+            return Err(AppError::Message("username already exists".into()));
+        }
+        let mut out = target.clone();
+        out.display_name = updated.display_name.clone();
+        out.username = updated.username.clone();
+        out.email = updated.email.clone();
+        out.role = updated.role;
+        out.is_active = updated.is_active;
+        { let conn = self.conn.lock().map_err(|_| AppError::Message("lock poisoned".into()))?;
+          conn.execute("UPDATE users SET username=?1, display_name=?2, email=?3, role=?4, is_active=?5 WHERE id=?6",
+            params![out.username, out.display_name, out.email, out.role.as_str(), out.is_active as i64, out.id])
+            .map_err(|e| AppError::Message(format!("update user: {e}")))?; }
+        let _ = self.persist_encrypted_snapshot(); Ok(out)
+    }
+    fn reset_user_password(&self, actor: &User, target_id: &str, password: &str) -> AppResult<()> {
+        if password.is_empty() { return Err(AppError::Message("password required".into())); }
+        let users = self.list_users()?;
+        if !users.iter().any(|u| u.id == target_id) { return Err(AppError::Message("user not found".into())); }
+        // Acteur résolu depuis la BDD : rôle vérifié strictement.
+        let stored_actor = users.iter().find(|u| u.id == actor.id).cloned()
+            .ok_or_else(|| AppError::Message("actor not found".into()))?;
+        crate::store::require_admin(&stored_actor)?;
+        let hash = security::hash_password(password)?;
+        { let conn = self.conn.lock().map_err(|_| AppError::Message("lock poisoned".into()))?;
+          conn.execute("UPDATE users SET password_hash=?1 WHERE id=?2", params![hash, target_id]).map_err(|e| AppError::Message(e.to_string()))?; }
+        let _ = self.persist_encrypted_snapshot(); Ok(())
+    }
+    fn delete_user(&self, actor: &User, target_id: &str) -> AppResult<()> {
+        let users = self.list_users()?;
+        let target = users.iter().find(|u| u.id == target_id).cloned()
+            .ok_or_else(|| AppError::Message("user not found".into()))?;
+        validate_admin_user_change(actor, &target, target.role, target.is_active, &users, true)?;
+        { let conn = self.conn.lock().map_err(|_| AppError::Message("lock poisoned".into()))?;
+          conn.execute("DELETE FROM users WHERE id=?1", params![target_id]).map_err(|e| AppError::Message(e.to_string()))?; }
         let _ = self.persist_encrypted_snapshot(); Ok(())
     }
     fn fleet_upsert<'a>(&'a self, key: &'a str, value: serde_json::Value) -> BoxFuture<'a, AppResult<serde_json::Value>> {
@@ -120,4 +166,53 @@ impl FleetDataStore for LocalStore {
         })
     }
     fn count_users(&self) -> AppResult<usize> { Ok(self.list_users()?.len()) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::store::{count_active_admins, new_user};
+
+    fn tmp_store() -> LocalStore {
+        let path = std::env::temp_dir().join(format!("nexusfleet-test-{}.db", uuid::Uuid::new_v4()));
+        // Évite le snapshot chiffré (keyring) dans les tests : le store est temporaire.
+        LocalStore::open(path).expect("open temp store")
+    }
+
+    #[test]
+    fn update_and_delete_user_protects_last_admin() {
+        let store = tmp_store();
+        let bootstrap = User { id: "bootstrap".into(), username: String::new(), display_name: String::new(), email: None, role: crate::models::Role::Admin, is_active: true, password_hash: None, created_at: crate::store::now_iso(), provider_id: None };
+        let admin1 = store.create_user(&bootstrap, &new_user("admin1", "Admin Un", crate::models::Role::Admin, None), Some("pw-admin-1")).unwrap();
+        let agent = store.create_user(&admin1, &new_user("agent1", "Agent Un", crate::models::Role::FieldAgent, None), Some("pw-agent-1")).unwrap();
+
+        // Mise à jour libre d'un non-admin.
+        let mut upd = agent.clone();
+        upd.display_name = "Agent Modifié".into();
+        upd.role = crate::models::Role::FleetManager;
+        let updated = store.update_user(&admin1, &upd).unwrap();
+        assert_eq!(updated.display_name, "Agent Modifié");
+        assert_eq!(updated.role, crate::models::Role::FleetManager);
+
+        // Réinitialisation de mot de passe par l'admin, refus pour un non-admin.
+        store.reset_user_password(&admin1, &agent.id, "nouveau-pw").unwrap();
+        assert!(store.reset_user_password(&updated, &admin1.id, "x").is_err());
+
+        // Protection du dernier administrateur actif : déclassement, désactivation, suppression refusés.
+        assert_eq!(count_active_admins(&store.list_users().unwrap()), 1);
+        let mut demote = admin1.clone();
+        demote.role = crate::models::Role::Direction;
+        assert!(store.update_user(&admin1, &demote).is_err());
+        assert!(store.delete_user(&admin1, &admin1.id).is_err());
+        assert!(store.set_user_active(&admin1, &admin1.id, false).is_err());
+
+        // Avec un second admin actif, la suppression du premier (par le second) est possible.
+        let admin2 = store.create_user(&admin1, &new_user("admin2", "Admin Deux", crate::models::Role::Admin, None), Some("pw-admin-2")).unwrap();
+        store.delete_user(&admin2, &admin1.id).unwrap();
+        assert!(!store.list_users().unwrap().iter().any(|u| u.id == admin1.id));
+
+        // Suppression d'un utilisateur ordinaire.
+        store.delete_user(&admin2, &agent.id).unwrap();
+        assert!(!store.list_users().unwrap().iter().any(|u| u.id == agent.id));
+    }
 }

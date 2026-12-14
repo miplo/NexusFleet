@@ -1,6 +1,6 @@
 use crate::local_store::FLEET_SCHEMA;
-use crate::models::{AppError, AppResult, AuthSession, ConnectionProfile, User};
-use crate::store::{BoxFuture, FleetDataStore};
+use crate::models::{AppError, AppResult, AuthSession, ConnectionProfile, Role, User};
+use crate::store::{validate_admin_user_change, BoxFuture, FleetDataStore};
 use crate::security;
 use std::sync::Mutex;
 use tokio_postgres::{Config, NoTls};
@@ -89,17 +89,102 @@ impl PostgresStore {
         let ddl = FLEET_SCHEMA.split("CREATE TABLE IF NOT EXISTS fleet_items").next().unwrap_or(FLEET_SCHEMA);
         client.batch_execute(ddl).await.map_err(|e| AppError::Message(format!("pg fleet schema: {e}")))?;
         client.batch_execute("CREATE TABLE IF NOT EXISTS fleet_items (list_key TEXT NOT NULL, id TEXT NOT NULL, payload JSONB NOT NULL, PRIMARY KEY (list_key, id))").await.map_err(|e| AppError::Message(format!("pg fleet_items: {e}")))?;
+        client.batch_execute("CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, display_name TEXT NOT NULL, email TEXT, role TEXT NOT NULL, is_active BOOLEAN NOT NULL DEFAULT true, password_hash TEXT, created_at TEXT NOT NULL, provider_id TEXT)").await.map_err(|e| AppError::Message(format!("pg users: {e}")))?;
         *self.client.lock().map_err(|_| AppError::Message("lock poisoned".into()))? = Some(client);
         Ok(())
     }
 }
 
+fn pg_row_to_user(r: &tokio_postgres::Row) -> User {
+    let role_s: String = r.get(4);
+    User {
+        id: r.get(0), username: r.get(1), display_name: r.get(2), email: r.get(3),
+        role: Role::from_str(&role_s).unwrap_or(Role::FieldAgent),
+        is_active: r.get(5), password_hash: r.get(6), created_at: r.get(7), provider_id: r.get(8),
+    }
+}
+
+async fn pg_list_users(p: &ConnectionProfile, pw: Option<&str>) -> AppResult<Vec<User>> {
+    let client = connect_client(p, pw).await?;
+    let rows = client.query("SELECT id,username,display_name,email,role,is_active,password_hash,created_at,provider_id FROM users ORDER BY created_at", &[])
+        .await.map_err(|e| AppError::Message(format!("pg list_users: {e}")))?;
+    Ok(rows.iter().map(pg_row_to_user).collect())
+}
+
 impl FleetDataStore for PostgresStore {
     fn mode(&self) -> &'static str { "postgres" }
-    fn list_users(&self) -> AppResult<Vec<User>> { Err(AppError::Message("postgres: utilisateurs via commandes async dédiées".into())) }
-    fn create_user(&self, _a: &User, _u: &User, _p: Option<&str>) -> AppResult<User> { Err(AppError::Message("postgres: create_user non implémenté en v0.2.0".into())) }
-    fn authenticate_local(&self, _u: &str, _p: &str) -> AppResult<AuthSession> { Err(AppError::Message("postgres: authentification via profil (v0.2.0: catalogue données)".into())) }
-    fn set_user_active(&self, _a: &User, _t: &str, _b: bool) -> AppResult<()> { Err(AppError::Message("postgres: set_user_active non implémenté en v0.2.0".into())) }
+    fn list_users(&self) -> AppResult<Vec<User>> { Err(AppError::Message("postgres: utilisateurs via commandes async dÃƒÂ©diÃƒÂ©es".into())) }
+    fn create_user(&self, _a: &User, _u: &User, _p: Option<&str>) -> AppResult<User> { Err(AppError::Message("postgres: create_user non implÃƒÂ©mentÃƒÂ© en v0.2.0".into())) }
+    fn authenticate_local(&self, _u: &str, _p: &str) -> AppResult<AuthSession> { Err(AppError::Message("postgres: authentification via profil (v0.2.0: catalogue donnÃƒÂ©es)".into())) }
+    fn set_user_active(&self, _a: &User, _t: &str, _b: bool) -> AppResult<()> { Err(AppError::Message("postgres: set_user_active non implÃƒÂ©mentÃƒÂ© en v0.2.0".into())) }
+    fn update_user(&self, _a: &User, _u: &User) -> AppResult<User> { Err(AppError::Message("postgres: update_user via commande async dÃƒÂ©diÃƒÂ©e".into())) }
+    fn reset_user_password(&self, _a: &User, _t: &str, _p: &str) -> AppResult<()> { Err(AppError::Message("postgres: reset_user_password via commande async dÃƒÂ©diÃƒÂ©e".into())) }
+    fn delete_user(&self, _a: &User, _t: &str) -> AppResult<()> { Err(AppError::Message("postgres: delete_user via commande async dÃƒÂ©diÃƒÂ©e".into())) }
+    fn list_users_admin<'a>(&'a self, actor: &'a User) -> BoxFuture<'a, AppResult<Vec<User>>> {
+        Box::pin(async move {
+            crate::store::require_admin(actor)?;
+            pg_list_users(&self.profile, self.password.as_deref()).await
+        })
+    }
+    fn create_user_admin<'a>(&'a self, actor: &'a User, user: &'a User, password: Option<&'a str>) -> BoxFuture<'a, AppResult<User>> {
+        Box::pin(async move {
+            crate::store::require_admin(actor)?;
+            let mut u = user.clone();
+            if let Some(p) = password { if !p.is_empty() { u.password_hash = Some(security::hash_password(p)?); } }
+            let client = connect_client(&self.profile, self.password.as_deref()).await?;
+            client.execute("INSERT INTO users (id,username,display_name,email,role,is_active,password_hash,created_at,provider_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+                &[&u.id, &u.username, &u.display_name, &u.email, &u.role.as_str(), &u.is_active, &u.password_hash, &u.created_at, &u.provider_id])
+                .await.map_err(|e| AppError::Message(format!("pg create_user: {e}")))?;
+            Ok(u)
+        })
+    }
+    fn update_user_admin<'a>(&'a self, actor: &'a User, updated: &'a User) -> BoxFuture<'a, AppResult<User>> {
+        Box::pin(async move {
+            let users = pg_list_users(&self.profile, self.password.as_deref()).await?;
+            let target = users.iter().find(|u| u.id == updated.id).cloned()
+                .ok_or_else(|| AppError::Message("user not found".into()))?;
+            validate_admin_user_change(actor, &target, updated.role, updated.is_active, &users, false)?;
+            if users.iter().any(|u| u.id != updated.id && u.username == updated.username) {
+                return Err(AppError::Message("username already exists".into()));
+            }
+            let mut out = target.clone();
+            out.display_name = updated.display_name.clone();
+            out.username = updated.username.clone();
+            out.email = updated.email.clone();
+            out.role = updated.role;
+            out.is_active = updated.is_active;
+            let client = connect_client(&self.profile, self.password.as_deref()).await?;
+            client.execute("UPDATE users SET username=$1, display_name=$2, email=$3, role=$4, is_active=$5 WHERE id=$6",
+                &[&out.username, &out.display_name, &out.email, &out.role.as_str(), &out.is_active, &out.id])
+                .await.map_err(|e| AppError::Message(format!("pg update_user: {e}")))?;
+            Ok(out)
+        })
+    }
+    fn reset_user_password_admin<'a>(&'a self, actor: &'a User, target_id: &'a str, password: &'a str) -> BoxFuture<'a, AppResult<()>> {
+        Box::pin(async move {
+            if password.is_empty() { return Err(AppError::Message("password required".into())); }
+            crate::store::require_admin(actor)?;
+            let users = pg_list_users(&self.profile, self.password.as_deref()).await?;
+            if !users.iter().any(|u| u.id == target_id) { return Err(AppError::Message("user not found".into())); }
+            let hash = security::hash_password(password)?;
+            let client = connect_client(&self.profile, self.password.as_deref()).await?;
+            client.execute("UPDATE users SET password_hash=$1 WHERE id=$2", &[&hash, &target_id])
+                .await.map_err(|e| AppError::Message(format!("pg reset_user_password: {e}")))?;
+            Ok(())
+        })
+    }
+    fn delete_user_admin<'a>(&'a self, actor: &'a User, target_id: &'a str) -> BoxFuture<'a, AppResult<()>> {
+        Box::pin(async move {
+            let users = pg_list_users(&self.profile, self.password.as_deref()).await?;
+            let target = users.iter().find(|u| u.id == target_id).cloned()
+                .ok_or_else(|| AppError::Message("user not found".into()))?;
+            validate_admin_user_change(actor, &target, target.role, target.is_active, &users, true)?;
+            let client = connect_client(&self.profile, self.password.as_deref()).await?;
+            client.execute("DELETE FROM users WHERE id=$1", &[&target_id])
+                .await.map_err(|e| AppError::Message(format!("pg delete_user: {e}")))?;
+            Ok(())
+        })
+    }
     fn count_users(&self) -> AppResult<usize> { Ok(0) }
     fn fleet_list<'a>(&'a self, key: &'a str) -> BoxFuture<'a, AppResult<Vec<serde_json::Value>>> {
         Box::pin(async move {
