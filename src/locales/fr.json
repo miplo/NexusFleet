@@ -1,0 +1,19 @@
+{
+  "app": { "name": "NexusCars", "tagline": "Gestion souveraine de flotte automobile" },
+  "theme": { "light": "Clair", "dark": "Sombre", "system": "Système", "label": "Thème" },
+  "lang": { "label": "Langue", "fr": "Français", "en": "English" },
+  "modes": {
+    "local": { "title": "Coffre Local chiffré AES-256", "desc": "Mode hors-ligne, SQLite embarqué persisté en coffre chiffré nexuscars.nxdb. Aucun serveur requis." },
+    "postgres": { "title": "Serveur PostgreSQL TLS", "desc": "Connexion directe via TLS natif Windows (Schannel). Mot de passe stocké dans le Gestionnaire d’identifiants, jamais sur disque." },
+    "entra": { "title": "Microsoft Entra ID / Lists", "desc": "SSO OAuth 2.0 + PKCE, jetons dans le Gestionnaire d’identifiants, vérification via Microsoft Graph (User.Read, Sites.Selected)." }
+  },
+  "common": { "username": "Nom d’utilisateur", "password": "Mot de passe", "displayName": "Nom affiché", "connect": "Se connecter", "test": "Tester la connexion", "cancel": "Annuler", "create": "Créer", "logout": "Se déconnecter", "loading": "Chargement…" },
+  "local": { "loginTitle": "Compte local", "firstAdminTitle": "Création du premier Administrateur", "firstAdminHint": "Aucun compte n’existe encore dans le coffre local. Créez le compte Administrateur (DSI)." },
+  "postgres": { "title": "Profil PostgreSQL", "host": "Hôte", "port": "Port", "database": "Base de données", "ssl": "SSL", "savePassword": "Enregistrer le mot de passe dans Windows Credential Manager" },
+  "entra": { "title": "Configuration Entra ID", "tenant": "Tenant ID", "client": "Client ID (Public Client / Desktop)", "redirect": "URI de redirection", "site": "URL du site SharePoint cible", "start": "Démarrer l’authentification Microsoft", "code": "Code d’autorisation", "exchange": "Échanger le code" },
+  "admin": { "title": "Administration des utilisateurs (RBAC)", "newUser": "Nouveau", "role": "Rôle", "active": "Actif", "deactivate": "Désactiver", "activate": "Activer", "selfDeactivate": "Vous ne pouvez pas vous désactiver vous-même." },
+  "roles": { "Admin": "Administrateur", "FleetManager": "Gestionnaire de flotte", "Direction": "Direction", "FieldAgent": "Agent terrain" },
+  "status": { "modeActive": "Mode actif", "offline": "Hors-ligne", "connected": "Connecté", "ready": "Prêt" },
+  "errors": { "generic": "Une erreur est survenue.", "invalidCredentials": "Identifiants invalides." },
+  "session": { "welcome": "Bienvenue", "role": "Rôle" }
+}

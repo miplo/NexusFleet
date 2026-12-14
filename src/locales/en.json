@@ -1,0 +1,19 @@
+{
+  "app": { "name": "NexusCars", "tagline": "Sovereign vehicle fleet management" },
+  "theme": { "light": "Light", "dark": "Dark", "system": "System", "label": "Theme" },
+  "lang": { "label": "Language", "fr": "Français", "en": "English" },
+  "modes": {
+    "local": { "title": "Local vault encrypted AES-256", "desc": "Offline mode, embedded SQLite persisted in encrypted vault nexuscars.nxdb. No server required." },
+    "postgres": { "title": "PostgreSQL server over TLS", "desc": "Direct connection via native Windows TLS (Schannel). Password stored in Credential Manager, never on disk." },
+    "entra": { "title": "Microsoft Entra ID / Lists", "desc": "SSO OAuth 2.0 + PKCE, tokens in Credential Manager, verified via Microsoft Graph (User.Read, Sites.Selected)." }
+  },
+  "common": { "username": "Username", "password": "Password", "displayName": "Display name", "connect": "Sign in", "test": "Test connection", "cancel": "Cancel", "create": "Create", "logout": "Sign out", "loading": "Loading…" },
+  "local": { "loginTitle": "Local account", "firstAdminTitle": "Create the first Administrator", "firstAdminHint": "No account exists in the local vault yet. Create the Administrator (IT) account." },
+  "postgres": { "title": "PostgreSQL profile", "host": "Host", "port": "Port", "database": "Database", "ssl": "SSL", "savePassword": "Save password in Windows Credential Manager" },
+  "entra": { "title": "Entra ID configuration", "tenant": "Tenant ID", "client": "Client ID (Public Client / Desktop)", "redirect": "Redirect URI", "site": "Target SharePoint site URL", "start": "Start Microsoft sign-in", "code": "Authorization code", "exchange": "Exchange code" },
+  "admin": { "title": "User administration (RBAC)", "newUser": "New", "role": "Role", "active": "Active", "deactivate": "Deactivate", "activate": "Activate", "selfDeactivate": "You cannot deactivate yourself." },
+  "roles": { "Admin": "Administrator", "FleetManager": "Fleet manager", "Direction": "Management", "FieldAgent": "Field agent" },
+  "status": { "modeActive": "Active mode", "offline": "Offline", "connected": "Connected", "ready": "Ready" },
+  "errors": { "generic": "An error occurred.", "invalidCredentials": "Invalid credentials." },
+  "session": { "welcome": "Welcome", "role": "Role" }
+}

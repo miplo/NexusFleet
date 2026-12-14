@@ -1,0 +1,298 @@
+\# CAHIER DES CHARGES FONCTIONNEL \& TECHNIQUE
+
+\## Projet : \*\*NexusCars\*\* — Solution Open Source \& Souveraine de Gestion et Suivi de Flotte Automobile
+
+
+
+\* \*\*Licence :\*\* GNU Affero General Public License v3.0 (AGPL-3.0)
+
+\* \*\*Maître d'ouvrage :\*\* Collectivité / Entreprise — Direction des Services Techniques (DST) / Logistique
+
+\* \*\*Maître d'œuvre :\*\* Direction des Systèmes d'Information (DSI) / Développement interne
+
+\* \*\*Stack cible :\*\* Tauri v2, Rust, React 19, TypeScript strict, Tailwind CSS v4, i18next (FR par défaut / EN)
+
+
+
+\---
+
+
+
+\## 1. CONTEXTE, VISION \& OBJECTIFS
+
+
+
+\### 1.1 Contexte opérationnel
+
+L'organisation gère un parc hétérogène d'environ 35 à 100+ véhicules et engins immatriculés destinés aux services opérationnels et généraux (collecte des déchets, voirie, espaces verts, transport, portage de repas, véhicules légers de service partagés, remorques immatriculées et engins spéciaux).
+
+\* L'entretien et les réparations sont externalisés auprès de garages, concessionnaires et centres de contrôle agréés.
+
+\* La gestion opérationnelle et administrative est centralisée par un gestionnaire de flotte référent (avec supervision de la Direction et remontées terrain des chefs d'équipe/agents).
+
+\* Dans les environnements équipés de Microsoft 365, les réservations de véhicules de service s'appuient sur des agendas de ressources Outlook et des listes SharePoint / Microsoft Lists.
+
+
+
+\### 1.2 Objectifs stratégiques
+
+1\. \*\*Souveraineté \& Double déploiement (Open Source + M365) :\*\* Proposer une application bureautique native Windows (`.exe`) sans abonnement, fonctionnant au choix en mode local chiffré, sur serveur PostgreSQL auto-hébergé, ou connectée directement à Microsoft Entra ID et Microsoft Lists.
+
+2\. \*\*Pilotage administratif, technique et budgétaire :\*\* Centraliser les fiches véhicules, entretiens, factures, sinistres, consommation et coûts complets (TCO) sans charge administrative lourde.
+
+3\. \*\*Conformité réglementaire \& sécurité :\*\* Éviter tout dépassement d'échéance (contrôle technique, Mines/VGP, révision, assurance, extincteurs/trousses) via un moteur d'alertes graduées et d'escalade hiérarchique.
+
+4\. \*\*Synchronisation Outlook \& gestion des conflits :\*\* Bloquer automatiquement l'agenda de ressource Outlook d'un véhicule déposé au garage ou immobilisé et notifier les agents impactés.
+
+5\. \*\*Télémétrie \& anti-vol (boîtier OBD sans atelier) :\*\* Suivre les positions, trajets, consommations, excès de vitesse et anomalies (débranchement boîtier, vol de carburant) tout en garantissant le strict respect des règles CNIL (coupure individuelle de la géolocalisation hors service).
+
+6\. \*\*Aide à la décision pluriannuelle :\*\* Planifier le renouvellement du parc (vétusté, budget sur 3 à 5 ans, verdissement loi LOM).
+
+
+
+\---
+
+
+
+\## 2. ARCHITECTURE TECHNIQUE \& MODES D'AUTHENTIFICATION
+
+
+
+\### 2.1 Socle technologique
+
+\* \*\*Application desktop :\*\* Tauri v2 + Rust (édition 2021+) + React 19 + TypeScript strict + Tailwind CSS v4.
+
+\* \*\*Internationalisation :\*\* Multilingue natif via `i18next` — Français par défaut (`src/locales/fr.json`) et Anglais (`src/locales/en.json`), extensible par fichiers JSON.
+
+\* \*\*Thèmes visuels :\*\* Clair, Sombre et Système via variables sémantiques Tailwind CSS v4.
+
+\* \*\*Sécurité des secrets :\*\* Aucun secret en clair sur disque ; utilisation systématique du \*\*Gestionnaire d'identifiants Windows\*\* (`keyring`).
+
+
+
+\### 2.2 Les 3 modes de connexion sur un trait Rust unifié (`FleetDataStore`)
+
+Toute la logique métier s'appuie sur une interface d'abstraction unique `FleetDataStore` sélectionnable sur l'écran de démarrage :
+
+
+
+| Mode de connexion | Authentification \& Contrôle d'accès | Backend de données \& Temps réel | Cas d'usage cible |
+
+| :--- | :--- | :--- | :--- |
+
+| \*\*1. Mode Local (Offline)\*\* | Compte local (hachage \*\*Argon2id\*\* + RBAC) + clé maître 256 bits dans `keyring`. | Base SQLite embarquée (`rusqlite`) persistée atomiquement en coffre chiffré \*\*AES-256-GCM\*\* (`nexuscars.nxdb`), pièces jointes chiffrées individuellement. | Usage mono-poste, collectivités sans serveur, évaluation Open Source immédiate. |
+
+| \*\*2. Mode PostgreSQL (Online)\*\* | Compte applicatif (\*\*Argon2id\*\* + RBAC) + profils de connexion sauvegardés sans mot de passe (`keyring`). | Serveur \*\*PostgreSQL\*\* direct via TLS natif Windows (\*\*Schannel\*\*), migrations SQL automatiques, pièces jointes en `BYTEA`, temps réel `LISTEN / NOTIFY`. | Déploiement multi-postes souverain sur infrastructure interne ou cloud (Neon, Supabase, Docker). |
+
+| \*\*3. Mode Microsoft 365 / Entra ID\*\* | Authentification unique SSO via \*\*Microsoft Entra ID\*\* (OAuth 2.0 + PKCE, jetons rafraîchis et isolés dans `keyring`). | \*\*Microsoft Lists\*\* (via \*\*Microsoft Graph API\*\* REST) sur le site SharePoint de l'organisation + bibliothèques SharePoint pour les pièces jointes + gestion des conflits via `ETag` (`If-Match`). | Intégration native dans un tenant M365 existant sans serveur SQL dédié. |
+
+
+
+\### 2.3 Profils utilisateurs et droits (RBAC)
+
+Les droits sont appliqués côté backend Rust (et hérités des permissions SharePoint en mode Entra ID) :
+
+1\. \*\*Administrateur (DSI) :\*\* Gestion des comptes locaux/PostgreSQL, configuration des connexions (Entra ID, PostgreSQL, connecteur télémétrie OBD, SMTP/Graph mail), sauvegardes et journaux d'audit.
+
+2\. \*\*Gestionnaire de flotte (Agent référent) :\*\* Accès complet en lecture/écriture (création/modification véhicules, prestataires, entretiens, factures, sinistres, règles d'alertes, résolution des conflits Outlook, exports).
+
+3\. \*\*Direction (DST / DGS) :\*\* Accès en lecture seule au tableau de bord synthétique, aux rapports financiers et au plan de renouvellement pluriannuel ; destinataire des alertes critiques de niveau 2 et 3.
+
+4\. \*\*Chefs d'équipe / Agents terrain :\*\* Consultation des fiches véhicules, saisie du kilométrage, validation des check-lists de sécurité, signalement d'anomalie/panne, et pointage dépôt optionnel.
+
+
+
+\---
+
+
+
+\## 3. PÉRIMÈTRE FONCTIONNEL DÉTAILLÉ (3 BLOCS DE DÉVELOPPEMENT)
+
+
+
+\### BLOC 1 — Authentification, Socle \& Administration
+
+\* Écran d'accueil permettant de choisir et configurer l'un des \*\*3 volets d'authentification\*\* (Local chiffré AES-256-GCM, PostgreSQL TLS Schannel, Microsoft Entra ID / Lists).
+
+\* Assistant de premier lancement (création du compte Administrateur initial en mode Local/PostgreSQL ou enregistrement des paramètres Tenant/Client ID/Site SharePoint en mode Entra ID).
+
+\* Gestion des utilisateurs et attribution des 4 rôles RBAC (Admin, Gestionnaire, Direction, Agent terrain) avec protection contre l'auto-désactivation.
+
+\* Outil de \*\*Migration intégrée\*\* (`Local → PostgreSQL` et `Local → Microsoft Lists`) permettant de démarrer hors-ligne puis de basculer les données sans perte.
+
+\* Fiche d'identité de l'organisation (collectivité/entreprise, coordonnées DSI, paramètres de conformité RGPD/CNIL).
+
+
+
+\---
+
+
+
+\### BLOC 2 — Cœur Métier : Gestion de Parc, Télémétrie \& Interopérabilité
+
+
+
+\#### 2.1 Référentiel des véhicules et engins
+
+Fiche complète par véhicule/remorque (identifiants UUID compatibles SQLite, PostgreSQL et Microsoft Lists) :
+
+\* \*\*Identification :\*\* Immatriculation, numéro de parc interne, marque, modèle, VIN, photo du véhicule, identifiant boîtier OBD (optionnel).
+
+\* \*\*Catégorie et affectation :\*\* Poids Lourd (PL / benne), Véhicule Utilitaire Léger (VUL), Véhicule Léger (VL), Remorque immatriculée, Engin spécial ; usage « Véhicule de service partagé » (avec adresse e-mail de la ressource Outlook associée) ou « Véhicule attitré / métier » (collecte, voirie, espaces verts, portage de repas, transport).
+
+\* \*\*Données administratives :\*\* Date de 1re mise en circulation, date et mode d'acquisition (achat, leasing/LLD, contrat d'entretien inclus), valeur d'achat/loyer, service affectataire, pièces jointes numériques (carte grise, attestation d'assurance, contrat).
+
+\* \*\*Données techniques :\*\* Énergie (diesel, essence, électrique, hybride, GNV), kilométrage actuel (ou heures moteur), capacité réservoir/batterie, périodicité de révision (en km et/ou mois).
+
+
+
+\#### 2.2 Suivi des entretiens externalisés, sinistres et TCO
+
+\* \*\*Annuaire des prestataires :\*\* Garages, concessionnaires, centres CT et organismes de contrôle (coordonnées, spécialités, contrats).
+
+\* \*\*Carnet d'entretien numérique :\*\* Interventions préventives et curatives (dates de dépôt et de restitution réelle/estimée, kilométrage, nature des travaux, prestataire, montant devis, coût réel TTC, pièces jointes devis/OR/factures).
+
+\* \*\*Suivi des sinistres \& anomalies :\*\* Déclaration d'incident/panne depuis le terrain, suivi d'immobilisation, coûts de remise en état et franchises.
+
+\* \*\*Calcul automatique du TCO :\*\* Coût total de possession et coût de maintenance externe par véhicule, par service et par an (amortissement/loyer + carburant + entretien + assurance + sinistres).
+
+
+
+\#### 2.3 Suivi des équipements de sécurité obligatoires
+
+\* \*\*Check-list personnalisable par catégorie de véhicule :\*\* Gilet haute visibilité, triangle, constat amiable, ampoules/fusibles, trousse de premiers secours (date de péremption), extincteur (date de vérification annuelle), équipements spécifiques (hayon, grue, chronotachygraphe).
+
+\* \*\*Traçabilité :\*\* Historique des contrôles périodiques (date, agent contrôleur, statut conforme/non conforme) alimentant directement le moteur d'alertes.
+
+
+
+\#### 2.4 Interconnexion native avec Outlook \& gestion des conflits (VL de service)
+
+\* \*\*Lecture des disponibilités :\*\* Synchronisation via Microsoft Graph API avec les agendas de ressources Outlook dédiés aux VL partagés et calcul du taux d'occupation annuel.
+
+\* \*\*Blocage automatique garage / immobilisation :\*\* La planification d'un rendez-vous prestataire ou le passage en statut « Immobilisé / En panne » crée automatiquement un événement bloquant (« Occupé ») dans l'agenda Outlook du véhicule.
+
+\* \*\*Arbitrage des conflits :\*\*
+
+&#x20; \* \*Cas 1 (Entretien programmé) :\* Détection avant validation d'une réservation agent existante (affichage du nom et des horaires) ; choix de décaler ou de forcer avec notification e-mail automatique à l'agent pour reporter sa réservation.
+
+&#x20; \* \*Cas 2 (Immobilisation d'urgence) :\* Priorité absolue, blocage immédiat sur la durée estimée et envoi d'une alerte e-mail prioritaire aux agents impactés (gestionnaire en copie).
+
+&#x20; \* \*Cas 3 (Prolongation / retard garage) :\* Extension automatique du blocage Outlook lors de la mise à jour de la date de restitution et notification des nouveaux conflits.
+
+
+
+\#### 2.5 Télémétrie boîtier OBD, suivi carburant \& conformité CNIL (Module OurFleet)
+
+Installation sans atelier via boîtier sur la prise diagnostic (OBD-II) ou import/connecteur API télématique :
+
+\* \*\*Position \& historique des trajets :\*\* Visualisation cartographique de la position des véhicules en service et historique horodaté des trajets (utile pour justifier d'une intervention de collecte/voirie ou répondre à un usager).
+
+\* \*\*Conformité CNIL intégrée (Vie privée des agents) :\*\* Interrupteur individuel \*\*« Géolocalisation active / coupée »\*\* véhicule par véhicule, et plages horaires automatiques de coupure hors temps de service afin d'empêcher tout suivi en dehors des heures de travail.
+
+\* \*\*Indicateurs d'exploitation :\*\* Relevé kilométrique automatique, suivi des pleins et de la consommation moyenne ($L/100\\text{ km}$ ou $kWh/100\\text{ km}$), détection des excès de vitesse et coût kilométrique réel par véhicule.
+
+
+
+\#### 2.6 Pointage optionnel des équipes au dépôt (Badge / QR Code)
+
+\* Module activable à la demande pour enregistrer les prises et fins de service des équipes au dépôt par scan de \*\*badge (RFID/NFC) ou QR code\*\* sur poste/tablette fixe.
+
+\* \*\*Garantie de confidentialité :\*\* Enregistrement strictement limité à l'horodatage et à l'affectation dépôt/véhicule — \*\*aucune donnée de géolocalisation personnelle des agents n'est collectée ni stockée\*\*.
+
+
+
+\#### 2.7 Aide à la décision, plan de renouvellement \& exports
+
+\* \*\*Critères de vétusté paramétrables :\*\* Seuils d'âge (ex. > 10 ans), de kilométrage (ex. > 150 000 km) ou de ratio coût annuel d'entretien / valeur d'acquisition.
+
+\* \*\*Projection pluriannuelle (3 à 5 ans) :\*\* Identification des véhicules à remplacer, estimation budgétaire, croisement avec les obligations de verdissement des flottes publiques (\*\*loi LOM\*\*) et les taux d'utilisation Outlook (détection des véhicules sous-utilisés).
+
+\* \*\*Tableau de bord visuel \& Exports :\*\*
+
+&#x20; \* Vue synthétique par code couleur : \*\*Vert\*\* (Conforme/Opérationnel), \*\*Orange\*\* (Échéance < 30 j ou < 1 500 km / RDV prévu), \*\*Rouge\*\* (Critique / Échéance dépassée / En panne / Alerte vol), \*\*Bleu/Gris\*\* (Immobilisé au garage).
+
+&#x20; \* Exports prêts à présenter en \*\*Excel (`.xlsx`)\*\*, \*\*CSV\*\* (comptabilité) et \*\*PDF\*\* (fiches véhicules, bilans direction, justificatifs d'intervention).
+
+
+
+\---
+
+
+
+\### BLOC 3 — Moteur d'Alertes, Escalade Hiérarchique \& Sécurité Anti-Vol
+
+
+
+\#### 3.1 Règles d'échéances réglementaires et techniques
+
+Calcul automatique des prochaines échéances selon la catégorie du véhicule :
+
+\* \*\*Contrôle Technique (CT) :\*\* Tous les 2 ans pour les VL (après 4 ans), annuel pour les VUL (visite complémentaire pollution), annuel pour les PL et remorques > 3,5 t (Mines / VGP).
+
+\* \*\*Contrôles spécifiques :\*\* Hayons élévateurs, grues auxiliaires, chronotachygraphes, limiteurs de vitesse, extincteurs et trousses de secours.
+
+\* \*\*Entretiens périodiques \& Assurances :\*\* Suivi par date anniversaire (rappel systématique \*\*30 jours avant l'échéance\*\*) et par seuil kilométrique.
+
+
+
+\#### 3.2 Escalade hiérarchique graduée (Notifications natives + E-mail)
+
+Diffusion dans le centre de notifications in-app, via alertes système Windows (`tauri-plugin-notification`) et par e-mail (via Microsoft Graph API ou SMTP configuré) :
+
+1\. \*\*Niveau 1 — Anticipation (J-60 et J-30, ou 1 500 km avant échéance) :\*\* Notification et e-mail de rappel au \*\*Gestionnaire de flotte\*\* pour planifier le rendez-vous prestataire.
+
+2\. \*\*Niveau 2 — Vigilance élevée (J-15 et J-7, ou 500 km avant échéance) :\*\* Alerte au \*\*Gestionnaire de flotte\*\* avec mise en copie automatique du \*\*Directeur des Services Techniques (DST)\*\* si aucun rendez-vous garage n'est saisi.
+
+3\. \*\*Niveau 3 — Seuil critique atteint ou dépassé (Jour J puis rappel hebdomadaire) :\*\* Alerte rouge officielle au \*\*Gestionnaire de flotte\*\*, au \*\*DST\*\* et au \*\*Directeur Général des Services (DGS)\*\* précisant l'immatriculation, la nature du défaut et la recommandation d'immobilisation immédiate.
+
+
+
+\#### 3.3 Alertes de sécurité \& anti-vol en temps réel (Télémétrie)
+
+Déclenchement d'une alerte critique immédiate (bandeau rouge in-app + notification Windows + e-mail/alerte astreinte) en cas de :
+
+\* \*\*Débranchement suspect du boîtier OBD\*\* (perte d'alimentation ou arrachement hors plage d'intervention garage).
+
+\* \*\*Baisse brutale du niveau de carburant\*\* à l'arrêt (détection de siphonnage / vol de carburant).
+
+\* \*\*Plein de carburant suspect\*\* (volume supérieur à la capacité du réservoir ou incohérence avec la géolocalisation du véhicule).
+
+\* \*\*Mouvement du véhicule hors plage autorisée\*\* (si la géolocalisation est active et qu'une plage d'alerte nocturne/week-end est configurée).
+
+
+
+\---
+
+
+
+\## 4. FEUILLE DE ROUTE EN 3 BLOCS \& CONTRÔLES QUALITÉ
+
+
+
+| Jalon | Périmètre technique | Livrables à valider avant passage au bloc suivant |
+
+| :--- | :--- | :--- |
+
+| \*\*Bloc 1\*\* | \*\*Authentification (3 modes), Socle Tauri v2, Trait `FleetDataStore` \& RBAC\*\* | Écran de démarrage avec choix Local AES-256 / PostgreSQL TLS / Entra ID + Lists, gestion des 4 profils utilisateurs, bilinguisme FR/EN, thèmes Clair/Sombre et migration de données. |
+
+| \*\*Bloc 2\*\* | \*\*Cœur Métier : Parc, Entretiens, Outlook, Télémétrie CNIL, Pointage \& Exports\*\* | CRUD complet véhicules/prestataires/entretiens/équipements, calendrier Outlook avec gestion des conflits, carte/historique trajets avec coupe-circuit CNIL, pointage QR/badge dépôt, TCO, plan LOM et exports `.xlsx`/PDF. |
+
+| \*\*Bloc 3\*\* | \*\*Moteur d'Alertes, Escalade J-60→Jour J \& Anti-vol OBD\*\* | Règles réglementaires automatiques, escalade e-mail Gestionnaire → DST → DGS, alertes débranchement OBD / siphonnage carburant et notifications Windows natives. |
+
+
+
+\### Contrôles qualité obligatoires à chaque étape Cline
+
+1\. `npm run typecheck` : zéro erreur TypeScript.
+
+2\. `npm run lint` : zéro erreur de lint.
+
+3\. `cargo check --manifest-path src-tauri/Cargo.toml` : compilation Rust propre.
+
+4\. `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` : zéro avertissement Clippy.
+
+5\. `cargo test --manifest-path src-tauri/Cargo.toml` : tests unitaires passants (chiffrement, RBAC, règles d'échéances, conflits Outlook).
+
+6\. Aucun secret, jeton ou identifiant codé en dur dans le dépôt Git.
+
