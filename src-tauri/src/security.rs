@@ -8,7 +8,7 @@ use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use rand::rngs::OsRng;
 use rand::RngCore;
 
-const SERVICE: &str = "NexusCars";
+const SERVICE: &str = "nexus-fleet";
 
 fn keyring_entry(account: &str) -> AppResult<keyring::Entry> {
     keyring::Entry::new(SERVICE, account)

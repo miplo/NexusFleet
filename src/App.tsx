@@ -9,7 +9,7 @@ import LocalForm from "./components/LocalForm";
 import PostgresForm from "./components/PostgresForm";
 
 type Mode = "local" | "postgres" | "entra";
-const emptyProfile = (): ConnectionProfile => ({ id: "default", name: "default", kind: "postgres", host: "localhost", port: 5432, database: "nexuscars", username: "postgres", sslMode: "require", tenantId: null, clientId: null, siteUrl: null });
+const emptyProfile = (): ConnectionProfile => ({ id: "default", name: "default", kind: "postgres", host: "localhost", port: 5432, database: "nexusfleet", username: "postgres", sslMode: "require", tenantId: null, clientId: null, siteUrl: null });
 
 export default function App() {
   const { t, i18n } = useTranslation();
@@ -64,7 +64,7 @@ export default function App() {
           </>
         )}
       </main>
-      <footer className="border-t border-border px-6 py-2 text-sm text-muted">{t("app.name")} v0.1.0 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</footer>
+      <footer className="border-t border-border px-6 py-2 text-sm text-muted">{t("app.name")} v0.1.1 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</footer>
     </div>
   );
 }

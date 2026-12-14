@@ -5,9 +5,9 @@ export type ThemeMode = "light" | "dark" | "system";
 const ThemeCtx = createContext<{ theme: ThemeMode; setTheme: (t: ThemeMode) => void }>({ theme: "system", setTheme: () => undefined });
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<ThemeMode>(() => (localStorage.getItem("nexuscars-theme") as ThemeMode) ?? "system");
+  const [theme, setTheme] = useState<ThemeMode>(() => (localStorage.getItem("nexus-fleet-theme") as ThemeMode) ?? "system");
   useEffect(() => {
-    localStorage.setItem("nexuscars-theme", theme);
+    localStorage.setItem("nexus-fleet-theme", theme);
     const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
     document.documentElement.classList.toggle("dark", dark);
     document.documentElement.dataset.theme = dark ? "dark" : "light";

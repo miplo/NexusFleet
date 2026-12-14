@@ -1,6 +1,6 @@
 \# CAHIER DES CHARGES FONCTIONNEL \& TECHNIQUE
 
-\## Projet : \*\*NexusCars\*\* — Solution Open Source \& Souveraine de Gestion et Suivi de Flotte Automobile
+\## Projet : \*\*Nexus Fleet\*\* — Solution Open Source \& Souveraine de Gestion et Suivi de Flotte Automobile
 
 
 
@@ -68,6 +68,8 @@ L'organisation gère un parc hétérogène d'environ 35 à 100+ véhicules et en
 
 \* \*\*Sécurité des secrets :\*\* Aucun secret en clair sur disque ; utilisation systématique du \*\*Gestionnaire d'identifiants Windows\*\* (`keyring`).
 
+\* \*\*Identifiant application (Tauri) :\*\* `com.synir.nexusfleet` — produit **Nexus Fleet**, paquets `nexus-fleet`, coffre local `nexusfleet.nxdb`, service Keyring `nexus-fleet`, base PostgreSQL par défaut `nexusfleet`.
+
 
 
 \### 2.2 Les 3 modes de connexion sur un trait Rust unifié (`FleetDataStore`)
@@ -80,7 +82,7 @@ Toute la logique métier s'appuie sur une interface d'abstraction unique `FleetD
 
 | :--- | :--- | :--- | :--- |
 
-| \*\*1. Mode Local (Offline)\*\* | Compte local (hachage \*\*Argon2id\*\* + RBAC) + clé maître 256 bits dans `keyring`. | Base SQLite embarquée (`rusqlite`) persistée atomiquement en coffre chiffré \*\*AES-256-GCM\*\* (`nexuscars.nxdb`), pièces jointes chiffrées individuellement. | Usage mono-poste, collectivités sans serveur, évaluation Open Source immédiate. |
+| \*\*1. Mode Local (Offline)\*\* | Compte local (hachage \*\*Argon2id\*\* + RBAC) + clé maître 256 bits dans `keyring`. | Base SQLite embarquée (`rusqlite`) persistée atomiquement en coffre chiffré \*\*AES-256-GCM\*\* (`nexusfleet.nxdb`), pièces jointes chiffrées individuellement. | Usage mono-poste, collectivités sans serveur, évaluation Open Source immédiate. |
 
 | \*\*2. Mode PostgreSQL (Online)\*\* | Compte applicatif (\*\*Argon2id\*\* + RBAC) + profils de connexion sauvegardés sans mot de passe (`keyring`). | Serveur \*\*PostgreSQL\*\* direct via TLS natif Windows (\*\*Schannel\*\*), migrations SQL automatiques, pièces jointes en `BYTEA`, temps réel `LISTEN / NOTIFY`. | Déploiement multi-postes souverain sur infrastructure interne ou cloud (Neon, Supabase, Docker). |
 
