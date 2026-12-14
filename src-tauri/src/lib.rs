@@ -1,4 +1,5 @@
 #![allow(dead_code)] // v0.2.0: modèles HTC consommés par les écrans Bloc 2 (tests de sérialisation actifs)
+mod business;
 mod entra;
 mod graph_lists_store;
 mod local_store;
@@ -112,6 +113,140 @@ async fn unified_vehicles_cmd(mode: String, profile: Option<ConnectionProfile>) 
         _ => { let p = store::vault_path(); let s = local_store::LocalStore::open(p)?; s.unified_vehicles().await }
     }
 }
+/// Ouvre le store adapté au mode (Local / PostgreSQL TLS / Entra Lists).
+async fn open_store(
+    mode: &str,
+    profile: Option<ConnectionProfile>,
+) -> AppResult<Box<dyn FleetDataStore>> {
+    match mode {
+        "entra" => {
+            let p = profile.ok_or_else(|| AppError::Message("profil Entra requis".into()))?;
+            Ok(Box::new(graph_lists_store::GraphListsStore::new(p)))
+        }
+        "postgres" => {
+            let p = profile.ok_or_else(|| AppError::Message("profil PostgreSQL requis".into()))?;
+            let pw = postgres_store::load_password(&p).ok().flatten();
+            Ok(Box::new(postgres_store::PostgresStore::connect(p, pw).await?))
+        }
+        _ => Ok(Box::new(local_store::LocalStore::open(store::vault_path())?)),
+    }
+}
+
+/// Résout le rôle de l'acteur : en mode local lu en BDD ; en PostgreSQL/Entra,
+/// l'app n'a pas de session utilisateur locale — on fait foi au rôle déclaré
+/// par l'écran de connexion (référencé côté UI, jamais persisté).
+fn resolve_role(actor_role: Option<String>, actor_id: Option<String>, mode: &str) -> AppResult<Role> {
+    if mode == "local" {
+        // Lecture directe du coffre local (le store est ouvert par get_status/login).
+        let store = local_store::LocalStore::open(store::vault_path())?;
+        let users = store.list_users()?;
+        let id = actor_id.unwrap_or_default();
+        if let Some(u) = users.iter().find(|u| u.id == id && u.is_active) {
+            return Ok(u.role);
+        }
+        return Err(AppError::Message("rbac: acteur local introuvable ou inactif".into()));
+    }
+    let r = actor_role.unwrap_or_else(|| "FleetManager".to_string());
+    Role::from_str(&r).ok_or_else(|| AppError::Message(format!("rbac: rôle invalide « {r} »")))
+}
+
+const KNOWN_LISTS: &[&str] = &[
+    "compteur", "specs", "entretiens", "echeances", "relevesKm", "consommationsCarb",
+    "cartesCarb", "sinistres", "equipementsSec", "conflitsOutlook", "agents", "fournisseurs",
+    "telemetrieObd", "pointageDepot",
+];
+
+fn ensure_list(key: &str) -> AppResult<()> {
+    if KNOWN_LISTS.contains(&key) {
+        Ok(())
+    } else {
+        Err(AppError::Message(format!("liste HTC inconnue : {key}")))
+    }
+}
+
+#[tauri::command]
+async fn htc_list_cmd(
+    mode: String,
+    profile: Option<ConnectionProfile>,
+    list_key: String,
+) -> AppResult<Vec<serde_json::Value>> {
+    ensure_list(&list_key)?;
+    open_store(&mode, profile).await?.htc_list(&list_key).await
+}
+
+#[tauri::command]
+async fn htc_upsert_cmd(
+    mode: String,
+    profile: Option<ConnectionProfile>,
+    actor_id: Option<String>,
+    actor_role: Option<String>,
+    list_key: String,
+    value: serde_json::Value,
+) -> AppResult<serde_json::Value> {
+    ensure_list(&list_key)?;
+    let role = resolve_role(actor_role, actor_id, &mode)?;
+    business::require_write(&role, &list_key)?;
+    open_store(&mode, profile).await?.htc_upsert(&list_key, value).await
+}
+
+#[tauri::command]
+async fn htc_delete_cmd(
+    mode: String,
+    profile: Option<ConnectionProfile>,
+    actor_id: Option<String>,
+    actor_role: Option<String>,
+    list_key: String,
+    id: String,
+) -> AppResult<()> {
+    ensure_list(&list_key)?;
+    let role = resolve_role(actor_role, actor_id, &mode)?;
+    business::require_write(&role, &list_key)?;
+    open_store(&mode, profile).await?.htc_delete(&list_key, &id).await
+}
+
+#[tauri::command]
+async fn htc_import_cmd(
+    mode: String,
+    profile: Option<ConnectionProfile>,
+    actor_id: Option<String>,
+    actor_role: Option<String>,
+    list_key: String,
+    rows: Vec<serde_json::Value>,
+) -> AppResult<serde_json::Value> {
+    ensure_list(&list_key)?;
+    let role = resolve_role(actor_role, actor_id, &mode)?;
+    business::require_write(&role, &list_key)?;
+    let store = open_store(&mode, profile).await?;
+    let mut ok = 0usize;
+    let mut errors: Vec<String> = Vec::new();
+    for (i, row) in rows.iter().enumerate() {
+        match store.htc_upsert(&list_key, row.clone()).await {
+            Ok(_) => ok += 1,
+            Err(e) => errors.push(format!("ligne {} : {}", i + 1, e)),
+        }
+    }
+    Ok(serde_json::json!({ "imported": ok, "errors": errors }))
+}
+
+/// Écrit un export (CSV/XLSX/PDF en base64) dans le dossier Téléchargements Windows.
+#[tauri::command]
+fn save_export_file(file_name: String, content_base64: String) -> AppResult<String> {
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+    let safe: String = file_name
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || "._-".contains(c) { c } else { '_' })
+        .collect();
+    let name = if safe.trim_matches('.').is_empty() { "nexus-fleet-export".to_string() } else { safe };
+    let bytes = STANDARD.decode(content_base64.trim()).map_err(|e| AppError::Message(format!("base64: {e}")))?;
+    let dir = std::env::var("USERPROFILE")
+        .map(|u| std::path::PathBuf::from(u).join("Downloads"))
+        .unwrap_or_else(|_| std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")));
+    let _ = std::fs::create_dir_all(&dir);
+    let path = dir.join(&name);
+    std::fs::write(&path, bytes).map_err(|e| AppError::Message(format!("écriture export: {e}")))?;
+    Ok(path.to_string_lossy().to_string())
+}
+
 #[tauri::command]
 async fn entra_exchange(profile: ConnectionProfile, code: String) -> AppResult<serde_json::Value> {
     let verifier = security::load_secret("entra-pkce-verifier")?.unwrap_or_default();
@@ -127,7 +262,8 @@ pub fn run() {
         .manage(AppState { local: Mutex::new(None) })
         .invoke_handler(tauri::generate_handler![
             get_status, create_first_admin, local_login, list_users, create_user,
-            set_user_active, test_postgres, save_postgres_password, entra_authorize, entra_exchange, htc_sync_status, unified_vehicles_cmd
+            set_user_active, test_postgres, save_postgres_password, entra_authorize, entra_exchange, htc_sync_status, unified_vehicles_cmd,
+            htc_list_cmd, htc_upsert_cmd, htc_delete_cmd, htc_import_cmd, save_export_file
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -4,10 +4,11 @@ import { api, type AuthSession, type ConnectionProfile } from "./lib/api";
 import { setLanguage } from "./lib/i18n";
 import { useTheme, type ThemeMode } from "./lib/theme";
 import AdminUsers from "./components/AdminUsers";
-import DataExplorer from "./components/DataExplorer";
 import EntraForm from "./components/EntraForm";
 import LocalForm from "./components/LocalForm";
 import PostgresForm from "./components/PostgresForm";
+import Workspace from "./components/Workspace";
+import type { StoreCtx } from "./types/fleet-adapter";
 
 type Mode = "local" | "postgres" | "entra";
 const emptyProfile = (): ConnectionProfile => ({ id: "default", name: "default", kind: "postgres", host: "localhost", port: 5432, database: "nexusfleet", username: "postgres", sslMode: "require", tenantId: null, clientId: null, siteUrl: null });
@@ -26,6 +27,7 @@ export default function App() {
   useEffect(() => { api.getStatus().then((s) => setNeedsFirstAdmin(s.needsFirstAdmin)).catch(() => undefined); }, []);
   const modes: { id: Mode; icon: string }[] = [{ id: "local", icon: "🔒" }, { id: "postgres", icon: "🗄️" }, { id: "entra", icon: "☁️" }];
   const sel = "rounded-lg border border-border bg-transparent px-2 py-1";
+  const ctx: StoreCtx = { mode: session?.mode ?? mode, profile: session && session.mode !== "local" ? profile : null, session };
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -41,13 +43,13 @@ export default function App() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">
         {session ? (
           <div className="space-y-6">
-            <div className="rounded-2xl border border-border bg-card p-5 shadow">
+            <div className="no-print rounded-2xl border border-border bg-card p-5 shadow">
               <h2 className="text-xl font-semibold">{t("session.welcome")}, {session.username}</h2>
               <p className="text-muted">{t("session.role")}: {t(`roles.${session.role}`)} · {t("status.modeActive")}: {session.mode}</p>
               <button onClick={() => setSession(null)} className="mt-4 rounded-lg border border-border px-4 py-2">{t("common.logout")}</button>
             </div>
             {session.role === "Admin" && session.mode === "local" && <AdminUsers actorId={session.userId} onError={setError} />}
-            <DataExplorer mode={session.mode} profile={session.mode === "local" ? null : profile} />
+            <Workspace ctx={ctx} />
           </div>
         ) : (
           <>
@@ -61,12 +63,12 @@ export default function App() {
             {error && <div className="mb-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-red-800 dark:bg-red-950 dark:text-red-200" role="alert">{error}</div>}
             {info && <div className="mb-4 break-all rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{info}</div>}
             {mode === "local" && <LocalForm needsFirstAdmin={needsFirstAdmin} onSession={(s) => { setSession(s); setNeedsFirstAdmin(false); }} onError={setError} setBusy={setBusy} />}
-            {mode === "postgres" && <PostgresForm profile={profile} setProfile={setProfile} onInfo={setInfo} onError={setError} />}
-            {mode === "entra" && <EntraForm profile={profile} setProfile={setProfile} onInfo={setInfo} onError={setError} />}
+            {mode === "postgres" && <PostgresForm profile={profile} setProfile={setProfile} onInfo={setInfo} onError={setError} onSession={setSession} />}
+            {mode === "entra" && <EntraForm profile={profile} setProfile={setProfile} onInfo={setInfo} onError={setError} onSession={setSession} />}
           </>
         )}
       </main>
-      <footer className="border-t border-border px-6 py-2 text-sm text-muted">{t("app.name")} v0.2.0 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</footer>
+      <footer className="border-t border-border px-6 py-2 text-sm text-muted">{t("app.name")} v0.3.0 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</footer>
     </div>
   );
 }

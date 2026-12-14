@@ -1,0 +1,125 @@
+import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { HtcListKey } from "../types/fleet";
+import type { FieldDef, ListDef } from "../lib/schemas";
+import { errMsg, htcDelete, htcList, htcUpsert, roleCanWrite, type StoreCtx } from "../types/fleet-adapter";
+import { CrudForm } from "./CrudForm";
+import { btnGhost, btnPrimary, strVal } from "./ui";
+
+export type Row = Record<string, unknown>;
+export type LookupResolver = (field: FieldDef, value: unknown) => string;
+
+interface Props {
+  ctx: StoreCtx;
+  def: ListDef;
+  lookupLabel?: LookupResolver;
+  lookupOptions?: (field: FieldDef) => { id: string; label: string }[];
+  filterExtra?: React.ReactNode;
+  onChanged?: () => void;
+  title?: string;
+  readOnlyNote?: boolean;
+}
+
+export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filterExtra, onChanged, title, readOnlyNote = true }: Props) {
+  const { t } = useTranslation();
+  const [rows, setRows] = useState<Row[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [editing, setEditing] = useState<Row | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const canWrite = roleCanWrite(ctx.session?.role, def.key);
+  const load = async () => {
+    setLoading(true);
+    try {
+      const data = await htcList(ctx, def.key as HtcListKey);
+      setRows(data);
+      setError("");
+    } catch (e) { setError(errMsg(e)); } finally { setLoading(false); }
+  };
+  useEffect(() => { void load(); }, [def.key]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((r) => def.fields.some((f) => String(r[f.key] ?? "").toLowerCase().includes(q)));
+  }, [rows, search, def.fields]);
+
+  const save = async (value: Row) => {
+    setBusy(true);
+    try {
+      await htcUpsert(ctx, def.key as HtcListKey, value);
+      setCreating(false); setEditing(null);
+      await load();
+      onChanged?.();
+    } catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
+  };
+  const del = async (r: Row) => {
+    if (!window.confirm(t("common.confirmDelete"))) return;
+    setBusy(true);
+    try {
+      await htcDelete(ctx, def.key as HtcListKey, String(r.id ?? ""));
+      await load();
+      onChanged?.();
+    } catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
+  };
+
+  if (creating || editing) {
+    return (
+      <CrudForm
+        def={def} initial={editing ?? {}} lookupOptions={lookupOptions}
+        onCancel={() => { setCreating(false); setEditing(null); }} onSave={(v) => void save(v)} busy={busy}
+      />
+    );
+  }
+
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold">{title ?? def.title}</h2>
+          <p className="text-sm text-muted">{rows.length} {t("common.records")}{!canWrite && readOnlyNote ? ` · ${t("common.readOnly")}` : ""}</p>
+        </div>
+        {canWrite && <button className={btnPrimary} onClick={() => setCreating(true)}>{t("common.new")}</button>}
+      </div>
+      {error && <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200" role="alert">{error}</div>}
+      <div className="flex flex-wrap items-center gap-2">
+        <input className="w-64 rounded-lg border border-border bg-card px-3 py-2 text-sm" placeholder={t("common.search")} value={search} onChange={(e) => setSearch(e.target.value)} />
+        {filterExtra}
+        <button className={btnGhost} onClick={() => void load()}>{t("common.refresh")}</button>
+      </div>
+      {loading ? <p className="text-sm text-muted">{t("common.loading")}</p> : (
+        <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow">
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-border text-muted">
+                {def.fields.slice(0, 8).map((f) => <th key={f.key} className="px-3 py-2 font-medium">{f.label}</th>)}
+                {canWrite && <th className="px-3 py-2" />}
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((r, i) => (
+                <tr key={String(r.id ?? i)} className="border-t border-border hover:bg-surface">
+                  {def.fields.slice(0, 8).map((f) => (
+                    <td key={f.key} className="max-w-[220px] truncate px-3 py-2">
+                      {f.kind === "lookup" && lookupLabel ? lookupLabel(f, r[f.key]) : strVal(r[f.key])}
+                    </td>
+                  ))}
+                  {canWrite && (
+                    <td className="whitespace-nowrap px-3 py-2 text-right">
+                      <button className={btnGhost} onClick={() => setEditing(r)}>{t("common.edit")}</button>{" "}
+                      <button className={btnGhost} disabled={busy} onClick={() => void del(r)}>{t("common.delete")}</button>
+                    </td>
+                  )}
+                </tr>
+              ))}
+              {visible.length === 0 && <tr><td colSpan={9} className="px-3 py-6 text-center text-muted">{t("common.empty")}</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}

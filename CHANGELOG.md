@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.3.0] - 2026-12-14
+
+### Ajouté (Interface métier complète HTC)
+- **CRUD complet des 12 listes HTC** (`compteur`, `specs`, `entretiens`, `echeances`, `relevesKm`, `consommationsCarb`, `cartesCarb`, `sinistres`, `equipementsSec`, `conflitsOutlook`, `agents`, `fournisseurs`) sur les 3 backends (Local/PostgreSQL/Graph Lists) : commandes `htc_list_cmd` / `htc_upsert_cmd` / `htc_delete_cmd` / `htc_import_cmd`, validation des listes connues et RBAC d'écriture côté Rust (`business.rs`) et miroir TypeScript.
+- **Import presse-papier TSV** depuis « Modifier en mode grille » (Lists) ou Excel : parseur guillemets/multi-lignes, détection d'en-tête, mapping automatique par alias + ajustement manuel, aperçu validé (statuts valide/avertissement/erreur), conversions FR (dates JJ/MM/AAAA, montants €, booléens), correction des listes de choix et résolution des lookups (immatriculation → SPECS, réf. → COMPTEUR, libellés → Agents/Fournisseurs).
+- **Dashboard** : compteurs couleur vert/orange/rouge/bleu-gris (CDC §2.7), échéances urgentes ≤ 30 j, conflits Outlook ouverts, TCO et véhicules par service, exports CSV/XLSX/PDF natifs vers Téléchargements (`save_export_file`, CSV `;` + BOM UTF-8, XLSX OOXML généré sans dépendance, PDF simple page).
+- **Parc véhicules** : filtres service/budget/catégorie/statut/disponibilité, fiche véhicule détaillée, onglet CNIL.
+- **Carburant** : consommation L/100 km entre pleins, cartes carburant, relevés km, sinistres.
+- **CNIL/LOM/TCO** : masquage géolocalisation hors plage de service ou désactivée, vétusté LOM (âge > 10 ans, km > 150 000, ratio entretien/valeur > 0,35) avec horizon 3-5 ans et budget estimé, TCO = entretiens TTC + carburant + sinistres (+ amortissement HT).
+- **Télémétrie OBD** : affichage masqué selon CNIL, **pointage dépôt** via `pointageDepot`.
+- **Organisation** : fiche DSI/DST/DGS/RGPD/CNIL/rétention persistée localement, impression.
+- Thème : barre latérale bleu nuit `#0e2f44`, accent `#62a6a5`, règles d'impression.
+- Tests : 9 tests Vitest (TSV/dates/mapping/lookups), 3 tests Rust `business` supplémentaires (11 tests au total).
+
+### Modifié
+- Version portée de 0.2.0 à 0.3.0 (`package.json`, `Cargo.toml`, `tauri.conf.json`, README, pied de page). L'écran d'accueil conserve les 3 modes + admin RBAC ; l'espace métier s'ouvre après connexion (Local via coffre, PostgreSQL/Entra avec rôle RBAC sélectionné au login).
+
 ## [0.2.0] - 2026-12-14
 
 ### Ajouté (Modèle de domaine unifié HTC + Microsoft Lists)

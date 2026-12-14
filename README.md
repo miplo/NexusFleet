@@ -2,7 +2,7 @@
 
 Solution open source et souveraine de gestion et suivi de flotte automobile — application desktop Windows (`.exe`), sans abonnement.
 
-**Licence :** GNU AGPL-3.0 (`LICENSE`). **Version :** 0.2.0 (Modèle de domaine unifié calé sur les listes SharePoint HTC & connecteur Microsoft Lists). Voir `CDC.md` (§5) et `CHANGELOG.md`.
+**Licence :** GNU AGPL-3.0 (`LICENSE`). **Version :** 0.3.0 (Interface métier complète des 12 listes HTC : CRUD, import presse-papier TSV, dashboard coloré, exports CSV/XLSX/PDF, CNIL/LOM/TCO). Voir `CDC.md` (§5) et `CHANGELOG.md`.
 
 ## 3 modes de connexion
 
