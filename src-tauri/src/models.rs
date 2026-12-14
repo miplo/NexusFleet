@@ -199,7 +199,7 @@ pub struct ListSyncStatus { pub list_key: String, pub title: String, pub count: 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct UnifiedVehicle { pub compteur: Option<CompteurVehicule>, pub specs: Option<SpecsVehicule> }
-pub const FLEET_LISTS: &[(&str, &str)] = &[("compteur","COMPTEUR VÉHICULES"),("specs","SPECS VÉHICULES"),("entretiens","ENTRETIENS VÉHICULES"),("echeances","ÉCHÉANCES ET CONTRÔLES"),("relevesKm","RELEVÉS KM"),("consommationsCarb","CONSOMMATIONS CARBURANT"),("cartesCarb","CARTES CARBURANT"),("sinistres","SINISTRES VÉHICULES"),("equipementsSec","ÉQUIPEMENTS SÉCURITÉ VÉHICULES"),("conflitsOutlook","CONFLITS OUTLOOK"),("agents","AGENTS"),("fournisseurs","FOURNISSEURS")];
+pub const FLEET_LISTS: &[(&str, &str)] = &[("compteur","COMPTEUR VÉHICULES"),("specs","SPÉCIFICATIONS VÉHICULE"),("entretiens","ENTRETIENS VÉHICULES"),("echeances","ÉCHÉANCES ET CONTRÔLES"),("relevesKm","RELEVÉS KM"),("consommationsCarb","CONSOMMATIONS CARBURANT"),("cartesCarb","CARTES CARBURANT"),("sinistres","SINISTRES VÉHICULES"),("equipementsSec","ÉQUIPEMENTS SÉCURITÉ VÉHICULES"),("conflitsOutlook","CONFLITS OUTLOOK"),("agents","AGENTS"),("fournisseurs","FOURNISSEURS")];
 pub const FLEET_LIST_ALIASES: &[(&str, &str, &str)] = &[("agents","AGENTS","COMPTEUR AGENTS"),("fournisseurs","FOURNISSEURS","PRESTATAIRES")];
 
 #[cfg(test)]

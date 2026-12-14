@@ -46,7 +46,7 @@ export const LIST_DEFS: ListDef[] = [
     key: "compteur", title: "COMPTEUR VÉHICULES",
     fields: [
       F("refId", "Réf. ID", "text", ["Ref ID", "Ref_x0020ID", "Référence", "reference", "id"]),
-      F("vehiculeSpecId", "Véhicule (SPECS)", "lookup", ["VehiculeSpecId", "Véhicule", "Immatriculation"], { lookupList: "specsByImmat" }),
+      F("vehiculeSpecId", "Véhicule (Spécifications véhicule)", "lookup", ["VehiculeSpecId", "Véhicule", "Immatriculation"], { lookupList: "specsByImmat" }),
       F("siteRattachement", "Site de rattachement", "text", ["SiteRattachement", "Site"]),
       F("parking", "Parking", "text", ["Parking"]),
       F("assurance", "Assurance", "text", ["Assurance"]),
@@ -58,12 +58,11 @@ export const LIST_DEFS: ListDef[] = [
     requiredFields: ["service", "budget"],
   },
   {
-    key: "specs", title: "SPECS VÉHICULES",
+    key: "specs", title: "SPÉCIFICATIONS VÉHICULE",
     fields: [
       F("titre", "Titre", "text", ["Title", "Titre", "Immatriculation"], { required: true }),
       F("immat", "Immatriculation", "text", ["Immat", "Immatriculation"], { required: true }),
       F("categorie", "Catégorie", "select", ["Categorie", "Catégorie"], { options: CATEGORIES }),
-      F("refVehiculeCompteurId", "Réf. Compteur", "text", ["RefVehiculeCompteurId", "Réf. Compteur"]),
       F("marque", "Marque", "text", ["Marque"]),
       F("version", "Version", "text", ["Version"]),
       F("energie", "Énergie", "select", ["Energie", "Énergie"], { options: ENERGIES }),
