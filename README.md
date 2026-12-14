@@ -2,7 +2,7 @@
 
 Solution open source et souveraine de gestion et suivi de flotte automobile — application desktop Windows (`.exe`), sans abonnement.
 
-**Licence :** GNU AGPL-3.0 (`LICENSE`). **Version :** 0.3.1 (Refonte ergonomique pleine largeur : barre supérieure figée, sidebar `#62a6a7`, icône d'application, KPIs/graphiques, formulaires CRUD en modales floutées `backdrop-blur`). Voir `CDC.md` (§5) et `CHANGELOG.md`.
+**Licence :** GNU AGPL-3.0 (`LICENSE`). **Version :** 0.3.2 (Boutons d'ajout unitaire explicites « + Ajouter … » et modales CRUD floutées sur les 12 listes HTC, bouton « ? » ouvrant le présent README, nettoyage du pied de la sidebar). Voir `CDC.md` (§5) et `CHANGELOG.md`.
 
 ## 3 modes de connexion
 
@@ -18,6 +18,14 @@ Aligned 1:1 sur les listes SharePoint existantes (CDC §5) : 10 listes métier (
 - **TypeScript :** `src/types/fleet.ts` — miroir strict des modèles.
 - **Connecteur Microsoft Lists :** `src-tauri/src/graph_lists_store.rs` — découverte par titre, colonnes/`internalName`/`LookupId`, `$expand=fields`, pagination, `If-Match`/`ETag`, cache référentiels. En mode Entra ID, les compteurs réels SharePoint s'affichent dès la connexion.
 - **Vue diagnostic :** après connexion, état de synchronisation des 12 listes + parc unifié `COMPTEUR × SPECS`.
+
+## CRUD unitaire (modales floutées)
+
+Sur chaque liste HTC, le bouton primaire explicite **« + Ajouter … »** (libellé selon l'onglet actif : véhicule, entretien, fournisseur, contrôle, check-list sécurité, relevé km, carte carburant, consommation, sinistre, conflit Outlook, agent…) est placé à côté de **« Importer (coller) »**, et chaque ligne de tableau dispose de **« Modifier »** et **« Supprimer »** (avec confirmation). Le clic ouvre une **modale centrée avec flou d'arrière-plan** (`fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-md`, fermeture Échap ou clic extérieur) contenant tous les champs CDC de l'entité ; la soumission appelle `htc_upsert_cmd` → `FleetDataStore::htc_upsert` (Local / PostgreSQL / Microsoft Lists) puis rafraîchit tableaux, KPIs et graphiques. Pour les véhicules, « + Ajouter un véhicule » ouvre la **fiche unifiée** créant simultanément la ligne `SPECS VÉHICULES HTC` et sa ligne liée `COMPTEUR VÉHICULES HTC`. La mention « Lecture seule » n'est plus affichée pour les rôles `Admin` et `FleetManager`.
+
+## Aide « ? » (README embarqué)
+
+Le bouton rond **« ? »** en haut à droite de la barre supérieure (juste après le sélecteur **Thème**) ouvre une modale floutée affichant le présent `README.md`, embarqué côté Rust via `include_str!("../../README.md")` et exposé par la commande `get_readme_content`, avec rendu Markdown (titres, listes, tableaux, blocs de code), bouton de copie et fermeture Échap.
 
 ## Rôles (RBAC)
 

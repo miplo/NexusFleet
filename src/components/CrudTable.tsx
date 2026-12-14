@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { HtcListKey } from "../types/fleet";
 import type { FieldDef, ListDef } from "../lib/schemas";
 import { errMsg, htcDelete, htcList, htcUpsert, roleCanWrite, type StoreCtx } from "../types/fleet-adapter";
+import { ADD_LABEL_KEYS } from "../lib/addLabels";
 import { CrudForm } from "./CrudForm";
 import ModalDialog from "./ModalDialog";
 import { btnGhost, btnPrimary, strVal } from "./ui";
@@ -19,9 +20,13 @@ interface Props {
   onChanged?: () => void;
   title?: string;
   readOnlyNote?: boolean;
+  /** Si l'édition unitaire est déléguée au parent (ex. fiche véhicule unifiée), la modale n'est pas rendue ici. */
+  onEditExternal?: (row: Row) => void;
+  /** Si la création unitaire est déléguée au parent, le bouton « + Ajouter … » n'est pas rendu ici (évite les doublons). */
+  externalAdd?: boolean;
 }
 
-export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filterExtra, onChanged, title, readOnlyNote = true }: Props) {
+export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filterExtra, onChanged, title, onEditExternal, externalAdd }: Props) {
   const { t } = useTranslation();
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
@@ -72,13 +77,13 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold">{title ?? def.title}</h2>
-          <p className="text-sm text-muted">{rows.length} {t("common.records")}{canWrite ? ` · ${t("common.writable")}` : (!canWrite && readOnlyNote ? ` · ${t("common.readOnly")}` : "")}</p>
+          <p className="text-sm text-muted">{rows.length} {t("common.records")}{canWrite ? ` · ${t("common.writable")}` : ""}</p>
         </div>
-        {canWrite && <button className={btnPrimary} onClick={() => setCreating(true)}>+ {t("common.add")}</button>}
+        {canWrite && !externalAdd && <button className={btnPrimary} onClick={() => setCreating(true)}>{t(ADD_LABEL_KEYS[def.key as HtcListKey])}</button>}
       </div>
       {error && <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200" role="alert">{error}</div>}
-      {(creating || editing) && (
-        <ModalDialog wide title={`${editing ? t("common.edit") : `+ ${t("common.add")}`} — ${def.title}`}
+      {!onEditExternal && (creating || editing) && (
+        <ModalDialog wide title={`${editing ? t("common.edit") : t(ADD_LABEL_KEYS[def.key as HtcListKey])} — ${def.title}`}
           onClose={() => { setCreating(false); setEditing(null); }}>
           <CrudForm embedded def={def} initial={editing ?? {}} lookupOptions={lookupOptions}
             onCancel={() => { setCreating(false); setEditing(null); }} onSave={(v) => void save(v)} busy={busy} />
@@ -108,7 +113,7 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
                   ))}
                   {canWrite && (
                     <td className="whitespace-nowrap px-3 py-2 text-right">
-                      <button className={btnGhost} onClick={() => setEditing(r)}>{t("common.edit")}</button>{" "}
+                      <button className={btnGhost} onClick={() => (onEditExternal ? onEditExternal(r) : setEditing(r))}>{t("common.edit")}</button>{" "}
                       <button className={btnGhost} disabled={busy} onClick={() => void del(r)}>{t("common.delete")}</button>
                     </td>
                   )}

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { HtcListKey, UnifiedVehicle } from "../types/fleet";
 import { LIST_DEFS, listDef, type FieldDef } from "../lib/schemas";
-import { errMsg, htcList, htcSyncStatus, saveExportFile, unifiedVehicles, type StoreCtx } from "../types/fleet-adapter";
+import { errMsg, htcDelete, htcList, htcSyncStatus, htcUpsert, saveExportFile, unifiedVehicles, type StoreCtx } from "../types/fleet-adapter";
+import { ADD_LABEL_KEYS } from "../lib/addLabels";
 import type { LookupProvider } from "../lib/tsv";
 import CrudTable, { type Row } from "./CrudTable";
 import PasteImport from "./PasteImport";
@@ -10,6 +11,8 @@ import Dashboard from "./Dashboard";
 import { VehicleFleet } from "./VehicleFleet";
 import { FuelView, OrganizationView, RenewalLom, TelemetryView } from "./ExtraViews";
 import VehicleModal from "./VehicleModal";
+import ModalDialog from "./ModalDialog";
+import { CrudForm } from "./CrudForm";
 import { bytesToBase64, toCsv, toPdf, toXlsx } from "../lib/exporters";
 import { roleCanWrite } from "../types/fleet-adapter";
 
@@ -33,11 +36,19 @@ const ALL_KEYS: HtcListKey[] = ["entretiens", "echeances", "relevesKm", "consomm
 export default function Workspace({ ctx }: { ctx: StoreCtx }) {
   const { t } = useTranslation();
   const [view, setView] = useState<ViewKey>("dashboard");
-  const [tab, setTab] = useState<HtcListKey>("compteur");
+  // Onglet actif par vue (indépendant) : évite d'afficher une liste d'une autre vue.
+  const [tabs, setTabs] = useState<Record<string, HtcListKey>>({
+    parc: "compteur", entretiens: "entretiens", echeances: "echeances", carburant: "cartesCarb", referentiels: "agents",
+  });
+  const tab = tabs[view] ?? "agents";
   const [vehicles, setVehicles] = useState<UnifiedVehicle[]>([]);
   const [docs, setDocs] = useState<Record<string, Row[]>>({});
   const [importList, setImportList] = useState<HtcListKey | null>(null);
   const [vehicleEdit, setVehicleEdit] = useState<{ compteur: Row | null; specs: Row | null } | null>(null);
+  const [fuelEdit, setFuelEdit] = useState<Row | null>(null);
+  const [fuelBusy, setFuelBusy] = useState(false);
+  const [genericCreate, setGenericCreate] = useState<HtcListKey | null>(null);
+  const [genericBusy, setGenericBusy] = useState(false);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const [sync, setSync] = useState<{ listKey: string; title: string; count: number; loaded: boolean; message?: string | null }[]>([]);
@@ -122,26 +133,69 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
   };
 
   const changed = () => setTick((n) => n + 1);
-  const canWrite = roleCanWrite(ctx.session?.role, "specs");
-  const renderList = (key: HtcListKey) => (
-    <div className="space-y-3">
-      <div className="flex flex-wrap justify-end gap-2">
-        {canWrite && (key === "compteur" || key === "specs") && (
-          <button className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-dark focus-visible:ring-2 focus-visible:ring-accent" onClick={() => setVehicleEdit({ compteur: null, specs: null })}>
-            + {t("fleet.addVehicle")}
+  const canWriteFor = (key: HtcListKey) => roleCanWrite(ctx.session?.role, key);
+  const canWrite = canWriteFor("specs");
+  const isUnifiedVehicleList = (key: HtcListKey) => key === "compteur" || key === "specs";
+
+  const openUnifiedEdit = (row: Row, key: HtcListKey) => {
+    if (key === "specs") {
+      const linked = (docs.compteur ?? []).find((c) => String(c.vehiculeSpecId ?? "") === String(row.id)) ?? null;
+      setVehicleEdit({ specs: row, compteur: linked });
+    } else {
+      const linkedSpecId = row.vehiculeSpecId ? String(row.vehiculeSpecId) : "";
+      const linked = linkedSpecId ? (docs.specs ?? []).find((s) => String(s.id) === linkedSpecId) ?? null : null;
+      setVehicleEdit({ compteur: row, specs: linked });
+    }
+  };
+
+  const deleteRow = async (key: HtcListKey, row: Row) => {
+    if (!window.confirm(t("common.confirmDelete"))) return;
+    try {
+      await htcDelete(ctx, key, String(row.id ?? ""));
+      changed();
+    } catch (e) { setError(errMsg(e)); }
+  };
+
+  // Barre d'outils unitaire : « + Ajouter … » explicite (selon l'onglet actif) à côté de « Importer (coller) ».
+  // Pour COMPTEUR/SPECS, l'ajout ouvre la fiche unifiée (création conjointe SPECS + COMPTEUR liée).
+  const listToolbar = (key: HtcListKey) => (
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <span />
+      <div className="flex flex-wrap gap-2">
+        {canWriteFor(key) && (
+          <button
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-dark focus-visible:ring-2 focus-visible:ring-accent"
+            onClick={() => (isUnifiedVehicleList(key) ? setVehicleEdit({ compteur: null, specs: null }) : setGenericCreate(key))}
+          >
+            {t(ADD_LABEL_KEYS[key])}
           </button>
         )}
         <button className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-dark focus-visible:ring-2 focus-visible:ring-accent" onClick={() => setImportList(key)}>
           📋 {t("import.open")}
         </button>
       </div>
-      <CrudTable ctx={ctx} def={listDef(key)} lookupLabel={lookupLabel} lookupOptions={lookupOptions} onChanged={changed} />
     </div>
   );
-  const tabsFor = (keys: HtcListKey[]) => (
+
+  const renderList = (key: HtcListKey) => (
+    <div className="space-y-3">
+      {listToolbar(key)}
+      <CrudTable
+        ctx={ctx}
+        def={listDef(key)}
+        lookupLabel={lookupLabel}
+        lookupOptions={lookupOptions}
+        onChanged={changed}
+        externalAdd
+        onEditExternal={isUnifiedVehicleList(key) ? (row: Row) => openUnifiedEdit(row, key) : undefined}
+      />
+    </div>
+  );
+
+  const tabsFor = (keys: HtcListKey[], active: HtcListKey) => (
     <div className="mb-4 flex flex-wrap gap-2">
       {keys.map((k) => (
-        <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:ring-accent ${tab === k ? "bg-accent text-white hover:bg-accent-dark" : "border border-border bg-card"}`}>
+        <button key={k} onClick={() => setTabs((p) => ({ ...p, [view]: k }))} className={`rounded-lg px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:ring-accent ${active === k ? "bg-accent text-white hover:bg-accent-dark" : "border border-border bg-card"}`}>
           {listDef(k).title}
         </button>
       ))}
@@ -171,9 +225,6 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
             </div>
           ))}
         </nav>
-        <div className="border-t border-white/20 px-5 py-3 text-xs text-white/80">
-          {ctx.session ? `${t("session.welcome")} ${ctx.session.username}` : ctx.mode} · v0.3.1
-        </div>
       </aside>
 
       <main className="min-w-0 flex-1 overflow-y-auto p-6">
@@ -185,6 +236,46 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
         )}
         {vehicleEdit && (
           <VehicleModal ctx={ctx} compteur={vehicleEdit.compteur} specs={vehicleEdit.specs} lookupOptions={lookupOptions} onClose={() => setVehicleEdit(null)} onChanged={changed} />
+        )}
+        {genericCreate && (
+          <ModalDialog wide onClose={() => setGenericCreate(null)} title={`${t(ADD_LABEL_KEYS[genericCreate])} — ${listDef(genericCreate).title}`}>
+            <CrudForm
+              embedded
+              def={listDef(genericCreate)}
+              initial={{}}
+              lookupOptions={lookupOptions}
+              busy={genericBusy}
+              onCancel={() => setGenericCreate(null)}
+              onSave={async (v) => {
+                setGenericBusy(true);
+                try {
+                  await htcUpsert(ctx, genericCreate, v);
+                  setGenericCreate(null);
+                  changed();
+                } catch (e) { setError(errMsg(e)); } finally { setGenericBusy(false); }
+              }}
+            />
+          </ModalDialog>
+        )}
+        {fuelEdit && (
+          <ModalDialog wide onClose={() => setFuelEdit(null)} title={`${t("common.edit")} — ${t("fuel.title")}`}>
+            <CrudForm
+              embedded
+              def={listDef("consommationsCarb")}
+              initial={fuelEdit}
+              lookupOptions={lookupOptions}
+              busy={fuelBusy}
+              onCancel={() => setFuelEdit(null)}
+              onSave={async (v) => {
+                setFuelBusy(true);
+                try {
+                  await htcUpsert(ctx, "consommationsCarb", v);
+                  setFuelEdit(null);
+                  changed();
+                } catch (e) { setError(errMsg(e)); } finally { setFuelBusy(false); }
+              }}
+            />
+          </ModalDialog>
         )}
       </main>
     </div>
@@ -205,38 +296,58 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
     if (view === "parc") {
       return (
         <section className="space-y-5">
-          <VehicleFleet vehicles={vehicles} releves={docs.relevesKm ?? []} consommations={docs.consommationsCarb ?? []} echeances={docs.echeances ?? []} />
+          <VehicleFleet
+            vehicles={vehicles}
+            releves={docs.relevesKm ?? []}
+            consommations={docs.consommationsCarb ?? []}
+            echeances={docs.echeances ?? []}
+            canWrite={canWrite}
+            onEdit={(v) => setVehicleEdit({ compteur: (v.compteur as unknown as Row | null) ?? null, specs: (v.specs as unknown as Row | null) ?? null })}
+            onDelete={(v) => {
+              const specId = v.specs?.id ? String(v.specs.id) : "";
+              const compId = v.compteur?.id ? String(v.compteur.id) : "";
+              if (specId) void deleteRow("specs", { id: specId });
+              if (compId) void deleteRow("compteur", { id: compId });
+            }}
+          />
           <div>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              {tabsFor(["compteur", "specs"])}
-              <div className="flex flex-wrap gap-2">
-                {canWrite && (
-                  <button className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-dark focus-visible:ring-2 focus-visible:ring-accent" onClick={() => setVehicleEdit({ compteur: null, specs: null })}>
-                    + {t("fleet.addVehicle")}
-                  </button>
-                )}
-                <button className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-dark focus-visible:ring-2 focus-visible:ring-accent" onClick={() => setImportList(tab)}>📋 {t("import.open")}</button>
-              </div>
+              {tabsFor(["compteur", "specs"], tab)}
+              {listToolbar(tab)}
             </div>
-            <CrudTable ctx={ctx} def={listDef(tab)} lookupLabel={lookupLabel} lookupOptions={lookupOptions} onChanged={changed} />
+            <CrudTable
+              ctx={ctx}
+              def={listDef(tab)}
+              lookupLabel={lookupLabel}
+              lookupOptions={lookupOptions}
+              onChanged={changed}
+              externalAdd
+              onEditExternal={(row) => openUnifiedEdit(row, tab)}
+            />
           </div>
         </section>
       );
     }
-    if (view === "entretiens") return <>{tabsFor(["entretiens", "fournisseurs"])}{renderList(tab)}</>;
-    if (view === "echeances") return <>{tabsFor(["echeances", "equipementsSec"])}{renderList(tab)}</>;
+    if (view === "entretiens") return <>{tabsFor(["entretiens", "fournisseurs"], tab)}{renderList(tab)}</>;
+    if (view === "echeances") return <>{tabsFor(["echeances", "equipementsSec"], tab)}{renderList(tab)}</>;
     if (view === "carburant") {
       return (
         <section className="space-y-6">
-          <FuelView rows={docs.consommationsCarb ?? []} vehicleLabel={(id) => lookupLabel({ key: "vehiculeCompteurId", label: "", kind: "lookup", lookupList: "compteurByRef", aliases: [] }, id)} />
-          <div>{tabsFor(["cartesCarb", "relevesKm", "sinistres", "consommationsCarb"])}{renderList(tab)}</div>
+          <FuelView
+            rows={docs.consommationsCarb ?? []}
+            vehicleLabel={(id) => lookupLabel({ key: "vehiculeCompteurId", label: "", kind: "lookup", lookupList: "compteurByRef", aliases: [] }, id)}
+            canWrite={canWriteFor("consommationsCarb")}
+            onEdit={(row) => setFuelEdit(row)}
+            onDelete={(row) => void deleteRow("consommationsCarb", row)}
+          />
+          <div>{tabsFor(["cartesCarb", "relevesKm", "sinistres", "consommationsCarb"], tab)}{renderList(tab)}</div>
         </section>
       );
     }
     if (view === "conflits") return renderList("conflitsOutlook");
     if (view === "telemetrie") return <TelemetryView ctx={ctx} vehicles={vehicles} records={[]} />;
     if (view === "lom") return <RenewalLom vehicles={vehicles} releves={docs.relevesKm ?? []} />;
-    if (view === "referentiels") return <>{tabsFor(["agents", "fournisseurs"])}{renderList(tab === "agents" || tab === "fournisseurs" ? tab : "agents")}</>;
+    if (view === "referentiels") return <>{tabsFor(["agents", "fournisseurs"], tab)}{renderList(tab === "agents" || tab === "fournisseurs" ? tab : "agents")}</>;
     if (view === "organisation") return <OrganizationView />;
     return (
       <section className="space-y-6">

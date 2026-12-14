@@ -18,5 +18,8 @@ export const api = {
   entraExchange: (profile: ConnectionProfile, code: string) => invoke<Record<string, unknown>>("entra_exchange", { profile, code }),
 };
 
+/** Contenu du README.md embarqué côté Rust (include_str!). */
+export const getReadmeContent = () => invoke<string>("get_readme_content");
+
 export const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export { htcSyncStatus, unifiedVehicles } from "../types/fleet-adapter";

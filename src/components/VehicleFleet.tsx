@@ -62,7 +62,15 @@ function Detail({ v, tab, setTab, onClose }: {
   );
 }
 
-export function VehicleFleet({ vehicles, releves = [], consommations = [], echeances = [] }: { vehicles: UnifiedVehicle[]; releves?: Record<string, unknown>[]; consommations?: Record<string, unknown>[]; echeances?: Record<string, unknown>[] }) {
+export function VehicleFleet({ vehicles, releves = [], consommations = [], echeances = [], canWrite, onEdit, onDelete }: {
+  vehicles: UnifiedVehicle[];
+  releves?: Record<string, unknown>[];
+  consommations?: Record<string, unknown>[];
+  echeances?: Record<string, unknown>[];
+  canWrite?: boolean;
+  onEdit?: (v: UnifiedVehicle) => void;
+  onDelete?: (v: UnifiedVehicle) => void;
+}) {
   const { t } = useTranslation();
   const [service, setService] = useState("");
   const [budget, setBudget] = useState("");
@@ -104,6 +112,7 @@ export function VehicleFleet({ vehicles, releves = [], consommations = [], echea
             <th className="px-3 py-2">{t("fleet.state")}</th><th className="px-3 py-2">{t("explorer.colImmat")}</th>
             <th className="px-3 py-2">{t("explorer.colBrand")}</th><th className="px-3 py-2">{t("fleet.category")}</th>
             <th className="px-3 py-2">{t("explorer.colStatus")}</th><th className="px-3 py-2">{t("explorer.colService")}</th><th className="px-3 py-2">{t("fleet.budget")}</th>
+            {canWrite && <th className="px-3 py-2 text-right"><span className="sr-only">{t("common.edit")}</span></th>}
           </tr></thead>
           <tbody>
             {filtered.map((v, i) => {
@@ -117,10 +126,16 @@ export function VehicleFleet({ vehicles, releves = [], consommations = [], echea
                   <td className="px-3 py-2">{v.specs?.statut ?? "—"}</td>
                   <td className="px-3 py-2">{v.compteur?.service ?? "—"}</td>
                   <td className="px-3 py-2">{v.compteur?.budget ?? "—"}</td>
+                  {canWrite && (
+                    <td className="whitespace-nowrap px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>
+                      <button className={btnGhost} onClick={() => onEdit?.(v)}>{t("common.edit")}</button>{" "}
+                      <button className={btnGhost} onClick={() => onDelete?.(v)}>{t("common.delete")}</button>
+                    </td>
+                  )}
                 </tr>
               );
             })}
-            {filtered.length === 0 && <tr><td colSpan={7} className="px-3 py-6 text-center text-muted">{t("common.empty")}</td></tr>}
+            {filtered.length === 0 && <tr><td colSpan={canWrite ? 8 : 7} className="px-3 py-6 text-center text-muted">{t("common.empty")}</td></tr>}
           </tbody>
         </table>
       </div>
