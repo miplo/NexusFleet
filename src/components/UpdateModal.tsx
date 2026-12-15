@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { Update } from "@tauri-apps/plugin-updater";
 import ModalDialog from "./ModalDialog";
 import { btnAdd, btnGhost } from "./ui";
-import { APP_VERSION, fmtBytes, installAvailableUpdate, type DownloadProgress } from "../lib/updater";
+import { fmtBytes, installAvailableUpdate, useAppVersion, type DownloadProgress } from "../lib/updater";
 import { errMsg, type PreUpdateBackup } from "../lib/api";
 import InfoHelpButton from "./InfoHelpButton";
 
@@ -30,6 +30,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
  * La fermeture est bloquée pendant le téléchargement/l'installation.
  */
 export default function UpdateModal({ update, mode, onClose }: { update: Update; mode: string; onClose: () => void }) {
+  const appVersion = useAppVersion();
   const { t } = useTranslation();
   const [state, setState] = useState<InstallState>({ phase: "idle" });
   const [backup, setBackup] = useState<PreUpdateBackup | null>(null);
@@ -75,7 +76,7 @@ export default function UpdateModal({ update, mode, onClose }: { update: Update;
       <div className="space-y-4">
         <div className="space-y-1">
           <p className="text-base font-semibold">{t("updater.available", { version: update.version })}</p>
-          <p className="text-sm text-muted">{t("updater.installedVersion", { version: APP_VERSION })}</p>
+          <p className="text-sm text-muted">{t("updater.installedVersion", { version: appVersion })}</p>
           <p className="text-sm text-muted">{t("updater.newVersion", { version: update.version })}</p>
         </div>
 

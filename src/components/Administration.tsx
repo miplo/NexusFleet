@@ -10,7 +10,7 @@ import { OrganizationView } from "./ExtraViews";
 import EscalationSettingsPanel from "./EscalationSettingsPanel";
 import InfoHelpButton from "./InfoHelpButton";
 import UpdateModal from "./UpdateModal";
-import { APP_VERSION, silentCheckForUpdate } from "../lib/updater";
+import { loadAppVersion, silentCheckForUpdate, useAppVersion } from "../lib/updater";
 import type { Update } from "@tauri-apps/plugin-updater";
 
 /** Onglets Administration : utilisateurs (défaut), organisation, à propos & mises à jour (V1.0.2). */
@@ -22,6 +22,7 @@ export type AdminTab = "users" | "organisation" | "about";
  * sauvegarde automatique du coffre local avant installation.
  */
 function AboutUpdatesPanel({ ctx }: { ctx: StoreCtx }) {
+  const installedVersion = useAppVersion();
   const { t } = useTranslation();
   const [checking, setChecking] = useState(false);
   const [availableUpdate, setAvailableUpdate] = useState<Update | null>(null);
@@ -37,7 +38,7 @@ function AboutUpdatesPanel({ ctx }: { ctx: StoreCtx }) {
         setAvailableUpdate(update);
         setShowUpdateModal(true);
       } else {
-        setNotice(error ? t("updater.checkingFailed") : t("updater.upToDate", { version: APP_VERSION }));
+        setNotice(error ? t("updater.checkingFailed") : t("updater.upToDate", { version: await loadAppVersion() }));
       }
     } finally {
       setChecking(false);
@@ -54,7 +55,7 @@ function AboutUpdatesPanel({ ctx }: { ctx: StoreCtx }) {
           <span>{t("updater.aboutHint")}</span><InfoHelpButton helpKey="autoUpdate" />
         </p>
       </div>
-      <p className="text-sm">{t("updater.installedVersion", { version: APP_VERSION })}</p>
+      <p className="text-sm">{t("updater.installedVersion", { version: installedVersion })}</p>
       {availableUpdate && (
         <p className="text-sm font-semibold text-amber-700 dark:text-amber-300" role="status">
           {t("updater.available", { version: availableUpdate.version })}

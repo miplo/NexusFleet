@@ -16,13 +16,15 @@ import { loadSeenNotifications, saveSeenNotifications, type FleetNotification } 
 import InfoHelpButton from "./components/InfoHelpButton";
 import UpdateModal from "./components/UpdateModal";
 // V1.0.2 : vérification silencieuse des mises à jour signées au démarrage (miroir du panneau Administration → À propos).
-import { APP_VERSION, silentCheckForUpdate } from "./lib/updater";
+import { loadAppVersion, silentCheckForUpdate, useAppVersion } from "./lib/updater";
 import type { Update } from "@tauri-apps/plugin-updater";
 
 type Mode = "local" | "postgres" | "entra";
 const emptyProfile = (): ConnectionProfile => ({ id: "default", name: "default", kind: "postgres", host: "localhost", port: 5432, database: "nexusfleet", username: "postgres", sslMode: "require", tenantId: null, clientId: null, siteUrl: null });
 
 export default function App() {
+  // V1.1.0 : version installée dynamique (getVersion() Tauri, repli package.json) — barre d'état basse + bouton mises à jour.
+  const appVersion = useAppVersion();
   const { t } = useTranslation();
   const [mode, setMode] = useState<Mode>("local");
   const [session, setSession] = useState<AuthSession | null>(null);
@@ -85,7 +87,7 @@ export default function App() {
         setAvailableUpdate(update);
         setShowUpdateModal(true);
       } else {
-        setInfo(error ? t("updater.checkingFailed") : t("updater.upToDate", { version: APP_VERSION }));
+        setInfo(error ? t("updater.checkingFailed") : t("updater.upToDate", { version: await loadAppVersion() }));
       }
     } finally {
       setCheckingUpdate(false);
@@ -147,12 +149,12 @@ export default function App() {
               onClick={() => void handleCheckUpdates()}
               disabled={checkingUpdate}
               aria-label={t("updater.check")}
-              title={`${t("updater.check")} — v${APP_VERSION}`}
+              title={`${t("updater.check")} — v${appVersion}`}
               className="flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1.5 text-sm font-medium text-white shadow-sm transition hover:bg-white/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-60"
             >
               <span aria-hidden>⬆</span>
               <span>{checkingUpdate ? t("updater.checking") : t("updater.check")}</span>
-              <span className="text-xs text-white/80">v{APP_VERSION}</span>
+              <span className="text-xs text-white/80">v{appVersion}</span>
             </button>
           )}
           <button
@@ -235,7 +237,7 @@ export default function App() {
         )}
       </main>
       <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border px-6 py-2 text-sm text-muted">
-        <span>{t("app.name")} v{APP_VERSION} · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</span>
+        <span>{t("app.name")} v{appVersion} · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</span>
         {footerBadges}
       </footer>
     </div>

@@ -1,9 +1,48 @@
+import { useEffect, useState } from "react";
+import { getVersion } from "@tauri-apps/api/app";
 import { check, type DownloadEvent, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
+import packageJson from "../../package.json";
 import { backupVaultBeforeUpdate, errMsg, type PreUpdateBackup } from "./api";
 
-/** Version installée (pied de page + panneau À propos) — alignée sur package.json / Cargo.toml / tauri.conf.json. */
-export const APP_VERSION = "1.0.2";
+/**
+ * Version installée affichée dans l'application (barre d'état basse, bouton
+ * « Vérifier les mises à jour », Administration → À propos & Mises à jour et
+ * modale de mise à jour).
+ *
+ * V1.1.0 : résolution **dynamique** — `getVersion()` (`@tauri-apps/api/app`)
+ * lit la version du bundle Tauri (`src-tauri/tauri.conf.json`, alignée sur
+ * `package.json` / `src-tauri/Cargo.toml`) ; hors Tauri (navigateur/dev),
+ * repli sur la version de `package.json` importée au build. Plus aucune
+ * version en dur (`0.3.9`, `1.0.2`, `1.0.3`…) dans l'UI.
+ */
+export const FALLBACK_APP_VERSION: string =
+  typeof packageJson.version === "string" && packageJson.version.trim() !== "" ? packageJson.version : "1.1.0";
+
+let tauriVersionPromise: Promise<string> | null = null;
+
+/** Version du bundle Tauri résolue une seule fois (`getVersion()`), repli `package.json`. */
+export function loadAppVersion(): Promise<string> {
+  tauriVersionPromise ??= getVersion()
+    .then((v) => (typeof v === "string" && v.trim() !== "" ? v : FALLBACK_APP_VERSION))
+    .catch(() => FALLBACK_APP_VERSION);
+  return tauriVersionPromise;
+}
+
+/** Hook React : version installée (repli immédiat `package.json`, puis version Tauri dès résolution). */
+export function useAppVersion(): string {
+  const [version, setVersion] = useState(FALLBACK_APP_VERSION);
+  useEffect(() => {
+    let cancelled = false;
+    void loadAppVersion().then((v) => {
+      if (!cancelled) setVersion(v);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  return version;
+}
 
 export interface UpdateCheckResult {
   update: Update | null;
