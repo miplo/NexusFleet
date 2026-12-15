@@ -21,6 +21,12 @@ export const api = {
 /** Contenu du README.md embarqué côté Rust (include_str!). */
 export const getReadmeContent = () => invoke<string>("get_readme_content");
 
+/** V1.0.2 — Sauvegarde automatique du coffre local avant mise à jour (snapshot `.pre-update.bak` en mode Local, statut propre sinon). */
+export interface PreUpdateBackup { mode: string; backupPath: string | null; backedUp: boolean }
+export function backupVaultBeforeUpdate(mode: string): Promise<PreUpdateBackup> {
+  return invoke<PreUpdateBackup>("backup_vault_before_update", { mode });
+}
+
 export const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export { fleetSyncStatus, unifiedVehicles } from "../types/fleet-adapter";
 

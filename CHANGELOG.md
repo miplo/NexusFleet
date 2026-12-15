@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.2] - 2026-12-15
+
+### Ajouté (Auto-updater signé Minisign + sauvegarde pré-mise à jour du coffre local)
+
+- **Auto-updater Tauri v2 signé** (`tauri-plugin-updater` 2 + `@tauri-apps/plugin-updater`, `tauri-plugin-process` pour le redémarrage propre) : `bundle.createUpdaterArtifacts: true`, endpoint GitHub Releases `https://github.com/miplo/NexusFleet/releases/latest/download/latest.json`, permission `updater:default` (+ `process:allow-restart`) dans `src-tauri/capabilities/default.json`, clé publique Minisign à renseigner dans `tauri.conf.json` (`plugins.updater.pubkey`, placeholder `<VOTRE_CLE_PUBLIQUE_MINISIGN>` documenté au README).
+- **Sauvegarde automatique préalable du coffre** (`backup_vault_before_update(mode)`, Rust `store.rs`/`lib.rs`) : en mode **Local**, copie atomique du coffre `.nxdb` vers `<coffre>.nxdb.pre-update.bak` (fichier temporaire + `fsync` + renommage, store fermé au préalable, `-wal`/`-shm` exclus) ; en mode **PostgreSQL/Microsoft 365**, statut propre sans blocage (`backupPath: null`). Un échec de sauvegarde abandonne l'installation.
+- **UI mises à jour** (`src/lib/updater.ts`, `src/components/UpdateModal.tsx`, `src/App.tsx`, onglet Administration → À propos & Mises à jour) : vérification **silencieuse au démarrage** (`check()` dans un `try/catch` non bloquant), bouton « Vérifier les mises à jour » avec version installée (`v1.0.2`), pastille **« Mise à jour vX.Y.Z disponible »** en barre supérieure ouvrant une modale floutée (`backdrop-blur-md`) avec version + notes de version GitHub, barre de progression temps réel (`chunkLength`/`contentLength`), sauvegarde avant `downloadAndInstall()`, puis redémarrage.
+- **Release signée GitHub Actions** (`.github/workflows/release.yml`, tags `v*`) : `tauri-apps/tauri-action@v0` sur `windows-latest` avec les secrets `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, publication de l'installeur `-setup.exe`, de l'archive `.sig` et du manifeste `latest.json`.
+- **Documentation** : README § *Mises à jour automatiques & Signature* (génération de la clé Minisign, secrets GitHub), CDC §5.6, i18n FR/EN (`updater.*`, `admin.tabAbout`, `helpTopics.autoUpdate`) ; version portée de 1.0.1 à **1.0.2** (`package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, pied de page `App.tsx`, README).
+
+### Tests
+- `npm run typecheck`, `npm run lint`, `cargo check --manifest-path src-tauri/Cargo.toml`, `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` et `cargo test --manifest-path src-tauri/Cargo.toml` (dont 2 nouveaux tests `store::pre_update_backup_*` : copie atomique du coffre + statuts distants sans blocage) au vert.
+
 ## [1.0.1] - 2026-12-15
 
 ### Ajouté (Aide contextuelle « ? » généralisée — info-bulles pédagogiques sur tous les écrans)
