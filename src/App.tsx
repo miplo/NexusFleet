@@ -150,7 +150,7 @@ export default function App() {
         )}
       </main>
       <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border px-6 py-2 text-sm text-muted">
-        <span>{t("app.name")} v0.4.2 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</span>
+        <span>{t("app.name")} v0.4.3 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</span>
         {footerBadges}
       </footer>
     </div>
