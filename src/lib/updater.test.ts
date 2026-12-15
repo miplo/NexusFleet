@@ -76,9 +76,9 @@ describe("version installée dynamique (getVersion / repli package.json)", () =>
   });
 
   it("loadAppVersion résout getVersion() une seule fois (promise mise en cache)", async () => {
-    mocks.getVersion.mockResolvedValue("1.1.0");
-    await expect(loadAppVersion()).resolves.toBe("1.1.0");
-    await expect(loadAppVersion()).resolves.toBe("1.1.0");
+    mocks.getVersion.mockResolvedValue("1.1.1");
+    await expect(loadAppVersion()).resolves.toBe("1.1.1");
+    await expect(loadAppVersion()).resolves.toBe("1.1.1");
     expect(mocks.getVersion).toHaveBeenCalledTimes(1);
   });
 });

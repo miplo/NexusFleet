@@ -162,8 +162,8 @@ impl FleetDataStore for GraphListsStore {
             let mut g = self.cache.lock().map_err(|_| AppError::Message("lock".into()))?;
             let entry = g.entry(key.to_string()).or_default();
             if let Some(pos) = entry.iter().position(|x| x["id"].as_str() == Some(id.as_str())) { entry[pos] = v.clone(); } else { entry.push(v.clone()); }
-            // appSettings : un seul enregistrement de réglages (remplacement).
-            if key == "appSettings" { *entry = vec![v.clone()]; }
+            // appSettings multi-documents par id (escalation-settings, organization-config) :
+            // upsert par id, cohérent avec Local/PostgreSQL (aucun remplacement singleton destructeur).
             Ok(v)
         })
     }

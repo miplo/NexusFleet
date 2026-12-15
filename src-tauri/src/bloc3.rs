@@ -35,9 +35,16 @@ fn decode_list<T: serde::de::DeserializeOwned>(values: &[serde_json::Value]) -> 
     values.iter().filter_map(|v| serde_json::from_value(v.clone()).ok()).collect()
 }
 
+pub const ESCALATION_SETTINGS_ID: &str = "escalation-settings";
+
 async fn load_settings(store: &dyn FleetDataStore) -> EscalationSettings {
     match store.bloc3_list(KEY_SETTINGS).await {
-        Ok(rows) if !rows.is_empty() => serde_json::from_value(rows[0].clone()).unwrap_or_default(),
+        Ok(rows) if !rows.is_empty() => {
+            // Recherche par id : appSettings est multi-documents depuis V1.1.1
+            // (organization-config coexiste) ; repli rows[0] pour les anciens documents.
+            let row = rows.iter().find(|r| r.get("id").and_then(|v| v.as_str()) == Some(ESCALATION_SETTINGS_ID)).unwrap_or(&rows[0]);
+            serde_json::from_value(row.clone()).unwrap_or_default()
+        }
         _ => EscalationSettings { smtp_port: 587, mail_provider: "dryrun".into(), dry_run: true, notifications_enabled: true, ..Default::default() },
     }
 }
@@ -79,7 +86,7 @@ pub async fn save_settings_cmd(store: &dyn FleetDataStore, settings: EscalationS
     }
     let mut v = serde_json::to_value(&settings).map_err(|e| AppError::Message(e.to_string()))?;
     if v.get("id").map(|x| x.as_str().unwrap_or("").is_empty()).unwrap_or(true) {
-        v["id"] = serde_json::Value::String("escalation-settings".into());
+        v["id"] = serde_json::Value::String(ESCALATION_SETTINGS_ID.into());
     }
     store.bloc3_upsert(KEY_SETTINGS, v).await?;
     Ok(settings)

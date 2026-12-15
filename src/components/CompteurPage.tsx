@@ -1,17 +1,21 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Row } from "./CrudTable";
-import { btnAdd, btnGhost, strVal } from "./ui";
+import { btnAdd, btnGhost, selectedRowClass, strVal } from "./ui";
 import { BUDGETS, SERVICES } from "../lib/schemas";
 import { distinctFilterOptions, mergeFilterOptions, nextSortState } from "../lib/tableSort";
 import { FilterSelect, SortableColumnHeader, sortByKey, type SortState } from "./Sortable";
 import InfoHelpButton from "./InfoHelpButton";
+import { BulkDeleteBar, RowCheckbox, SelectAllCheckbox } from "./BulkSelection";
+import { BulkDeleteConfirmModal } from "./DeleteConfirmModal";
+import { rowLabel } from "./ui";
 
 /** Page dediee Compteur vehicules : recherche + tableau compteur uniquement (+ AJOUT COMPTEUR). */
-export default function CompteurPage({ rows, canWrite, onAdd, onImport, onEdit, onDelete }: {
+export default function CompteurPage({ rows, canWrite, onAdd, onImport, onEdit, onDelete, onBulkDelete }: {
   rows: Row[]; canWrite: boolean;
   onAdd: () => void; onImport: () => void;
   onEdit: (r: Row) => void; onDelete: (r: Row) => void;
+  onBulkDelete?: (rows: Row[]) => void;
 }) {
   const { t, i18n } = useTranslation();
   const [search, setSearch] = useState("");
@@ -20,6 +24,8 @@ export default function CompteurPage({ rows, canWrite, onAdd, onImport, onEdit, 
   const [budget, setBudget] = useState("");
   const [dispo, setDispo] = useState("");
   const [sort, setSort] = useState<SortState | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkOpen, setBulkOpen] = useState(false);
   const onSort = (key: string) => setSort((cur) => nextSortState(cur, key));
   const q = search.trim().toLowerCase();
   const filtered = useMemo(() => {
@@ -35,6 +41,13 @@ export default function CompteurPage({ rows, canWrite, onAdd, onImport, onEdit, 
   // V1.0.1 — le Compteur est l'affectation opérationnelle (cf. aide specsVsCompteur), pas la fiche technique.
   const hasActiveFilter = search.trim() !== "" || site !== "" || service !== "" || budget !== "" || dispo !== "";
   const resetFilters = () => { setSearch(""); setSite(""); setService(""); setBudget(""); setDispo(""); };
+  // V1.1.1 — sélection multiple (réinitialisée à chaque changement de filtre/vue).
+  const visibleIds = filtered.map((r) => String(r.id ?? ""));
+  const allSel = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
+  const someSel = visibleIds.some((id) => selectedIds.has(id));
+  const toggleAll = (checked: boolean) => setSelectedIds((p) => { const n = new Set(p); for (const id of visibleIds) { if (checked) n.add(id); else n.delete(id); } return n; });
+  const toggleOne = (id: string, checked: boolean) => setSelectedIds((p) => { const n = new Set(p); if (checked) n.add(id); else n.delete(id); return n; });
+  useEffect(() => { setSelectedIds(new Set()); setBulkOpen(false); }, [search, site, service, budget, dispo]);
   return (
     <section className="space-y-4">
       <div>
@@ -56,9 +69,12 @@ export default function CompteurPage({ rows, canWrite, onAdd, onImport, onEdit, 
           <button className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" onClick={onImport}>{t("import.open")}</button>
         </span>
       </div>
+      {canWrite && <BulkDeleteBar count={selectedIds.size} onClear={() => setSelectedIds(new Set())} onDelete={() => setBulkOpen(true)} />}
+      {bulkOpen && <BulkDeleteConfirmModal labels={rows.filter((r) => selectedIds.has(String(r.id ?? ""))).map(rowLabel)} onCancel={() => setBulkOpen(false)} onConfirm={() => { const sel = rows.filter((r) => selectedIds.has(String(r.id ?? ""))); setBulkOpen(false); setSelectedIds(new Set()); onBulkDelete?.(sel); }} />}
       <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow">
         <table className="w-full text-left text-sm">
           <thead><tr className="border-b border-border text-muted">
+            <th className="w-10 px-3 py-2"><SelectAllCheckbox checked={allSel} indeterminate={!allSel && someSel} onChange={toggleAll} label={t("bulk.selectAll")} /></th>
             <SortableColumnHeader label="Ref. ID" fieldKey="refId" sort={sort} onSort={onSort} />
             <SortableColumnHeader label={t("fleet.vehicle")} labelText={t("fleet.vehicle")} fieldKey="vehiculeSpecId" sort={sort} onSort={onSort} />
             <SortableColumnHeader label={t("filters.site")} fieldKey="siteRattachement" sort={sort} onSort={onSort} />
@@ -72,8 +88,9 @@ export default function CompteurPage({ rows, canWrite, onAdd, onImport, onEdit, 
           </tr></thead>
           <tbody>
             {filtered.map((r, i) => (
-              <tr key={String(r.id ?? i)} className="border-t border-border hover:bg-surface">
-                <td className="px-3 py-2 font-medium">{strVal(r.refId ?? r.id)}</td>
+              <tr key={String(r.id ?? i)} className={`border-t border-border hover:bg-surface ${selectedRowClass(selectedIds.has(String(r.id ?? "")))}`}>
+                <td className="px-3 py-2"><RowCheckbox checked={selectedIds.has(String(r.id ?? ""))} label={rowLabel(r)} onChange={(v) => toggleOne(String(r.id ?? ""), v)} /></td>
+                <td className="px-3 py-2 font-medium">{strVal(r.reference ?? r.refId ?? r.id)}</td>
                 <td className="px-3 py-2">{strVal(r.vehiculeSpecId)}</td>
                 <td className="px-3 py-2">{strVal(r.siteRattachement)}</td>
                 <td className="px-3 py-2">{strVal(r.parking)}</td>
@@ -88,7 +105,7 @@ export default function CompteurPage({ rows, canWrite, onAdd, onImport, onEdit, 
                 </td>
               </tr>
             ))}
-            {filtered.length === 0 && <tr><td colSpan={10} className="px-3 py-6 text-center text-muted">{t("common.empty")}</td></tr>}
+            {filtered.length === 0 && <tr><td colSpan={11} className="px-3 py-6 text-center text-muted">{t("common.empty")}</td></tr>}
           </tbody>
         </table>
       </div>

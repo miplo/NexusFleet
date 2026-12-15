@@ -17,7 +17,7 @@ import { backupVaultBeforeUpdate, errMsg, type PreUpdateBackup } from "./api";
  * version en dur (`0.3.9`, `1.0.2`, `1.0.3`…) dans l'UI.
  */
 export const FALLBACK_APP_VERSION: string =
-  typeof packageJson.version === "string" && packageJson.version.trim() !== "" ? packageJson.version : "1.1.0";
+  typeof packageJson.version === "string" && packageJson.version.trim() !== "" ? packageJson.version : "1.1.1";
 
 let tauriVersionPromise: Promise<string> | null = null;
 

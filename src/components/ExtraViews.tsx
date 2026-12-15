@@ -7,7 +7,8 @@ import { compareCellValues, nextSortState } from "../lib/tableSort";
 import type { Row } from "./CrudTable";
 import { btnGhost, btnPrimary, fmtEur, loadOrg, strVal, type OrgProfile } from "./ui";
 import { CnilPanel } from "./VehicleFleet";
-import { bloc3CanWrite, bloc3GpsException, bloc3ListCnil, bloc3SimulateObd, errMsg, fleetUpsert, roleCanWrite, type StoreCtx } from "../types/fleet-adapter";
+import { bloc3CanWrite, bloc3GpsException, bloc3ListCnil, bloc3SimulateObd, errMsg, fleetUpsert, getOrgConfig, roleCanWrite, saveOrgConfig, type StoreCtx } from "../types/fleet-adapter";
+import { generateNextReference, normalizeReferenceDigits, normalizeReferencePrefix } from "../lib/references";
 import type { CnilAuditEntry } from "../types/fleet";
 import InfoHelpButton from "./InfoHelpButton";
 import { useEffect } from "react";
@@ -243,12 +244,32 @@ export function TelemetryView({ ctx, vehicles, records }: { ctx: StoreCtx; vehic
 function canCheck(ctx: StoreCtx) { return roleCanWrite(ctx.session?.role, "pointageDepot"); }
 
 const ORG_KEY = "nexus-fleet-org";
-export function OrganizationView({ onSaved }: { onSaved?: () => void }) {
+export function OrganizationView({ ctx, onSaved }: { ctx: StoreCtx; onSaved?: () => void }) {
   const { t } = useTranslation();
   const [org, setOrg] = useState<OrgProfile>(() => loadOrg(ORG_KEY));
   const [msg, setMsg] = useState("");
-  const set = (k: keyof OrgProfile) => (e: React.ChangeEvent<HTMLInputElement>) => setOrg((p) => ({ ...p, [k]: e.target.value }));
-  const save = () => { localStorage.setItem(ORG_KEY, JSON.stringify(org)); setMsg(t("org.saved")); onSaved?.(); };
+  // V1.1.1 — config références persistée côté backend (source de vérité) ; cache local synchronisé.
+  const [refPrefix, setRefPrefix] = useState(() => normalizeReferencePrefix(loadOrg(ORG_KEY).referencePrefix));
+  const [refDigits, setRefDigits] = useState(() => normalizeReferenceDigits(loadOrg(ORG_KEY).referenceDigits));
+  const [refErr, setRefErr] = useState("");
+  useEffect(() => {
+    let alive = true;
+    getOrgConfig(ctx).then((c) => { if (alive) { setRefPrefix(c.referencePrefix); setRefDigits(c.referenceDigits); } }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [ctx]);
+  const set = (k: keyof OrgProfile) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setOrg((p) => ({ ...p, [k]: e.target.value }));
+  const save = async () => {
+    const prefix = normalizeReferencePrefix(refPrefix);
+    const digits = normalizeReferenceDigits(refDigits);
+    try {
+      const saved = await saveOrgConfig(ctx, { referencePrefix: prefix, referenceDigits: digits });
+      setRefPrefix(saved.referencePrefix); setRefDigits(saved.referenceDigits); setRefErr(""); setMsg("");
+      const next: OrgProfile = { ...org, referencePrefix: saved.referencePrefix, referenceDigits: saved.referenceDigits };
+      setOrg(next);
+      localStorage.setItem(ORG_KEY, JSON.stringify(next));
+      setMsg(t("org.saved")); onSaved?.();
+    } catch (e) { setRefErr(errMsg(e)); setMsg(""); }
+  };
   const fields: [keyof OrgProfile, string][] = [
     ["name", "org.name"], ["dsi", "org.dsi"], ["dst", "org.dst"], ["dgs", "org.dgs"],
     ["rgpd", "org.rgpd"], ["cnil", "org.cnil"], ["retention", "org.retention"],
@@ -259,10 +280,25 @@ export function OrganizationView({ onSaved }: { onSaved?: () => void }) {
       <div className="grid gap-3 sm:grid-cols-2">
         {fields.map(([k, label]) => (
           <label key={k} className="block text-sm"><span className="mb-1 block text-xs font-medium text-muted">{t(label)}</span>
-            <input className="w-full rounded-lg border border-border bg-transparent px-3 py-2" value={org[k]} onChange={set(k)} />
+            <input className="w-full rounded-lg border border-border bg-transparent px-3 py-2" value={String(org[k] ?? "")} onChange={set(k)} />
           </label>
         ))}
+        <label className="block text-sm"><span className="mb-1 block text-xs font-medium text-muted">{t("org.referencePrefix")}</span>
+          <input className="w-full rounded-lg border border-border bg-transparent px-3 py-2 uppercase" value={refPrefix}
+            onChange={(e) => setRefPrefix(e.target.value.toUpperCase())} placeholder="HTCPT" />
+        </label>
+        <label className="block text-sm"><span className="mb-1 block text-xs font-medium text-muted">{t("org.referenceDigits")}</span>
+          <select className="w-full rounded-lg border border-border bg-transparent px-3 py-2" value={refDigits}
+            onChange={(e) => setRefDigits(Number(e.target.value))}>
+            {[2, 3, 4, 5].map((d) => <option key={d} value={d}>{d}</option>)}
+          </select>
+        </label>
       </div>
+      <p className="text-sm text-muted" role="status">
+        {t("org.referencePreview")} : <code className="font-mono">{generateNextReference(refPrefix, "SV", refDigits, [])} · {generateNextReference(refPrefix, "CV", refDigits, [])} · {generateNextReference(refPrefix, "EV", refDigits, [])}</code>
+      </p>
+      <p className="text-xs text-muted">{t("org.referenceHint")}</p>
+      {refErr && <p className="text-sm text-red-700 dark:text-red-300" role="alert">{refErr}</p>}
       {msg && <p className="text-sm text-emerald-700 dark:text-emerald-300" role="status">{msg}</p>}
       <button className={btnPrimary} onClick={save}>{t("common.save")}</button>
       <button className={btnGhost} onClick={() => window.print()}>{t("common.print")}</button>

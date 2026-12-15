@@ -80,7 +80,8 @@ describe("mapping + import", () => {
   it("mapping positionnel sans en-tête (ordre CDC)", () => {
     const rel = listDef("relevesKm");
     const map = autoMapColumns(rel, null, 3);
-    expect(map).toEqual(["titre", "vehiculeSpecId", "date"]);
+    // V1.1.1 : `reference` insérée en tête des champs → décalage positionnel +1.
+    expect(map).toEqual(["reference", "titre", "vehiculeSpecId"]);
   });
   it("V0.3.7/V0.3.8 — ordre SharePoint grille specs, ligne sans en-tête (périmètre #20)", () => {
     const specs = listDef("specs");

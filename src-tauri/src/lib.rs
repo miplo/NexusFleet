@@ -9,6 +9,7 @@ mod models;
 mod notifier;
 mod obd_security;
 mod postgres_store;
+mod references;
 mod security;
 mod store;
 
@@ -350,6 +351,50 @@ async fn fleet_list_cmd(
     open_store(&mode, profile).await?.fleet_list(&list_key).await
 }
 
+/// V1.1.1 — lit la config organisation (préfixe/digits références) depuis `appSettings`
+/// via `bloc3_list` (en mode Entra/Graph : repli mémoire de session, pas de liste SharePoint).
+async fn org_config(storeapp: &dyn FleetDataStore) -> references::OrganizationConfig {
+    match storeapp.bloc3_list("appSettings").await {
+        Ok(rows) => rows.iter()
+            .find(|r| r.get("id").and_then(|v| v.as_str()) == Some(references::ORG_CONFIG_ID))
+            .and_then(|r| serde_json::from_value::<references::OrganizationConfig>(r.clone()).ok())
+            .unwrap_or_default().normalized(),
+        Err(_) => references::OrganizationConfig::default(),
+    }
+}
+
+/// V1.1.1 — applique unicité + immuabilité de la référence avant écriture.
+async fn apply_reference_rules(storeapp: &dyn FleetDataStore, list_key: &str, value: &mut serde_json::Value) -> AppResult<()> {
+    if references::context_code(list_key).is_none() { return Ok(()); }
+    let rows = storeapp.fleet_list(list_key).await.unwrap_or_default();
+    let id = value.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let previous = rows.iter().find(|r| !id.is_empty() && r.get("id").and_then(|v| v.as_str()) == Some(id.as_str()));
+    let existing_refs: Vec<String> = rows.iter().map(|r| references::reference_of(r, list_key)).filter(|s| !s.is_empty()).collect();
+    let incoming = references::reference_of(value, list_key);
+    if let Some(prev) = previous {
+        let prev_ref = references::reference_of(prev, list_key);
+        if !prev_ref.is_empty() {
+            references::ensure_immutable(&prev_ref, &incoming)?;
+            references::set_reference(value, list_key, &prev_ref);
+            return Ok(());
+        }
+    }
+    if incoming.is_empty() {
+        let cfg = org_config(storeapp).await;
+        // Mentionne aussi les références déjà présentes dans le lot en cours (import séquentiel).
+        let mut taken = existing_refs.clone();
+        if let Some(next) = cfg.next_for(list_key, &taken) {
+            references::set_reference(value, list_key, &next);
+            taken.push(next);
+        }
+        return Ok(());
+    }
+    references::ensure_unique(&incoming, &existing_refs, None)?;
+    // Création avec référence fournie : le compteur (Compteur) / l'agent conservent leur alias historique.
+    references::set_reference(value, list_key, &incoming);
+    Ok(())
+}
+
 #[tauri::command]
 async fn fleet_upsert_cmd(
     mode: String,
@@ -362,7 +407,10 @@ async fn fleet_upsert_cmd(
     ensure_list(&list_key)?;
     let role = resolve_role(actor_role, actor_id, &mode)?;
     business::require_write(&role, &list_key)?;
-    open_store(&mode, profile).await?.fleet_upsert(&list_key, value).await
+    let storeapp = open_store(&mode, profile).await?;
+    let mut v = value;
+    apply_reference_rules(storeapp.as_ref(), &list_key, &mut v).await?;
+    storeapp.fleet_upsert(&list_key, v).await
 }
 
 #[tauri::command]
@@ -378,6 +426,61 @@ async fn fleet_delete_cmd(
     let role = resolve_role(actor_role, actor_id, &mode)?;
     business::require_write(&role, &list_key)?;
     open_store(&mode, profile).await?.fleet_delete(&list_key, &id).await
+}
+
+/// V1.1.1 — suppression multiple (RBAC vérifié une fois, boucle séquentielle :
+/// un échec en cours de lot interrompt et remonte l'erreur, les suppressions déjà
+/// effectuées restent acquises — pas de transaction atomique multi-store).
+#[tauri::command]
+async fn fleet_delete_batch_cmd(
+    mode: String,
+    profile: Option<ConnectionProfile>,
+    actor_id: Option<String>,
+    actor_role: Option<String>,
+    list_key: String,
+    ids: Vec<String>,
+) -> AppResult<u32> {
+    ensure_list(&list_key)?;
+    let role = resolve_role(actor_role, actor_id, &mode)?;
+    business::require_write(&role, &list_key)?;
+    let storeapp = open_store(&mode, profile).await?;
+    let mut deleted: u32 = 0;
+    for id in &ids {
+        if id.trim().is_empty() { continue; }
+        storeapp.fleet_delete(&list_key, id).await?;
+        deleted += 1;
+    }
+    Ok(deleted)
+}
+
+/// V1.1.1 — configuration organisation (préfixe/digits des références, Admin uniquement en écriture).
+#[tauri::command]
+async fn get_org_config_cmd(mode: String, profile: Option<ConnectionProfile>) -> AppResult<references::OrganizationConfig> {
+    let storeapp = open_store(&mode, profile).await?;
+    Ok(org_config(storeapp.as_ref()).await)
+}
+
+#[tauri::command]
+async fn save_org_config_cmd(
+    mode: String,
+    profile: Option<ConnectionProfile>,
+    actor_id: Option<String>,
+    actor_role: Option<String>,
+    config: references::OrganizationConfig,
+) -> AppResult<references::OrganizationConfig> {
+    // appSettings n'est pas une liste FLEET (ensure_list) : persistance via bloc3_upsert
+    // (SQLite/PostgreSQL via fleet_items ; mémoire de session en mode Entra/Graph).
+    let role = resolve_role(actor_role, actor_id, &mode)?;
+    business::require_write(&role, "appSettings")?;
+    let cfg = config.normalized();
+    let storeapp = open_store(&mode, profile).await?;
+    let payload = serde_json::json!({
+        "id": references::ORG_CONFIG_ID,
+        "referencePrefix": cfg.reference_prefix,
+        "referenceDigits": cfg.reference_digits,
+    });
+    storeapp.bloc3_upsert("appSettings", payload).await?;
+    Ok(cfg)
 }
 
 #[tauri::command]
@@ -396,7 +499,11 @@ async fn fleet_import_cmd(
     let mut ok = 0usize;
     let mut errors: Vec<String> = Vec::new();
     for (i, row) in rows.iter().enumerate() {
-        match store.fleet_upsert(&list_key, row.clone()).await {
+        let mut row = row.clone();
+        // V1.1.1 — import CSV : référence vide auto-générée, fournie unique conservée, doublon rejeté.
+        let applied = apply_reference_rules(store.as_ref(), &list_key, &mut row).await;
+        if let Err(e) = applied { errors.push(format!("ligne {} : {}", i + 1, e)); continue; }
+        match store.fleet_upsert(&list_key, row).await {
             Ok(_) => ok += 1,
             Err(e) => errors.push(format!("ligne {} : {}", i + 1, e)),
         }
@@ -569,7 +676,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_readme_content, get_status, create_first_admin, local_login, list_users, create_user,
             set_user_active, test_postgres, save_postgres_password, entra_authorize, entra_exchange, fleet_sync_status, unified_vehicles_cmd,
-            fleet_list_cmd, fleet_upsert_cmd, fleet_delete_cmd, fleet_import_cmd, save_export_file,
+            fleet_list_cmd, fleet_upsert_cmd, fleet_delete_cmd, fleet_delete_batch_cmd, get_org_config_cmd, save_org_config_cmd, fleet_import_cmd, save_export_file,
             admin_list_users, admin_create_user, admin_update_user, admin_reset_user_password, admin_delete_user,
             get_my_profile, update_my_profile, change_my_password,
             bloc3_list_alerts, bloc3_run_cycle, bloc3_acknowledge, bloc3_preview_emails,
