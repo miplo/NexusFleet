@@ -2,7 +2,7 @@
 
 Solution open source et souveraine de gestion et suivi de flotte automobile — application desktop Windows (`.exe`), sans abonnement.
 
-**Licence :** GNU AGPL-3.0 (`LICENSE`). **Version :** 1.0.1 (Aide contextuelle « ? » généralisée — info-bulles pédagogiques FR/EN sur tous les écrans et formulaires ; sur base 1.0.0 Bloc 3 Final — alertes réglementaires graduées J-60→Jour J, escalade e-mail hiérarchique Gestionnaire→DST→DGS, anti-vol OBD et verrouillage GPS CNIL avec journal d'audit). Voir `CDC.md` (§2.1, §2.3, Bloc 3, §5.3) et `CHANGELOG.md`.
+**Licence :** GNU AGPL-3.0 (`LICENSE`). **Version :** 1.0.2 (auto-updater signé Minisign via GitHub Releases + sauvegarde automatique du coffre local `.nxdb.pre-update.bak` avant mise à jour ; sur base 1.0.1 Aide contextuelle « ? » généralisée et 1.0.0 Bloc 3 Final — alertes réglementaires graduées J-60→Jour J, escalade e-mail hiérarchique Gestionnaire→DST→DGS, anti-vol OBD et verrouillage GPS CNIL avec journal d'audit). Voir `CDC.md` (§2.1, §2.3, Bloc 3, §5.3) et `CHANGELOG.md`.
 
 ## 3 modes de connexion
 
@@ -43,6 +43,29 @@ Sur chaque liste FLEET et **chaque écran**, le bouton primaire explicite **« +
 
 - **Bouton « ? »** (`InfoHelpButton`) : pastille à côté des titres, libellés, en-têtes de colonnes et réglages — ouverture d'une petite modale centrée floutée (`backdrop-blur-sm`) avec titre, explication et exemple concret, fermée au clic extérieur, via « Fermer »/✕ ou Échap (sans fermer la modale parente). Le clic ne déclenche ni tri, ni soumission, ni ouverture de ligne parente.
 - **34 sujets** traduits FR/EN (`helpTopics.*` dans `src/locales/fr.json`/`en.json`) : disponibilité, TCO, conformité, consommation, Spécifications vs Compteur, genre, type de véhicule, énergie (GNR), code de certification, VIN, périodicité de révision, mode d'acquisition, statut, valeur HT, immobilisation, garantie, devis HT vs coût réel TTC, fournisseurs, types de contrôle (CT/Mines/VGP/pollution…), équipements de sécurité, relevé km, sinistre, conflits et agendas Outlook, télémétrie OBD, coupe-circuit CNIL, anti-vol hors plages, renouvellement LOM, paliers d'escalade, rôles RBAC, modes de stockage (Local chiffré/PostgreSQL Schannel/Entra ID+Lists), réglages mail SMTP/Graph et dry-run. Branches génériques `SortableColumnHeader` (`helpKey`) + `CrudForm`/`schemas.ts` (aide par champ) pour toutes les modales et tous les tableaux, plus les écrans Dashboard/KPIs, Parc, Compteur, LOM, Télémétrie/Sécurité OBD, Alertes & Escalade, Administration/panneau d'escalade et les écrans de connexion.
+
+## Mises à jour automatiques & Signature (V1.0.2)
+
+- **Auto-updater signé** (`tauri-plugin-updater` + `@tauri-apps/plugin-updater`, endpoint `https://github.com/miplo/NexusFleet/releases/latest/download/latest.json`) : vérification **silencieuse au démarrage** (`check()` dans un `try/catch` non bloquant — hors-ligne ou clé publique pas encore renseignée = aucun message bloquant), pastille **« Mise à jour vX.Y.Z disponible »** en barre supérieure et/ou **Administration → À propos & Mises à jour** (bouton « Vérifier les mises à jour », version installée `v1.0.2`). La modale floutée (`backdrop-blur-md`) affiche la version et les notes de version GitHub, déclenche `backup_vault_before_update()` juste avant `downloadAndInstall()` (progression temps réel `Started`/`Progress`/`Finished` — `contentLength`/`chunkLength`), puis redémarre proprement (`tauri-plugin-process`, `relaunch()`).
+- **Sauvegarde préalable du coffre** : en mode **Local chiffré**, le coffre `%APPDATA%/Nexus Fleet/nexusfleet.nxdb` est copié **atomiquement** (fichier temporaire + `fsync` + renommage) vers `nexusfleet.nxdb.pre-update.bak` avant l'installation ; en mode **PostgreSQL** ou **Microsoft 365**, la commande retourne un statut propre sans bloquer la mise à jour. Un échec de sauvegarde **abandonne l'installation** (données protégées d'abord).
+- **Release signée** : `.github/workflows/release.yml` (déclenché sur les tags `v*`) compile la release Windows (`tauri-apps/tauri-action@v0`) et publie l'installeur `-setup.exe`, l'archive signée `.sig` et le manifeste `latest.json`. `bundle.createUpdaterArtifacts: true` est activé dans `src-tauri/tauri.conf.json`.
+
+### Initialiser la clé Minisign et déclarer les secrets GitHub (3 commandes exactes)
+
+À exécuter **une seule fois**, sur la machine de release (la clé publique générée doit ensuite être collée dans `src-tauri/tauri.conf.json` → `plugins.updater.pubkey`, à la place de `<VOTRE_CLE_PUBLIQUE_MINISIGN>`) :
+
+```powershell
+# 1) Générer la paire de clés de signature Minisign (clé privée + mot de passe demandés pendant la génération)
+npm run tauri signer generate -w ~/.tauri/nexusfleet.key
+
+# 2) Coller la clé PUBLIQUE affichée dans src-tauri/tauri.conf.json :
+#    "plugins": { "updater": { "pubkey": "<VOTRE_CLE_PUBLIQUE_MINISIGN>", … } }
+#    (puis committer le changement)
+
+# 3) Déclarer les secrets dans GitHub (Settings → Secrets and variables → Actions) :
+#    TAURI_SIGNING_PRIVATE_KEY            = contenu complet de ~/.tauri/nexusfleet.key
+#    TAURI_SIGNING_PRIVATE_KEY_PASSWORD   = mot de passe défini à l'étape 1
+```
 
 ## Correctif V0.4.3 : plus de perte de focus à la frappe dans les modales
 

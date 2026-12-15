@@ -9,6 +9,74 @@ import { nextSortState } from "../lib/tableSort";
 import { OrganizationView } from "./ExtraViews";
 import EscalationSettingsPanel from "./EscalationSettingsPanel";
 import InfoHelpButton from "./InfoHelpButton";
+import UpdateModal from "./UpdateModal";
+import { APP_VERSION, silentCheckForUpdate } from "../lib/updater";
+import type { Update } from "@tauri-apps/plugin-updater";
+
+/** Onglets Administration : utilisateurs (défaut), organisation, à propos & mises à jour (V1.0.2). */
+export type AdminTab = "users" | "organisation" | "about";
+
+/**
+ * V1.0.2 — Panneau « À propos & Mises à jour » (Administration) : version installée,
+ * bouton « Vérifier les mises à jour » (pastille + modale floutée si disponible),
+ * sauvegarde automatique du coffre local avant installation.
+ */
+function AboutUpdatesPanel({ ctx }: { ctx: StoreCtx }) {
+  const { t } = useTranslation();
+  const [checking, setChecking] = useState(false);
+  const [availableUpdate, setAvailableUpdate] = useState<Update | null>(null);
+  const [showUpdateModal, setShowUpdateModal] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  const handleCheck = async () => {
+    setChecking(true);
+    setNotice("");
+    try {
+      const { update, error } = await silentCheckForUpdate();
+      if (update) {
+        setAvailableUpdate(update);
+        setShowUpdateModal(true);
+      } else {
+        setNotice(error ? t("updater.checkingFailed") : t("updater.upToDate", { version: APP_VERSION }));
+      }
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow">
+      <div>
+        <h2 className="flex items-center gap-1.5 text-lg font-semibold">
+          {t("updater.aboutTitle")}<InfoHelpButton helpKey="autoUpdate" />
+        </h2>
+        <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-muted">
+          <span>{t("updater.aboutHint")}</span><InfoHelpButton helpKey="autoUpdate" />
+        </p>
+      </div>
+      <p className="text-sm">{t("updater.installedVersion", { version: APP_VERSION })}</p>
+      {availableUpdate && (
+        <p className="text-sm font-semibold text-amber-700 dark:text-amber-300" role="status">
+          {t("updater.available", { version: availableUpdate.version })}
+        </p>
+      )}
+      {notice && <p className="text-sm" role="status">{notice}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={btnAdd} disabled={checking} onClick={() => void handleCheck()}>
+          {checking ? t("updater.checking") : t("updater.check")}
+        </button>
+        {availableUpdate && (
+          <button type="button" className={btnGhost} onClick={() => setShowUpdateModal(true)}>
+            {t("updater.available", { version: availableUpdate.version })}
+          </button>
+        )}
+      </div>
+      {showUpdateModal && availableUpdate && (
+        <UpdateModal update={availableUpdate} mode={ctx.mode} onClose={() => setShowUpdateModal(false)} />
+      )}
+    </div>
+  );
+}
 
 const ROLES: Role[] = ["Admin", "FleetManager", "Direction", "FieldAgent"];
 const cls = "w-full rounded-lg border border-border bg-card px-3 py-2 text-sm";
@@ -47,10 +115,11 @@ function UserFields({ form, onChange, selfLocked, withPassword }: {
   );
 }
 
-export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; initialTab?: "users" | "organisation" }) {
+export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; initialTab?: AdminTab }) {
   const { t } = useTranslation();
   // V0.4.2 : page Administration à deux onglets — Utilisateurs & Droits (RBAC) / Organisation & Identité.
-  const [adminTab, setAdminTab] = useState<"users" | "organisation">(initialTab ?? "users");
+  // V1.0.2 : troisième onglet « À propos & Mises à jour » (auto-updater signé).
+  const [adminTab, setAdminTab] = useState<AdminTab>(initialTab ?? "users");
   useEffect(() => { if (initialTab) setAdminTab(initialTab); }, [initialTab]);
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
@@ -209,8 +278,19 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
         >
           🏢 {t("admin.tabOrganisation")}
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={adminTab === "about"}
+          onClick={() => setAdminTab("about")}
+          className={`rounded-lg px-3 py-1.5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-accent ${adminTab === "about" ? "bg-accent text-white hover:bg-accent-dark" : "border border-border bg-card"}`}
+        >
+          ⬆ {t("admin.tabAbout")}
+        </button>
       </div>
-      {adminTab === "organisation" ? (
+      {adminTab === "about" ? (
+        <AboutUpdatesPanel ctx={ctx} />
+      ) : adminTab === "organisation" ? (
         <div className="space-y-4">
           <OrganizationView />
           <EscalationSettingsPanel ctx={ctx} />

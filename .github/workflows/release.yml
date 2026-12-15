@@ -1,0 +1,52 @@
+# V1.0.2 — Release signée Nexus Fleet (auto-updater Minisign + GitHub Releases).
+# Déclenchement : tag `v*` (ex. `v1.0.2`).
+# Secrets GitHub requis (Settings → Secrets and variables → Actions) :
+#   - TAURI_SIGNING_PRIVATE_KEY           : contenu de la clé privée Minisign
+#                                            (`npm run tauri signer generate -w ~/.tauri/nexusfleet.key`)
+#   - TAURI_SIGNING_PRIVATE_KEY_PASSWORD  : mot de passe de cette clé (vide si aucun)
+# Workflow officiel `tauri-apps/tauri-action@v0` : compile la release Windows,
+# publie l'installeur `-setup.exe`, l'archive signée `.sig` et le manifeste
+# `latest.json` attendu par `tauri-plugin-updater` (endpoint configuré dans
+# `src-tauri/tauri.conf.json` → `plugins.updater.endpoints`).
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  publish-tauri:
+    permissions:
+      contents: write
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install frontend dependencies
+        run: npm install
+
+      - name: Build and publish signed release (GitHub Releases)
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "Nexus Fleet ${{ github.ref_name }}"
+          releaseBody: "Voir les assets ci-dessous pour télécharger et installer cette version. Le manifeste `latest.json` (auto-updater signé) est publié automatiquement par tauri-action."
+          releaseDraft: false
+          prerelease: false
+          projectPath: .

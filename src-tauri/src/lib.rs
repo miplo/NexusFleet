@@ -49,6 +49,20 @@ fn get_readme_content() -> AppResult<String> {
     Ok(include_str!("../../README.md").to_string())
 }
 
+/// V1.0.2 - Sauvegarde automatique du coffre local AVANT mise a jour.
+/// Mode Local : copie atomique du coffre `.nxdb` vers `<coffre>.nxdb.pre-update.bak`
+/// (store local ferme au prealable pour un snapshot coherent du fichier principal).
+/// Modes PostgreSQL / Microsoft 365 : statut propre sans blocage (`backupPath: null`).
+/// La logique de copie vit dans `store::backup_vault_before_update`.
+#[tauri::command]
+fn backup_vault_before_update(state: tauri::State<'_, AppState>, mode: String) -> AppResult<store::PreUpdateBackup> {
+    store::backup_vault_before_update(&mode, &store::vault_path(), || {
+        if let Ok(mut guard) = state.local.lock() {
+            *guard = None;
+        }
+    })
+}
+
 #[tauri::command]
 fn get_status(state: tauri::State<'_, AppState>) -> AppResult<serde_json::Value> {
     let _ = open_local(&state);
@@ -547,6 +561,10 @@ async fn entra_exchange(profile: ConnectionProfile, code: String) -> AppResult<s
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        // V1.0.2 : auto-updater signé (Minisign, endpoint GitHub Releases — voir tauri.conf.json).
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        // V1.0.2 : redémarrage propre après installation (macOS/Linux ; Windows = installeur NSIS).
+        .plugin(tauri_plugin_process::init())
         .manage(AppState { local: Mutex::new(None) })
         .invoke_handler(tauri::generate_handler![
             get_readme_content, get_status, create_first_admin, local_login, list_users, create_user,
@@ -556,7 +574,8 @@ pub fn run() {
             get_my_profile, update_my_profile, change_my_password,
             bloc3_list_alerts, bloc3_run_cycle, bloc3_acknowledge, bloc3_preview_emails,
             bloc3_get_settings, bloc3_save_settings, bloc3_test_email, bloc3_simulate_obd,
-            bloc3_list_cnil, bloc3_gps_exception
+            bloc3_list_cnil, bloc3_gps_exception,
+            backup_vault_before_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

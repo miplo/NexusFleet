@@ -192,6 +192,134 @@ pub fn vault_path() -> PathBuf {
     base.join("Nexus Fleet").join("nexusfleet.nxdb")
 }
 
+// ===== V1.0.2 : sauvegarde automatique du coffre local avant mise à jour =====
+
+/// Chemin du snapshot pré-update : `<coffre>.pre-update.bak`
+/// (ex. `nexusfleet.nxdb.pre-update.bak`, à côté du coffre).
+pub fn pre_update_backup_path(vault: &std::path::Path) -> PathBuf {
+    let mut s = vault.as_os_str().to_owned();
+    s.push(".pre-update.bak");
+    PathBuf::from(s)
+}
+
+/// Résultat de `backup_vault_before_update` (sérialisé vers le frontend).
+/// `backupPath` est `null` hors mode Local (PostgreSQL / Microsoft 365 : aucune
+/// donnée locale à protéger, la mise à jour n'est jamais bloquée).
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct PreUpdateBackup {
+    pub mode: String,
+    #[serde(rename = "backupPath")]
+    pub backup_path: Option<String>,
+    pub backed_up: bool,
+}
+
+/// Copie atomique du coffre `.nxdb` vers `<coffre>.nxdb.pre-update.bak` :
+/// écriture dans un fichier temporaire du même dossier, `fsync`, puis
+/// renommage atomique sur la destination (jamais de `.bak` tronqué ou partiel).
+/// Les fichiers `-wal`/`-shm` SQLite sont **exclus** : ils ne sont pas copiés
+/// (un snapshot cohérent exige une copie du seul fichier principal ; l'appelant
+/// ferme au préalable le store local — voir `backup_vault_before_update`).
+fn atomic_copy_vault(vault: &std::path::Path) -> AppResult<PathBuf> {
+    use std::io::Write;
+    let dest = pre_update_backup_path(vault);
+    let dir = dest.parent().ok_or_else(|| AppError::Message("pre-update backup: dossier parent introuvable".into()))?;
+    std::fs::create_dir_all(dir)
+        .map_err(|e| AppError::Message(format!("pre-update backup: création dossier {} : {e}", dir.display())))?;
+    let bytes = std::fs::read(vault)
+        .map_err(|e| AppError::Message(format!("pre-update backup: lecture coffre {} : {e}", vault.display())))?;
+    let tmp_name = format!("nexusfleet-pre-update-{}.tmp", Uuid::new_v4());
+    let tmp = dir.join(tmp_name);
+    {
+        let mut f = std::fs::File::create(&tmp)
+            .map_err(|e| AppError::Message(format!("pre-update backup: création {} : {e}", tmp.display())))?;
+        f.write_all(&bytes)
+            .map_err(|e| AppError::Message(format!("pre-update backup: écriture {} : {e}", tmp.display())))?;
+        f.sync_all()
+            .map_err(|e| AppError::Message(format!("pre-update backup: fsync {} : {e}", tmp.display())))?;
+    }
+    std::fs::rename(&tmp, &dest).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        AppError::Message(format!("pre-update backup: renommage vers {} : {e}", dest.display()))
+    })?;
+    Ok(dest)
+}
+
+/// Sauvegarde préalable du coffre local avant téléchargement/installation d'une
+/// mise à jour (V1.0.2). En mode **Local chiffré**, copie atomiquement le coffre
+/// `.nxdb` vers `<coffre>.nxdb.pre-update.bak`. En mode **PostgreSQL** ou
+/// **Microsoft 365**, retourne un statut propre (`backedUp: false`,
+/// `backupPath: null`) sans bloquer la mise à jour.
+///
+/// `close_local` déconnecte le store local ouvert (point de montage SQLite) afin
+/// que la copie du fichier principal soit cohérente ; il est invoqué uniquement
+/// en mode Local, avant la copie.
+pub fn backup_vault_before_update(mode: &str, vault: &std::path::Path, close_local: impl FnOnce()) -> AppResult<PreUpdateBackup> {
+    if mode != "local" {
+        return Ok(PreUpdateBackup {
+            mode: mode.to_owned(),
+            backup_path: None,
+            backed_up: false,
+        });
+    }
+    // Point de montage SQLite fermé : le fichier principal est stable pour la copie.
+    close_local();
+    let dest = atomic_copy_vault(vault)?;
+    Ok(PreUpdateBackup {
+        mode: mode.to_owned(),
+        backup_path: Some(dest.to_string_lossy().to_string()),
+        backed_up: true,
+    })
+}
+
+#[cfg(test)]
+#[allow(clippy::items_after_test_module)]
+mod pre_update_backup_tests {
+    use super::*;
+
+    fn tmp_vault() -> PathBuf {
+        let p = std::env::temp_dir().join(format!("nexusfleet-preupdate-test-{}.nxdb", Uuid::new_v4()));
+        std::fs::write(&p, b"vault-bytes-v1.0.2").expect("write temp vault");
+        p
+    }
+
+    #[test]
+    fn pre_update_backup_copies_vault_atomically() {
+        let vault = tmp_vault();
+        let dest_expected = pre_update_backup_path(&vault);
+        let result = backup_vault_before_update("local", &vault, || {}).expect("local backup");
+        assert!(result.backed_up);
+        assert_eq!(result.mode, "local");
+        assert_eq!(result.backup_path.as_deref(), Some(dest_expected.to_string_lossy().as_ref()));
+        assert_eq!(std::fs::read(&dest_expected).expect("read .bak"), b"vault-bytes-v1.0.2");
+        assert!(std::fs::read(&vault).expect("read vault").starts_with(b"vault-bytes"));
+        // Aucun fichier temporaire résiduel dans le dossier.
+        let leftovers: Vec<_> = std::fs::read_dir(vault.parent().unwrap())
+            .expect("read_dir")
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .filter(|n| n.starts_with("nexusfleet-pre-update-"))
+            .collect();
+        assert!(leftovers.is_empty(), "fichiers temporaires résiduels : {leftovers:?}");
+        let _ = std::fs::remove_file(&vault);
+        let _ = std::fs::remove_file(&dest_expected);
+    }
+
+    #[test]
+    fn pre_update_backup_skips_remote_modes_without_blocking() {
+        let vault = tmp_vault();
+        for mode in ["postgres", "entra"] {
+            let dest = pre_update_backup_path(&vault);
+            let _ = std::fs::remove_file(&dest);
+            let result = backup_vault_before_update(mode, &vault, || panic!("close_local ne doit pas être appelé hors mode local")).expect("remote status");
+            assert!(!result.backed_up);
+            assert_eq!(result.backup_path, None);
+            assert_eq!(result.mode, mode);
+            assert!(!dest.exists(), "aucun .bak en mode {mode}");
+        }
+        let _ = std::fs::remove_file(&vault);
+    }
+}
+
 pub fn make_session(user: &User, mode: &str) -> AuthSession {
     AuthSession {
         user_id: user.id.clone(),
