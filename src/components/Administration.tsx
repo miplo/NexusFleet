@@ -20,6 +20,31 @@ const roleBadge: Record<Role, string> = {
 interface UserFormState { username: string; displayName: string; role: Role; email: string; isActive: boolean; password: string }
 const emptyForm = (): UserFormState => ({ username: "", displayName: "", role: "FieldAgent", email: "", isActive: true, password: "" });
 
+/**
+ * V0.4.3 : champs utilisateur déclarés au niveau racine du module (jamais dans
+ * Administration), à identité de composant stable — aucun remontage à la frappe,
+ * focus et saisie continue préservés dans « + Nouvel utilisateur » et « Modifier ».
+ */
+function UserFields({ form, onChange, selfLocked, withPassword }: {
+  form: UserFormState; onChange: (v: UserFormState) => void; selfLocked: boolean; withPassword: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <label className="text-sm">{t("admin.displayName")}<input className={cls} value={form.displayName} onChange={(e) => onChange({ ...form, displayName: e.target.value })} /></label>
+      <label className="text-sm">{t("admin.usernameEmail")}<input className={cls} value={form.username} onChange={(e) => onChange({ ...form, username: e.target.value })} /></label>
+      <label className="text-sm">{t("admin.role")}<select className={cls} value={form.role} disabled={selfLocked} onChange={(e) => onChange({ ...form, role: e.target.value as Role })}>
+        {ROLES.map((r) => <option key={r} value={r}>{t(`roles.${r}`)}</option>)}
+      </select></label>
+      <label className="text-sm">{t("admin.status")}<select className={cls} value={form.isActive ? "active" : "inactive"} disabled={selfLocked} onChange={(e) => onChange({ ...form, isActive: e.target.value === "active" })}>
+        <option value="active">{t("admin.active")}</option><option value="inactive">{t("admin.disabled")}</option>
+      </select></label>
+      <label className="text-sm sm:col-span-2">{t("admin.email")}<input className={cls} value={form.email} onChange={(e) => onChange({ ...form, email: e.target.value })} /></label>
+      {withPassword && <label className="text-sm sm:col-span-2">{t("admin.password")}<input type="password" className={cls} value={form.password} onChange={(e) => onChange({ ...form, password: e.target.value })} autoComplete="new-password" /></label>}
+    </div>
+  );
+}
+
 export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; initialTab?: "users" | "organisation" }) {
   const { t } = useTranslation();
   // V0.4.2 : page Administration à deux onglets — Utilisateurs & Droits (RBAC) / Organisation & Identité.
@@ -153,20 +178,12 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
     } catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
   };
 
-  const userFields = (f: UserFormState, setF: (v: UserFormState) => void, target: User | null, withPassword: boolean) => (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <label className="text-sm">{t("admin.displayName")}<input className={cls} value={f.displayName} onChange={(e) => setF({ ...f, displayName: e.target.value })} /></label>
-      <label className="text-sm">{t("admin.usernameEmail")}<input className={cls} value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} /></label>
-      <label className="text-sm">{t("admin.role")}<select className={cls} value={f.role} disabled={target !== null && isSelf(target)} onChange={(e) => setF({ ...f, role: e.target.value as Role })}>
-        {ROLES.map((r) => <option key={r} value={r}>{t(`roles.${r}`)}</option>)}
-      </select></label>
-      <label className="text-sm">{t("admin.status")}<select className={cls} value={f.isActive ? "active" : "inactive"} disabled={target !== null && isSelf(target)} onChange={(e) => setF({ ...f, isActive: e.target.value === "active" })}>
-        <option value="active">{t("admin.active")}</option><option value="inactive">{t("admin.disabled")}</option>
-      </select></label>
-      <label className="text-sm sm:col-span-2">{t("admin.email")}<input className={cls} value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>
-      {withPassword && <label className="text-sm sm:col-span-2">{t("admin.password")}<input type="password" className={cls} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} autoComplete="new-password" /></label>}
-    </div>
-  );
+  // V0.4.3 : onClose stables (useCallback) — plus aucune identité neuve à chaque frappe,
+  // en complément du ref interne de ModalDialog (voir ModalDialog.tsx).
+  const closeCreate = useCallback(() => setCreating(false), []);
+  const closeEdit = useCallback(() => setEditing(null), []);
+  const closePassword = useCallback(() => setPwTarget(null), []);
+  const closeDelete = useCallback(() => setToDelete(null), []);
 
   return (
     <section className="space-y-4">
@@ -260,48 +277,48 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
       )}
 
       {creating && (
-        <ModalDialog title={t("admin.newUser")} onClose={() => setCreating(false)}>
+        <ModalDialog title={t("admin.newUser")} onClose={closeCreate}>
           <div className="space-y-4">
-            {userFields(form, setForm, null, true)}
+            <UserFields form={form} onChange={setForm} selfLocked={false} withPassword />
             <div className="flex flex-wrap gap-2">
               <button className={btnAdd} disabled={busy} onClick={() => void submitCreate()}>{t("admin.createUser")}</button>
-              <button className={btnGhost} disabled={busy} onClick={() => setCreating(false)}>{t("common.cancel")}</button>
+              <button className={btnGhost} disabled={busy} onClick={closeCreate}>{t("common.cancel")}</button>
             </div>
           </div>
         </ModalDialog>
       )}
       {editing && (
-        <ModalDialog title={`${t("common.edit")} — ${editing.displayName}`} onClose={() => setEditing(null)}>
+        <ModalDialog title={`${t("common.edit")} — ${editing.displayName}`} onClose={closeEdit}>
           <div className="space-y-4">
-            {userFields(editForm, setEditForm, editing, false)}
+            <UserFields form={editForm} onChange={setEditForm} selfLocked={isSelf(editing)} withPassword={false} />
             {isSelf(editing) && <p className="text-xs text-muted">{t("admin.selfProtectionHint")}</p>}
             <div className="flex flex-wrap gap-2">
               <button className={btnAdd} disabled={busy} onClick={() => void submitEdit()}>{t("common.save")}</button>
-              <button className={btnGhost} disabled={busy} onClick={() => setEditing(null)}>{t("common.cancel")}</button>
+              <button className={btnGhost} disabled={busy} onClick={closeEdit}>{t("common.cancel")}</button>
             </div>
           </div>
         </ModalDialog>
       )}
       {pwTarget && (
-        <ModalDialog title={`${t("admin.resetPasswordTitle")} — ${pwTarget.displayName}`} onClose={() => setPwTarget(null)}>
+        <ModalDialog title={`${t("admin.resetPasswordTitle")} — ${pwTarget.displayName}`} onClose={closePassword}>
           <div className="space-y-4">
             <p className="text-sm text-muted">{t("admin.resetPasswordHint")}</p>
             <label className="block text-sm">{t("admin.newPassword")}<input type="password" className={cls} value={pwValue} onChange={(e) => setPwValue(e.target.value)} autoComplete="new-password" /></label>
             <label className="block text-sm">{t("admin.confirmPassword")}<input type="password" className={cls} value={pwConfirm} onChange={(e) => setPwConfirm(e.target.value)} autoComplete="new-password" /></label>
             <div className="flex flex-wrap gap-2">
               <button className={btnAdd} disabled={busy} onClick={() => void submitPassword()}>🔑 {t("admin.resetPassword")}</button>
-              <button className={btnGhost} disabled={busy} onClick={() => setPwTarget(null)}>{t("common.cancel")}</button>
+              <button className={btnGhost} disabled={busy} onClick={closePassword}>{t("common.cancel")}</button>
             </div>
           </div>
         </ModalDialog>
       )}
       {toDelete && (
-        <ModalDialog title={t("common.confirmDeleteTitle")} onClose={() => setToDelete(null)}>
+        <ModalDialog title={t("common.confirmDeleteTitle")} onClose={closeDelete}>
           <div className="space-y-4">
             <p className="text-sm" role="alert">{t("admin.deleteUserBody", { label: `${toDelete.displayName} (${toDelete.username})` })}</p>
             <div className="flex flex-wrap gap-2">
               <button className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white hover:bg-red-700 disabled:opacity-50" disabled={busy} onClick={() => void confirmDelete()}>🗑 {t("common.confirmDeleteBtn")}</button>
-              <button className={btnGhost} disabled={busy} onClick={() => setToDelete(null)}>{t("common.cancel")}</button>
+              <button className={btnGhost} disabled={busy} onClick={closeDelete}>{t("common.cancel")}</button>
             </div>
           </div>
         </ModalDialog>
