@@ -21,6 +21,10 @@ pub fn profile_key(p: &ConnectionProfile) -> String {
     format!("pg:{}@{}:{}:{}", p.username.as_deref().unwrap_or(""), p.host.as_deref().unwrap_or(""), p.port.unwrap_or(5432), p.database.as_deref().unwrap_or(""))
 }
 
+const USERS_DDL: &str = "CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, display_name TEXT NOT NULL, email TEXT, role TEXT NOT NULL, is_active BOOLEAN NOT NULL DEFAULT true, password_hash TEXT, created_at TEXT NOT NULL, provider_id TEXT, first_name TEXT, last_name TEXT, phone TEXT, service_unit TEXT, site TEXT, job_title TEXT, signature_notes TEXT)";
+const USERS_SELECT: &str = "SELECT id,username,display_name,email,role,is_active,password_hash,created_at,provider_id,first_name,last_name,phone,service_unit,site,job_title,signature_notes FROM users";
+const PROFILE_MIGRATION: &str = "ALTER TABLE users ADD COLUMN IF NOT EXISTS first_name TEXT; ALTER TABLE users ADD COLUMN IF NOT EXISTS last_name TEXT; ALTER TABLE users ADD COLUMN IF NOT EXISTS phone TEXT; ALTER TABLE users ADD COLUMN IF NOT EXISTS service_unit TEXT; ALTER TABLE users ADD COLUMN IF NOT EXISTS site TEXT; ALTER TABLE users ADD COLUMN IF NOT EXISTS job_title TEXT; ALTER TABLE users ADD COLUMN IF NOT EXISTS signature_notes TEXT";
+
 pub async fn test_connection(p: &ConnectionProfile, password: Option<&str>) -> AppResult<String> {
     let cfg = build_config(p, password)?;
     let use_tls = !matches!(p.ssl_mode.as_deref(), Some("disable"));
@@ -34,16 +38,18 @@ pub async fn test_connection(p: &ConnectionProfile, password: Option<&str>) -> A
             .map_err(|e| AppError::Message(format!("postgres tls: {e}")))?;
         tokio::spawn(async move { let _ = connection.await; });
         let client = client;
-        client.simple_query("CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, display_name TEXT NOT NULL, email TEXT, role TEXT NOT NULL, is_active BOOLEAN NOT NULL DEFAULT true, password_hash TEXT, created_at TEXT NOT NULL, provider_id TEXT)")
+        client.simple_query(USERS_DDL)
             .await.map_err(|e| AppError::Message(format!("init users: {e}")))?;
+        let _ = client.simple_query(PROFILE_MIGRATION).await;
         Ok(format!("connected (TLS Schannel) to {}; users table ready", p.host.as_deref().unwrap_or("localhost")))
     } else {
         let (client, connection) = cfg.connect(NoTls).await
             .map_err(|e| AppError::Message(format!("postgres: {e}")))?;
         tokio::spawn(async move { let _ = connection.await; });
         let client = client;
-        client.simple_query("CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, display_name TEXT NOT NULL, email TEXT, role TEXT NOT NULL, is_active BOOLEAN NOT NULL DEFAULT true, password_hash TEXT, created_at TEXT NOT NULL, provider_id TEXT)")
+        client.simple_query(USERS_DDL)
             .await.map_err(|e| AppError::Message(format!("init users: {e}")))?;
+        let _ = client.simple_query(PROFILE_MIGRATION).await;
         Ok("connected; users table ready".into())
     }
 }
@@ -92,7 +98,8 @@ impl PostgresStore {
         // V0.3.7 : colonne Référence (schéma neuf dans FLEET_SCHEMA ; IF NOT EXISTS pour les bases existantes).
         // Le payload JSONB de fleet_items porte déjà `reference` (zéro mapping colonne nécessaire).
         client.batch_execute("ALTER TABLE specs ADD COLUMN IF NOT EXISTS reference TEXT").await.map_err(|e| AppError::Message(format!("pg specs.reference: {e}")))?;
-        client.batch_execute("CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, display_name TEXT NOT NULL, email TEXT, role TEXT NOT NULL, is_active BOOLEAN NOT NULL DEFAULT true, password_hash TEXT, created_at TEXT NOT NULL, provider_id TEXT)").await.map_err(|e| AppError::Message(format!("pg users: {e}")))?;
+        client.batch_execute(USERS_DDL).await.map_err(|e| AppError::Message(format!("pg users: {e}")))?;
+        client.batch_execute(PROFILE_MIGRATION).await.map_err(|e| AppError::Message(format!("pg users profil: {e}")))?;
         *self.client.lock().map_err(|_| AppError::Message("lock poisoned".into()))? = Some(client);
         Ok(())
     }
@@ -104,12 +111,14 @@ fn pg_row_to_user(r: &tokio_postgres::Row) -> User {
         id: r.get(0), username: r.get(1), display_name: r.get(2), email: r.get(3),
         role: Role::from_str(&role_s).unwrap_or(Role::FieldAgent),
         is_active: r.get(5), password_hash: r.get(6), created_at: r.get(7), provider_id: r.get(8),
+        first_name: r.get(9), last_name: r.get(10), phone: r.get(11), service_unit: r.get(12),
+        site: r.get(13), job_title: r.get(14), signature_notes: r.get(15),
     }
 }
 
 async fn pg_list_users(p: &ConnectionProfile, pw: Option<&str>) -> AppResult<Vec<User>> {
     let client = connect_client(p, pw).await?;
-    let rows = client.query("SELECT id,username,display_name,email,role,is_active,password_hash,created_at,provider_id FROM users ORDER BY created_at", &[])
+    let rows = client.query(&format!("{USERS_SELECT} ORDER BY created_at"), &[])
         .await.map_err(|e| AppError::Message(format!("pg list_users: {e}")))?;
     Ok(rows.iter().map(pg_row_to_user).collect())
 }
@@ -135,8 +144,8 @@ impl FleetDataStore for PostgresStore {
             let mut u = user.clone();
             if let Some(p) = password { if !p.is_empty() { u.password_hash = Some(security::hash_password(p)?); } }
             let client = connect_client(&self.profile, self.password.as_deref()).await?;
-            client.execute("INSERT INTO users (id,username,display_name,email,role,is_active,password_hash,created_at,provider_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
-                &[&u.id, &u.username, &u.display_name, &u.email, &u.role.as_str(), &u.is_active, &u.password_hash, &u.created_at, &u.provider_id])
+            client.execute("INSERT INTO users (id,username,display_name,email,role,is_active,password_hash,created_at,provider_id,first_name,last_name,phone,service_unit,site,job_title,signature_notes) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)",
+                &[&u.id, &u.username, &u.display_name, &u.email, &u.role.as_str(), &u.is_active, &u.password_hash, &u.created_at, &u.provider_id, &u.first_name, &u.last_name, &u.phone, &u.service_unit, &u.site, &u.job_title, &u.signature_notes])
                 .await.map_err(|e| AppError::Message(format!("pg create_user: {e}")))?;
             Ok(u)
         })
@@ -185,6 +194,45 @@ impl FleetDataStore for PostgresStore {
             let client = connect_client(&self.profile, self.password.as_deref()).await?;
             client.execute("DELETE FROM users WHERE id=$1", &[&target_id])
                 .await.map_err(|e| AppError::Message(format!("pg delete_user: {e}")))?;
+            Ok(())
+        })
+    }
+    fn get_my_profile<'a>(&'a self, user_id: &'a str) -> BoxFuture<'a, AppResult<User>> {
+        Box::pin(async move {
+            let users = pg_list_users(&self.profile, self.password.as_deref()).await?;
+            users.into_iter().find(|u| u.id == user_id)
+                .ok_or_else(|| AppError::Message("user not found".into()))
+        })
+    }
+    fn update_my_profile<'a>(&'a self, updated: &'a User) -> BoxFuture<'a, AppResult<User>> {
+        Box::pin(async move {
+            let users = pg_list_users(&self.profile, self.password.as_deref()).await?;
+            let target = users.into_iter().find(|u| u.id == updated.id)
+                .ok_or_else(|| AppError::Message("user not found".into()))?;
+            let mut out = target;
+            crate::store::apply_profile_personal(&mut out, updated);
+            let client = connect_client(&self.profile, self.password.as_deref()).await?;
+            client.execute("UPDATE users SET display_name=$1, first_name=$2, last_name=$3, phone=$4, service_unit=$5, site=$6, job_title=$7, signature_notes=$8 WHERE id=$9",
+                &[&out.display_name, &out.first_name, &out.last_name, &out.phone, &out.service_unit, &out.site, &out.job_title, &out.signature_notes, &out.id])
+                .await.map_err(|e| AppError::Message(format!("pg update_my_profile: {e}")))?;
+            Ok(out)
+        })
+    }
+    fn change_my_password<'a>(&'a self, user_id: &'a str, old_password: &'a str, new_password: &'a str) -> BoxFuture<'a, AppResult<()>> {
+        Box::pin(async move {
+            if new_password.is_empty() { return Err(AppError::Message("password required".into())); }
+            let users = pg_list_users(&self.profile, self.password.as_deref()).await?;
+            let target = users.into_iter().find(|u| u.id == user_id)
+                .ok_or_else(|| AppError::Message("user not found".into()))?;
+            let current = target.password_hash.as_deref()
+                .ok_or_else(|| AppError::Message("no password set".into()))?;
+            if !security::verify_password(old_password, current) {
+                return Err(AppError::Message("invalid credentials".into()));
+            }
+            let hash = security::hash_password(new_password)?;
+            let client = connect_client(&self.profile, self.password.as_deref()).await?;
+            client.execute("UPDATE users SET password_hash=$1 WHERE id=$2", &[&hash, &user_id])
+                .await.map_err(|e| AppError::Message(format!("pg change_my_password: {e}")))?;
             Ok(())
         })
     }

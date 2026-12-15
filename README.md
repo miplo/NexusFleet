@@ -2,7 +2,7 @@
 
 Solution open source et souveraine de gestion et suivi de flotte automobile — application desktop Windows (`.exe`), sans abonnement.
 
-**Licence :** GNU AGPL-3.0 (`LICENSE`). **Version :** 0.3.8 (Tolérance des cellules vides SharePoint « ; »/« - »/« N/A » dans l'import TSV ; ajout des valeurs « Voiture », « GNR » et « Aucune » aux enums Énergie/Type de véhicule ; colonnes finales hors périmètre grille #20 ignorées par défaut). Voir `CDC.md` (§2.3, §5) et `CHANGELOG.md`.
+**Licence :** GNU AGPL-3.0 (`LICENSE`). **Version :** 0.4.0 (icônes SVG colorées de la barre latérale ; toasts fermables ; centre de notifications par cloche ; page Profil self-service persistée). Voir `CDC.md` (§2.1, §5.4) et `CHANGELOG.md`.
 
 ## 3 modes de connexion
 
@@ -32,6 +32,19 @@ Aligned 1:1 sur les listes SharePoint existantes (CDC §5) : 10 listes métier (
 
 Sur chaque liste FLEET et **chaque écran**, le bouton primaire explicite **« + AJOUT … »** (libellé selon l'onglet actif : véhicule, spécification, entretien, fournisseur, contrôle, équipement sécurité, relevé km, carte carburant, consommation, sinistre, conflit Outlook, agent) est placé **à côté de « Importer (coller) » ET juste sous le tableau** concerné. Le clic ouvre une **modale centrée avec flou d'arrière-plan** (`fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-md`, fermeture Échap ou clic extérieur) contenant tous les champs CDC de l'entité ; la soumission appelle `fleet_upsert_cmd` → `FleetDataStore::fleet_upsert` (Local / PostgreSQL / Microsoft Lists), ferme la modale, affiche « Enregistré ✓ » et recharge immédiatement tableaux, KPIs et graphiques. Séparation stricte des domaines (V0.3.6) : la page **Parc véhicules** affiche uniquement les Spécifications véhicule (KPIs + 3 graphiques, filtres/recherche, tableau unique, `+ AJOUT VÉHICULE` + `Importer (coller)`) et ouvre exclusivement la modale **Spécifications véhicule** (`fleet_upsert` sur `specs`) ; la nouvelle page **Compteur véhicules** (juste sous Parc dans *Gestion de flotte*) affiche uniquement les compteurs (recherche, tableau unique, `+ AJOUT COMPTEUR` + `Importer (coller)`) et ouvre exclusivement la modale **Compteur véhicule** (`fleet_upsert` sur `compteur`, sélecteur Véhicule pointant vers Spécifications véhicule). L'ancienne fiche unifiée fusionnée est supprimée ; aucune modale ne fusionne deux domaines. Chaque ligne de tableau dispose d'une colonne **Actions** : **✏️ Modifier** (même modale pré-remplie) et **🗑 Supprimer** ouvrant une **modale de confirmation floutée** rappelant le libellé de l'élément et précisant que la suppression est définitive et irréversible (« Annuler » / « Confirmer la suppression » rouge → `fleet_delete_cmd`). La mention « Lecture seule » n'est plus affichée pour les rôles `Admin` et `FleetManager`.
 
+## Interface V0.4.0 : icônes SVG, toasts, notifications et Profil
+
+- **Icônes SVG colorées** (`src/components/NavIcons.tsx`) : chaque entrée de la barre latérale affiche un glyphe vectoriel à aplats vifs sur pastille blanche arrondie (`bg-white/95`), lisible sur le fond `#62a6a7`. En pied de sidebar, sous Administration (Admin uniquement), le bloc **Profil** (avec le nom connecté) et **Se déconnecter** remplacent le bouton de déconnexion de la barre supérieure.
+- **Toasts fermables** (`src/components/ToastBanner.tsx`) : bouton **×**, auto-fermeture 6 s (pause au survol/focus), bouton « Afficher dans le dossier » pour les exports (`revealItemInDir` via le plugin opener). Le bandeau d'erreur du Workspace est fermable lui aussi.
+- **Centre de notifications** (cloche 🛎 avant « ? », `NotificationCenter.tsx` + `src/lib/notifications.ts`) : critiques (véhicule rouge ou `Hors Service/Panne`), échéances à venir (< 30 j ou < 1 500 km), conflits Outlook à traiter ; badge non-lus, « lu » persisté en `localStorage` par utilisateur, navigation au clic vers la vue concernée, bouton Actualiser.
+- **Page Profil** (`ProfilPage.tsx`, Rust `get_my_profile`/`update_my_profile`/`change_my_password`) : nom affiché, prénom, nom, téléphone, service/unité, site, fonction, signature/notes modifiables par l'utilisateur lui-même, persistés côté Rust (7 nouveaux champs optionnels du modèle `User`, migration SQLite idempotente, `ADD COLUMN IF NOT EXISTS` PostgreSQL) ; changement de mot de passe local vérifié + haché Argon2id côté Rust. L'identité est résolue côté Rust (`resolve_self`) : jamais le rôle/email du payload ; en Entra SSO le profil est en lecture seule. Les badges **Rôle**/**Mode actif** sont désormais en barre d'état basse, à droite.
+
+## Tri, filtres dynamiques et thème (V0.3.9)
+
+- **Thème segmenté** (`src/components/ThemeSwitch.tsx`) : pilule `role="radiogroup"` **☀️ Clair / 🌙 Sombre / 🖥️ Système** dans la barre supérieure (visible aussi sur l'écran de connexion) ; l'option active est détachée en blanc surélevé, le choix est persisté en `localStorage` via `useTheme` et la bascule est immédiate.
+- **Tri par chevrons** (`src/components/Sortable.tsx`, en-têtes `SortableColumnHeader`) : chevron `↕` au repos, `↑`/`↓` en `#62a6a7` sur la colonne active, cycle **ascendant → descendant → ordre par défaut**, avec `aria-sort` et libellés accessibles i18n (`sort.*`). La comparaison typée vit dans `src/lib/tableSort.ts` : montants localisés FR (« 1 500,50 € », « 1.500 »), km/années/litres numériques, dates ISO et `JJ/MM/AAAA` chronologiques, références naturelles (`…0001` à `…0038` dans l'ordre numérique), valeurs vides en fin de tri croissant, tri stable.
+- **Filtres dynamiques** alimentés par les valeurs réellement présentes (enums du modèle fusionnés avec les valeurs du terrain), recherche sur les libellés résolus (lookups), bouton **Réinitialiser** et compteur « X enregistrements affichés sur Y » (`filters.*` FR/EN) : `CrudTable` générique (entretiens : type + prestataire ; échéances : type de contrôle + état d'échéance dérivé de `dateCont` — dépassée / ≤ 30 j / OK / aucune — + prestataire ; relevés, consommations, cartes, sinistres, équipements, conflits, agents, fournisseurs, compteur), page **Parc** (catégorie/énergie/type/statut/marque), page **Compteur** (site/service/budget/disponibilité), **Administration** (rôle/statut traduits), vue **LOM**, explorateur de données et aperçu d'import presse-papier.
+
 ## Aide « ? » (README embarqué)
 
 Le bouton rond **« ? »** en haut à droite de la barre supérieure (juste après le sélecteur **Thème**) ouvre une modale floutée affichant le présent `README.md`, embarqué côté Rust via `include_str!("../../README.md")` et exposé par la commande `get_readme_content`, avec rendu Markdown (titres, listes, tableaux, blocs de code), bouton de copie et fermeture Échap.
@@ -54,6 +67,7 @@ npm run dev          # frontend seul (navigateur)
 npm run tauri dev    # application Tauri complète
 npm run typecheck
 npm run lint
+npm test
 cargo check --manifest-path src-tauri/Cargo.toml
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml
