@@ -1,44 +1,47 @@
-{
-  "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Nexus Fleet",
-  "version": "1.1.0",
-  "identifier": "com.synir.nexusfleet",
-  "build": {
-    "beforeDevCommand": "npm run dev",
-    "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run build",
-    "frontendDist": "../dist"
-  },
-  "app": {
-    "windows": [
-      {
-        "title": "Nexus Fleet",
-        "width": 1280,
-        "height": 800,
-        "minWidth": 900,
-        "minHeight": 600,
-        "resizable": true
-      }
-    ],
-    "security": { "csp": null }
-  },
-  "bundle": {
-    "active": true,
-    "targets": "all",
-    "createUpdaterArtifacts": true,
-    "icon": [
-      "icons/32x32.png",
-      "icons/128x128.png",
-      "icons/128x128@2x.png",
-      "icons/icon.ico",
-      "icons/icon.png"
-    ]
-  },
-  "plugins": {
-    "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IHJzaWduIGVuY3J5cHRlZCBzZWNyZXQga2V5ClJXUlRZMEl5ZFlFb3hOVTdvTnlTeXUwc3V2TWNMN3RGNEt1bmJsVjVJMkxkMXlQSm9wa0FBQkFBQUFBQUFBQUFBQUlBQUFBQXVVZzgzWmxSQWw4ektkc0tnQlB1OUNLZzlxczhvR1ljZGx5dVcxakp6a3VHZUh3cWFuQklSQ2k5TXJqNTFGK0JDWHh2dUhMZnVFSXFnZXhmajNLZTltV1pQSSt3WnFwUW90UDJzWXRNOVN0NmRQVDE3UFBBTEk2SSs4MHJyc3R3MTRTSkloQ2Y1MkE9Cg==",
-      "endpoints": ["https://github.com/miplo/NexusFleet/releases/latest/download/latest.json"]
-    }
-  }
+﻿{
+    "$schema":  "https://schema.tauri.app/config/2",
+    "productName":  "Nexus Fleet",
+    "version":  "1.1.0",
+    "identifier":  "com.synir.nexusfleet",
+    "build":  {
+                  "beforeDevCommand":  "npm run dev",
+                  "devUrl":  "http://localhost:1420",
+                  "beforeBuildCommand":  "npm run build",
+                  "frontendDist":  "../dist"
+              },
+    "app":  {
+                "windows":  [
+                                {
+                                    "title":  "Nexus Fleet",
+                                    "width":  1280,
+                                    "height":  800,
+                                    "minWidth":  900,
+                                    "minHeight":  600,
+                                    "resizable":  true
+                                }
+                            ],
+                "security":  {
+                                 "csp":  null
+                             }
+            },
+    "bundle":  {
+                   "active":  true,
+                   "targets":  "all",
+                   "createUpdaterArtifacts":  true,
+                   "icon":  [
+                                "icons/32x32.png",
+                                "icons/128x128.png",
+                                "icons/128x128@2x.png",
+                                "icons/icon.ico",
+                                "icons/icon.png"
+                            ]
+               },
+    "plugins":  {
+                    "updater":  {
+                                    "pubkey":  "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDU4QzQ1MzAzMzZDQzc4NTgKUldSWWVNdzJBMVBFV0RzRWZBUCt4SXFjdSsyR2RhNEZvRGVXQjg4OUtad0MwbkJhZi93cDRSRVAK",
+                                    "endpoints":  [
+                                                      "https://github.com/miplo/NexusFleet/releases/latest/download/latest.json"
+                                                  ]
+                                }
+                }
 }
-
