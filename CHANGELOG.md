@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.1.0] - 2026-12-15
+
+### Modifié (Alignement complet des versions + documentation pour v1.1.0)
+
+- **Synchronisation stricte SemVer `1.1.0`** : `"version": "1.1.0"` dans `package.json` (et les deux champs racine de `package-lock.json`) ; `version = "1.1.0"` dans `src-tauri/Cargo.toml` (`Cargo.lock` régénéré par `cargo check`) ; `"version": "1.1.0"` dans `src-tauri/tauri.conf.json`. Aucune version en dur obsolète (`0.3.9`, `1.0.2`, `1.0.3`…) ne subsiste dans la barre d'état basse ni dans l'écran À propos / Mises à jour.
+- **Version affichée dynamiquement** (`src/lib/updater.ts`) : l'ancienne constante `APP_VERSION = "1.0.2"` est remplacée par `useAppVersion()` / `loadAppVersion()` — `getVersion()` (`@tauri-apps/api/app`) résout la version du bundle Tauri, avec repli sur la version de `package.json` importée au build (`resolveJsonModule` activé dans `tsconfig.json`) hors Tauri. Consommateurs migrés : barre d'état basse et bouton « Vérifier les mises à jour » (`src/App.tsx`), panneau Administration → À propos & Mises à jour (`src/components/Administration.tsx`), modale de mise à jour (`src/components/UpdateModal.tsx`). L'exemple `1.0.3` de `helpTopics.autoUpdate` (FR/EN) devient neutre (« Nouvelle version publiée sur GitHub Releases »).
+- **Chaîne Auto-Updater & GitHub Actions vérifiée** : `bundle.createUpdaterArtifacts: true` actif ; `plugins.updater.endpoints` = `https://github.com/miplo/NexusFleet/releases/latest/download/latest.json` et `pubkey` Minisign existante préservée (non écrasée). `.github/workflows/release.yml` (tags `v*`) utilise `tauri-apps/tauri-action@v0` avec l'ajout explicite de **`includeUpdaterJson: true`**, `releaseDraft: false`, `prerelease: false`, et transmet `GITHUB_TOKEN`, `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+- **Récapitulatif des évolutions depuis v1.0.0** : aides contextuelles « ? » avec modales pédagogiques sur tous les termes métiers/techniques (v1.0.1, 34 sujets FR/EN) ; auto-updater signé via GitHub Releases avec sauvegarde préalable `.bak` du coffre chiffré (v1.0.2) ; assouplissement complet du parseur d'import TSV SharePoint pour les entretiens/contrôles/lookups (cellules vides tolérées, dates ISO/FR, alias de choix, lookups par immatriculation/référence/libellé) ; alignement SemVer `1.1.0`. Documentation : README (section « Notes de version — v1.1.0 », bandeau de version), CDC §5.6, cette entrée de changelog.
+
+### Tests
+- `npm run typecheck`, `npm run lint`, `cargo check --manifest-path src-tauri/Cargo.toml`, `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` et `cargo test --manifest-path src-tauri/Cargo.toml` au vert ; `npm test` (Vitest) également vert.
+
 ## [1.0.2] - 2026-12-15
 
 ### Ajouté (Auto-updater signé Minisign + sauvegarde pré-mise à jour du coffre local)
