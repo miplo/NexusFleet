@@ -9,6 +9,7 @@ import { btnGhost, btnPrimary, fmtEur, loadOrg, strVal, type OrgProfile } from "
 import { CnilPanel } from "./VehicleFleet";
 import { bloc3CanWrite, bloc3GpsException, bloc3ListCnil, bloc3SimulateObd, errMsg, fleetUpsert, roleCanWrite, type StoreCtx } from "../types/fleet-adapter";
 import type { CnilAuditEntry } from "../types/fleet";
+import InfoHelpButton from "./InfoHelpButton";
 import { useEffect } from "react";
 
 export function RenewalLom({ vehicles, releves }: { vehicles: UnifiedVehicle[]; releves: Row[] }) {
@@ -53,14 +54,14 @@ export function RenewalLom({ vehicles, releves }: { vehicles: UnifiedVehicle[]; 
           {t("lom.toReplace")}: <strong>{obsolete.length}</strong> · {t("lom.estimatedBudget")}: <strong>{fmtEur(obsolete.length * avgValue)}</strong> / {horizon} {t("lom.years")}
         </span>
       </div>
-      <p className="text-sm text-muted">{t("lom.criteria")}</p>
+      <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted">{t("lom.criteria")}<InfoHelpButton helpKey="lomRenewal" /></p>
       <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow">
         <table className="w-full text-left text-sm">
           <thead><tr className="border-b border-border text-muted">
             <SortableColumnHeader label={t("explorer.colImmat")} labelText={t("explorer.colImmat")} fieldKey="immat" sort={sort} onSort={onSort} />
             <SortableColumnHeader label={t("fleet.firstRegistered")} labelText={t("fleet.firstRegistered")} fieldKey="miseEnCirc" sort={sort} onSort={onSort} />
             <SortableColumnHeader label={t("fleet.km")} labelText={t("fleet.km")} fieldKey="km" sort={sort} onSort={onSort} align="right" />
-            <SortableColumnHeader label={t("fleet.valueHt")} labelText={t("fleet.valueHt")} fieldKey="valeurHt" sort={sort} onSort={onSort} align="right" />
+            <SortableColumnHeader label={t("fleet.valueHt")} labelText={t("fleet.valueHt")} fieldKey="valeurHt" sort={sort} onSort={onSort} align="right" helpKey="valueHt" />
             <SortableColumnHeader label={t("lom.status")} labelText={t("lom.status")} fieldKey="statut" sort={sort} onSort={onSort} />
           </tr></thead>
           <tbody>
@@ -140,7 +141,7 @@ export function TelemetryView({ ctx, vehicles, records }: { ctx: StoreCtx; vehic
 
   return (
     <section className="space-y-4">
-      <div role="tablist" aria-label={t("telemetry.title")} className="flex flex-wrap gap-2">
+      <div role="tablist" aria-label={t("telemetry.title")} className="flex flex-wrap items-center gap-2">
         <button type="button" role="tab" aria-selected={obdTab === "telemetry"} onClick={() => setObdTab("telemetry")}
           className={`rounded-lg px-3 py-1.5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-accent ${obdTab === "telemetry" ? "bg-accent text-white hover:bg-accent-dark" : "border border-border bg-card"}`}>
           📡 {t("obdsec.tabTelemetry")}
@@ -149,12 +150,13 @@ export function TelemetryView({ ctx, vehicles, records }: { ctx: StoreCtx; vehic
           className={`rounded-lg px-3 py-1.5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-accent ${obdTab === "security" ? "bg-accent text-white hover:bg-accent-dark" : "border border-border bg-card"}`}>
           🛡️ {t("obdsec.tabSecurity")}
         </button>
+        <InfoHelpButton helpKey={obdTab === "security" ? "antiTheft" : "obdTelemetry"} />
       </div>
       {obdTab === "security" ? (
         <div className="space-y-4">
           <p className="text-sm text-muted">{t("obdsec.hint")}</p>
           <div className="rounded-2xl border border-border bg-card p-4 shadow-sm space-y-3">
-            <h3 className="font-semibold">{t("obdsec.simTitle")}</h3>
+            <h3 className="flex items-center gap-1.5 font-semibold">{t("obdsec.simTitle")}<InfoHelpButton helpKey="antiTheft" /></h3>
             <div className="flex flex-wrap items-end gap-2">
               <label className="text-sm">{t("telemetry.noVehicle")}
                 <select className="ml-2 rounded-lg border border-border bg-card px-2 py-1.5" value={specId} onChange={(e) => setSpecId(e.target.value)}>
@@ -180,6 +182,7 @@ export function TelemetryView({ ctx, vehicles, records }: { ctx: StoreCtx; vehic
                 <input className="mt-1 w-full rounded-lg border border-border bg-transparent px-3 py-2" value={evtReason} placeholder={t("obdsec.reasonPlaceholder")} onChange={(e) => setEvtReason(e.target.value)} />
               </label>
               <button className={btnPrimary} disabled={evtBusy || !obdCanWrite || !specId || !evtReason.trim()} onClick={() => void gpsException()}>🔓 {t("obdsec.exception")}</button>
+              <InfoHelpButton helpKey="cnilOptOut" />
             </div>
             {evtResult && <p className="rounded-lg border border-border bg-surface px-3 py-2 text-sm" role="status">{evtResult}</p>}
           </div>
@@ -218,7 +221,7 @@ export function TelemetryView({ ctx, vehicles, records }: { ctx: StoreCtx; vehic
       {msg && <p className="rounded-lg border border-border bg-surface px-3 py-2 text-sm" role="status">{msg}</p>}
       <div className="grid gap-4 xl:grid-cols-2">
         <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-          <h3 className="mb-3 font-semibold">{t("telemetry.title")}</h3>
+          <h3 className="mb-3 flex items-center gap-1.5 font-semibold">{t("telemetry.title")}<InfoHelpButton helpKey="obdTelemetry" /></h3>
           <CnilPanel spec={spec} suppressed={suppressed} />
           <div className="mt-3 space-y-1 text-sm">
             {visible.length === 0 ? <p className="text-muted">{suppressed ? t("telemetry.maskedOnly") : t("common.empty")}</p> :

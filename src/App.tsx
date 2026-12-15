@@ -13,6 +13,7 @@ import Logo from "./components/Logo";
 import type { StoreCtx } from "./types/fleet-adapter";
 import { normalizeRole } from "./types/fleet-adapter";
 import { loadSeenNotifications, saveSeenNotifications, type FleetNotification } from "./lib/notifications";
+import InfoHelpButton from "./components/InfoHelpButton";
 
 type Mode = "local" | "postgres" | "entra";
 const emptyProfile = (): ConnectionProfile => ({ id: "default", name: "default", kind: "postgres", host: "localhost", port: 5432, database: "nexusfleet", username: "postgres", sslMode: "require", tenantId: null, clientId: null, siteUrl: null });
@@ -136,9 +137,12 @@ export default function App() {
           <div className="mx-auto w-full max-w-5xl flex-1 overflow-y-auto px-6 py-8">
             <div className="mb-6 grid gap-4 md:grid-cols-3">
               {modes.map((m) => (
-                <button key={m.id} onClick={() => { setMode(m.id); setProfile({ ...profile, kind: m.id }); setError(""); }} className={`rounded-2xl border p-5 text-left shadow ${mode === m.id ? "border-accent bg-card ring-2 ring-accent" : "border-border bg-card"}`}>
-                  <div className="mb-2 text-2xl">{m.icon}</div><h3 className="font-semibold">{t(`modes.${m.id}.title`)}</h3><p className="mt-1 text-sm text-muted">{t(`modes.${m.id}.desc`)}</p>
-                </button>
+                <div key={m.id} className={`rounded-2xl border shadow ${mode === m.id ? "border-accent bg-card ring-2 ring-accent" : "border-border bg-card"}`}>
+                  <button onClick={() => { setMode(m.id); setProfile({ ...profile, kind: m.id }); setError(""); }} className="block w-full p-5 text-left">
+                    <div className="mb-2 text-2xl">{m.icon}</div><h3 className="font-semibold">{t(`modes.${m.id}.title`)}</h3><p className="mt-1 text-sm text-muted">{t(`modes.${m.id}.desc`)}</p>
+                  </button>
+                  <div className="flex justify-end px-3 pb-2"><InfoHelpButton helpKey="storageModes" /></div>
+                </div>
               ))}
             </div>
             {error && <div className="mb-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-red-800 dark:bg-red-950 dark:text-red-200" role="alert">{error}</div>}
@@ -150,7 +154,7 @@ export default function App() {
         )}
       </main>
       <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border px-6 py-2 text-sm text-muted">
-        <span>{t("app.name")} v1.0.0 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</span>
+        <span>{t("app.name")} v1.0.1 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</span>
         {footerBadges}
       </footer>
     </div>

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { FieldDef, ListDef } from "../lib/schemas";
 import type { Row } from "./CrudTable";
 import { btnGhost, btnPrimary } from "./ui";
+import InfoHelpButton from "./InfoHelpButton";
 
 const cls = "rounded-lg border border-border bg-transparent px-3 py-2 text-sm w-full";
 
@@ -51,7 +52,13 @@ function FieldInput({ field, value, onChange, lookupOptions }: {
   lookupOptions?: (field: FieldDef) => { id: string; label: string }[];
 }) {
   const { t } = useTranslation();
-  const label = <span className="mb-1 block text-xs font-medium text-muted">{field.label}{field.required ? " *" : ""}</span>;
+  // V1.0.1 — aide contextuelle « ? » à côté du libellé quand le champ est documenté dans schemas.ts.
+  const label = (
+    <span className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted">
+      <span>{field.label}{field.required ? " *" : ""}</span>
+      {field.helpKey && <InfoHelpButton helpKey={field.helpKey} />}
+    </span>
+  );
   if (field.kind === "bool") {
     return <label className="flex items-center gap-2">{label}<input type="checkbox" className="h-5 w-5 accent-[#62a6a7]" checked={value === true} onChange={(e) => onChange(e.target.checked)} /></label>;
   }

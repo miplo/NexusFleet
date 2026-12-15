@@ -6,6 +6,7 @@ import { distinctFilterOptions, nextSortState, sortRows } from "../lib/tableSort
 import { FilterSelect, SortableColumnHeader, type SortState } from "./Sortable";
 import ModalDialog from "./ModalDialog";
 import { btnGhost, btnPrimary } from "./ui";
+import InfoHelpButton from "./InfoHelpButton";
 
 const LEVELS = ["J-60", "J-30", "J-15", "J-7", "JourJ"];
 const LEVEL_RANK: Record<string, number> = { "J-60": 0, "J-30": 1, "J-15": 2, "J-7": 3, JourJ: 4 };
@@ -96,12 +97,13 @@ export default function AlertsView({ ctx, onChanged, onNotify }: {
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">🚨 {t("alerts.title")}</h2>
+          <h2 className="flex items-center gap-1.5 text-lg font-semibold">🚨 {t("alerts.title")}<InfoHelpButton helpKey="escalationSteps" /></h2>
           <p className="text-sm text-muted">{t("alerts.hint")}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button className={btnPrimary} disabled={busy || !canWrite} title={canWrite ? undefined : t("common.readOnly")} onClick={() => void runCycle()}>▶ {t("alerts.runCycle")}</button>
           <button className={btnGhost} disabled={busy} onClick={() => void openPreviews()}>✉️ {t("alerts.simulateEmails")}</button>
+          <InfoHelpButton helpKey="dryRun" />
         </div>
       </div>
       {error && <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200" role="alert">{error}</div>}
@@ -122,9 +124,9 @@ export default function AlertsView({ ctx, onChanged, onNotify }: {
         <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow">
           <table className="w-full text-left text-sm">
             <thead><tr className="border-b border-border text-muted">
-              <SortableColumnHeader label={t("alerts.colLevel")} labelText={t("alerts.colLevel")} fieldKey="levelRank" sort={sort} onSort={onSort} />
+              <SortableColumnHeader label={t("alerts.colLevel")} labelText={t("alerts.colLevel")} fieldKey="levelRank" sort={sort} onSort={onSort} helpKey="escalationSteps" />
               <SortableColumnHeader label={t("alerts.colVehicle")} labelText={t("alerts.colVehicle")} fieldKey="vehicleLabel" sort={sort} onSort={onSort} />
-              <SortableColumnHeader label={t("alerts.colCheck")} labelText={t("alerts.colCheck")} fieldKey="checkType" sort={sort} onSort={onSort} />
+              <SortableColumnHeader label={t("alerts.colCheck")} labelText={t("alerts.colCheck")} fieldKey="checkType" sort={sort} onSort={onSort} helpKey="controlTypes" />
               <SortableColumnHeader label={t("alerts.colDue")} labelText={t("alerts.colDue")} fieldKey="dueDate" sort={sort} onSort={onSort} />
               <SortableColumnHeader label={t("alerts.colRemaining")} labelText={t("alerts.colRemaining")} fieldKey="daysLeft" sort={sort} onSort={onSort} align="right" />
               <SortableColumnHeader label={t("filters.service")} labelText={t("filters.service")} fieldKey="service" sort={sort} onSort={onSort} />
@@ -156,7 +158,7 @@ export default function AlertsView({ ctx, onChanged, onNotify }: {
           </table>
         </div>
       )}
-      <p className="text-xs text-muted">{t("alerts.routingHint")}</p>
+      <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted">{t("alerts.routingHint")}<InfoHelpButton helpKey="mailSettings" /></p>
 
       {ackTarget && (
         <ModalDialog title={`${t("alerts.acknowledge")} — ${ackTarget.vehicleLabel}`} onClose={closeAck}>

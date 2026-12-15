@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, type ConnectionProfile } from "../lib/api";
+import InfoHelpButton from "./InfoHelpButton";
 
 export default function PostgresForm({ profile, setProfile, onInfo, onError, onSession }: {
   profile: ConnectionProfile; setProfile: (p: ConnectionProfile) => void; onInfo: (m: string) => void; onError: (m: string) => void;
@@ -30,7 +31,7 @@ export default function PostgresForm({ profile, setProfile, onInfo, onError, onS
   };
   return (
     <section className="rounded-2xl border border-border bg-card p-5 shadow">
-      <h2 className="mb-4 font-semibold">{t("postgres.title")}</h2>
+      <h2 className="mb-4 flex items-center gap-1.5 font-semibold">{t("postgres.title")}<InfoHelpButton helpKey="storageModes" /></h2>
       <div className="grid gap-3 sm:grid-cols-3">
         <input className={cls} placeholder={t("postgres.host")} value={profile.host ?? ""} onChange={(e) => setProfile({ ...profile, host: e.target.value })} />
         <input type="number" className={cls} placeholder={t("postgres.port")} value={profile.port ?? 5432} onChange={(e) => setProfile({ ...profile, port: Number(e.target.value) })} />

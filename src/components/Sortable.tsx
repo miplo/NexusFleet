@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import {
   sortRows, type SortDirection, type SortState,
 } from "../lib/tableSort";
+import InfoHelpButton from "./InfoHelpButton";
 
 export type { SortState, SortDirection };
 
@@ -12,7 +13,7 @@ export type { SortState, SortDirection };
  * lorsque la colonne pilote le tri. Cycle : asc → desc → ordre par défaut.
  */
 export function SortableColumnHeader({
-  label, fieldKey, sort, onSort, className = "px-3 py-2", align, labelText,
+  label, fieldKey, sort, onSort, className = "px-3 py-2", align, labelText, helpKey,
 }: {
   label: ReactNode;
   fieldKey: string;
@@ -21,6 +22,8 @@ export function SortableColumnHeader({
   className?: string;
   align?: "left" | "right" | "center";
   labelText?: string;
+  /** V1.0.1 — sujet d'aide contextuelle « ? » (helpTopics.<helpKey>), affiché hors du bouton de tri. */
+  helpKey?: string;
 }) {
   const { t } = useTranslation();
   const active = sort?.key === fieldKey;
@@ -52,6 +55,7 @@ export function SortableColumnHeader({
           {chevron}
         </span>
       </button>
+      {helpKey && <span className="ml-1 align-middle"><InfoHelpButton helpKey={helpKey} /></span>}
       <span className="sr-only">{t("sort.title")}: {hint}</span>
     </th>
   );

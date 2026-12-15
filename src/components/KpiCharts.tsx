@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import type { UnifiedVehicle } from "../types/fleet";
 import { consumptionsWithL100, lastKmFor, vehicleColor, type VehicleColor } from "../lib/business";
 import { dot } from "./ui";
+import InfoHelpButton from "./InfoHelpButton";
 
 export interface FleetKpis { total: number; avgKm: number | null; disponibility: number | null; avgConsumption: number | null; }
 
@@ -30,16 +31,16 @@ export function KpiCards({ vehicles, releves, consommations }: { vehicles: Unifi
   const { t } = useTranslation();
   const k = computeKpis(vehicles, { releves, consommations });
   const cards = [
-    { label: t("dashboard.kpiTotal"), value: String(k.total), hint: t("dashboard.vehiclesInPerimeter") },
-    { label: t("dashboard.kpiAvgKm"), value: fmt1(k.avgKm, " km"), hint: t("fleet.km") },
-    { label: t("dashboard.kpiAvailability"), value: fmt1(k.disponibility, " %"), hint: t("fleet.availability") },
-    { label: t("dashboard.kpiConsumption"), value: fmt1(k.avgConsumption, " L/100 km"), hint: t("fuel.title") },
+    { label: t("dashboard.kpiTotal"), value: String(k.total), hint: t("dashboard.vehiclesInPerimeter"), helpKey: undefined as string | undefined },
+    { label: t("dashboard.kpiAvgKm"), value: fmt1(k.avgKm, " km"), hint: t("fleet.km"), helpKey: "kmReading" },
+    { label: t("dashboard.kpiAvailability"), value: fmt1(k.disponibility, " %"), hint: t("fleet.availability"), helpKey: "availability" },
+    { label: t("dashboard.kpiConsumption"), value: fmt1(k.avgConsumption, " L/100 km"), hint: t("fuel.title"), helpKey: "consumptionKpi" },
   ];
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {cards.map((c) => (
         <div key={c.label} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-          <p className="text-xs font-semibold tracking-wide text-muted">{c.label.toUpperCase()}</p>
+          <p className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted">{c.label.toUpperCase()}{c.helpKey && <InfoHelpButton helpKey={c.helpKey} />}</p>
           <p className="mt-1 text-3xl font-extrabold text-accent-dark">{c.value}</p>
           <p className="text-xs text-muted">{c.hint}</p>
         </div>
@@ -70,7 +71,7 @@ export function ChartsSection({ vehicles, releves, echeances }: { vehicles: Unif
   return (
     <div className="grid gap-4 xl:grid-cols-3">
       <div className={card}>
-        <h3 className="mb-3 font-semibold">{t("dashboard.chartStatus")}</h3>
+        <h3 className="mb-3 flex items-center gap-1.5 font-semibold">{t("dashboard.chartStatus")}<InfoHelpButton helpKey="compliance" /></h3>
         {vehicles.length === 0 ? <p className="text-sm text-muted">{t("common.empty")}</p> : (
           <ul className="space-y-2 text-sm">{colors.map((c) => (
             <li key={c} className="flex items-center gap-2">

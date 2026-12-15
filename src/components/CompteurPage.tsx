@@ -5,6 +5,7 @@ import { btnAdd, btnGhost, strVal } from "./ui";
 import { BUDGETS, SERVICES } from "../lib/schemas";
 import { distinctFilterOptions, mergeFilterOptions, nextSortState } from "../lib/tableSort";
 import { FilterSelect, SortableColumnHeader, sortByKey, type SortState } from "./Sortable";
+import InfoHelpButton from "./InfoHelpButton";
 
 /** Page dediee Compteur vehicules : recherche + tableau compteur uniquement (+ AJOUT COMPTEUR). */
 export default function CompteurPage({ rows, canWrite, onAdd, onImport, onEdit, onDelete }: {
@@ -31,10 +32,15 @@ export default function CompteurPage({ rows, canWrite, onAdd, onImport, onEdit, 
     );
     return sortByKey(list, sort, i18n.language);
   }, [rows, site, service, budget, dispo, q, sort, i18n.language]);
+  // V1.0.1 — le Compteur est l'affectation opérationnelle (cf. aide specsVsCompteur), pas la fiche technique.
   const hasActiveFilter = search.trim() !== "" || site !== "" || service !== "" || budget !== "" || dispo !== "";
   const resetFilters = () => { setSearch(""); setSite(""); setService(""); setBudget(""); setDispo(""); };
   return (
     <section className="space-y-4">
+      <div>
+        <h2 className="flex items-center gap-1.5 text-lg font-semibold">{t("fleet.compteurTitle")}<InfoHelpButton helpKey="specsVsCompteur" /></h2>
+        <p className="text-sm text-muted">{t("fleet.compteurHint")}</p>
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <input className="w-64 rounded-lg border border-border bg-card px-3 py-2 text-sm" placeholder={t("common.search")} value={search} onChange={(e) => setSearch(e.target.value)} aria-label={t("common.search")} />
         <FilterSelect label={t("filters.site")} value={site} onChange={setSite} options={distinctFilterOptions(rows, "siteRattachement")} allLabel={`${t("filters.all")} — ${t("filters.site")}`} />
@@ -59,7 +65,7 @@ export default function CompteurPage({ rows, canWrite, onAdd, onImport, onEdit, 
             <SortableColumnHeader label="Parking" fieldKey="parking" sort={sort} onSort={onSort} />
             <SortableColumnHeader label="Assurance" fieldKey="assurance" sort={sort} onSort={onSort} />
             <SortableColumnHeader label="Photo" fieldKey="photoUrl" sort={sort} onSort={onSort} />
-            <SortableColumnHeader label={t("fleet.availability")} labelText={t("filters.availability")} fieldKey="disponible" sort={sort} onSort={onSort} />
+            <SortableColumnHeader label={t("fleet.availability")} labelText={t("filters.availability")} fieldKey="disponible" sort={sort} onSort={onSort} helpKey="availability" />
             <SortableColumnHeader label="Service" fieldKey="service" sort={sort} onSort={onSort} />
             <SortableColumnHeader label={t("fleet.budget")} labelText={t("filters.budget")} fieldKey="budget" sort={sort} onSort={onSort} />
             <th className="px-3 py-2 text-right">{t("common.actions")}</th>
