@@ -63,6 +63,21 @@ pub struct User {
     pub password_hash: Option<String>,
     pub created_at: String,
     pub provider_id: Option<String>,
+    // V0.4.0 : champs de profil personnel (page « Profil »), éditables par l'utilisateur connecté lui-même.
+    #[serde(default)]
+    pub first_name: Option<String>,
+    #[serde(default)]
+    pub last_name: Option<String>,
+    #[serde(default)]
+    pub phone: Option<String>,
+    #[serde(default)]
+    pub service_unit: Option<String>,
+    #[serde(default)]
+    pub site: Option<String>,
+    #[serde(default)]
+    pub job_title: Option<String>,
+    #[serde(default)]
+    pub signature_notes: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -30,6 +30,20 @@ pub trait FleetDataStore: Send + Sync {
     fn reset_user_password_admin<'a>(&'a self, actor: &'a User, target_id: &'a str, password: &'a str) -> BoxFuture<'a, AppResult<()>> {
         Box::pin(async move { self.reset_user_password(actor, target_id, password) })
     }
+    // V0.4.0 : profil personnel de l'utilisateur connecté (self-service, pas de droit Admin requis).
+    // Par défaut délègues aux méthodes sync (SQLite local) ; PostgreSQL surcharge via *_profile.
+    fn get_my_profile<'a>(&'a self, user_id: &'a str) -> BoxFuture<'a, AppResult<User>> {
+        Box::pin(async move { self.get_profile_personal(user_id) })
+    }
+    fn update_my_profile<'a>(&'a self, updated: &'a User) -> BoxFuture<'a, AppResult<User>> {
+        Box::pin(async move { self.update_profile_personal(updated) })
+    }
+    fn change_my_password<'a>(&'a self, user_id: &'a str, old_password: &'a str, new_password: &'a str) -> BoxFuture<'a, AppResult<()>> {
+        Box::pin(async move { self.change_password_personal(user_id, old_password, new_password) })
+    }
+    fn get_profile_personal(&self, _user_id: &str) -> AppResult<User> { Err(AppError::Message("profil personnel non applicable (SSO)".into())) }
+    fn update_profile_personal(&self, _updated: &User) -> AppResult<User> { Err(AppError::Message("profil personnel non applicable (SSO)".into())) }
+    fn change_password_personal(&self, _user_id: &str, _old_password: &str, _new_password: &str) -> AppResult<()> { Err(AppError::Message("changement de mot de passe non applicable (SSO)".into())) }
     fn delete_user_admin<'a>(&'a self, actor: &'a User, target_id: &'a str) -> BoxFuture<'a, AppResult<()>> {
         Box::pin(async move { self.delete_user(actor, target_id) })
     }
@@ -139,7 +153,27 @@ pub fn new_user(username: &str, display_name: &str, role: Role, password_hash: O
         password_hash,
         created_at: now_iso(),
         provider_id: None,
+        first_name: None,
+        last_name: None,
+        phone: None,
+        service_unit: None,
+        site: None,
+        job_title: None,
+        signature_notes: None,
     }
+}
+
+/// V0.4.0 : applique uniquement les champs de profil personnel éditables par l'utilisateur lui-même.
+/// Email / identifiant, rôle, statut actif et mot de passe ne sont jamais modifiés via ce chemin.
+pub fn apply_profile_personal(target: &mut User, updated: &User) {
+    target.display_name = updated.display_name.clone();
+    target.first_name = updated.first_name.clone();
+    target.last_name = updated.last_name.clone();
+    target.phone = updated.phone.clone();
+    target.service_unit = updated.service_unit.clone();
+    target.site = updated.site.clone();
+    target.job_title = updated.job_title.clone();
+    target.signature_notes = updated.signature_notes.clone();
 }
 
 pub fn vault_path() -> PathBuf {

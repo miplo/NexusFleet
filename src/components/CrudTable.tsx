@@ -8,6 +8,8 @@ import { CrudForm } from "./CrudForm";
 import ModalDialog from "./ModalDialog";
 import { DeleteConfirmModal } from "./DeleteConfirmModal";
 import { btnAdd, btnGhost, rowLabel, strVal } from "./ui";
+import { FilterSelect, SortableColumnHeader, type SortState } from "./Sortable";
+import { deadlineState, distinctFilterOptions, mergeFilterOptions, nextSortState, sortRows } from "../lib/tableSort";
 
 export type Row = Record<string, unknown>;
 export type LookupResolver = (field: FieldDef, value: unknown) => string;
@@ -28,11 +30,15 @@ interface Props {
 }
 
 export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filterExtra, onChanged, title, onEditExternal, externalAdd }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  // V0.3.9 — tri chevrons + filtres enrichis en tête de tableau.
+  const [sort, setSort] = useState<SortState | null>(null);
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const onSort = (key: string) => setSort((cur) => nextSortState(cur, key));
   const [editing, setEditing] = useState<Row | null>(null);
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -50,11 +56,128 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
   };
   useEffect(() => { void load(); }, [def.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // V0.3.9 — affichage d'une cellule (lookup résolu, entier booléen toléré).
+  const cellText = (r: Row, f: FieldDef): string => {
+    if (f.kind === "lookup" && lookupLabel) return lookupLabel(f, r[f.key]);
+    const v = r[f.key];
+    if (typeof v === "boolean") return v ? t("common.yes") : t("common.no");
+    return strVal(v);
+  };
+  // Filtres pertinents par liste, alimentés dynamiquement par les valeurs présentes.
+  const filterDefs = useMemo(() => {
+    const dyn = (key: string, label: string, labelOf?: (r: Row) => string) => ({
+      key, label, options: distinctFilterOptions(rows, key, labelOf),
+    });
+    const select = (key: string) => def.fields.find((f) => f.key === key);
+    const withEnum = (key: string, label: string, labelOf?: (r: Row) => string) => {
+      const f = select(key);
+      return { key, label, options: mergeFilterOptions(f?.options ?? [], distinctFilterOptions(rows, key, labelOf)) };
+    };
+    const lookupLabelOf = (key: string) => (r: Row) => {
+      const f = select(key);
+      return f && lookupLabel ? lookupLabel(f, r[key]) : String(r[key] ?? "");
+    };
+    switch (def.key as string) {
+      case "entretiens":
+        return [
+          withEnum("typeIntervention", t("filters.interventionType")),
+          dyn("prestataireId", t("filters.provider"), lookupLabelOf("prestataireId")),
+        ];
+      case "echeances":
+        return [
+          withEnum("typeControle", t("filters.controlType")),
+          {
+            key: "__deadlineState", label: t("filters.deadlineState"),
+            options: [
+              { value: "overdue", label: t("filters.overdue") },
+              { value: "soon", label: t("filters.soon") },
+              { value: "ok", label: t("filters.ok") },
+              { value: "none", label: t("filters.none") },
+            ],
+          },
+          dyn("prestataireId", t("filters.provider"), lookupLabelOf("prestataireId")),
+        ];
+      case "relevesKm":
+        return [withEnum("source", t("filters.state"))];
+      case "consommationsCarb":
+        return [dyn("typeCarteCarb", t("filters.state"))];
+      case "cartesCarb":
+        return [withEnum("typesCarb", t("filters.state")), dyn("nomFourn", t("filters.provider"))];
+      case "sinistres":
+        return [withEnum("statutDossier", t("filters.status"))];
+      case "equipementsSec":
+        return [{
+          key: "conforme", label: t("filters.state"),
+          options: [
+            { value: "true", label: t("common.yes") },
+            { value: "false", label: t("common.no") },
+          ],
+        }];
+      case "conflitsOutlook":
+        return [
+          withEnum("origine", t("filters.state")),
+          withEnum("statutConflit", t("filters.status")),
+        ];
+      case "agents":
+        return [dyn("sitePrincipal", t("filters.site")), dyn("pole", t("filters.state"))];
+      case "fournisseurs":
+        return [
+          dyn("typeFournis", t("filters.supplierType")),
+          {
+            key: "actif", label: t("filters.state"),
+            options: [
+              { value: "true", label: t("filters.active") },
+              { value: "false", label: t("filters.inactive") },
+            ],
+          },
+        ];
+      case "compteur":
+        return [
+          dyn("siteRattachement", t("filters.site")),
+          withEnum("service", t("filters.service")),
+          withEnum("budget", t("filters.budget")),
+          {
+            key: "disponible", label: t("filters.availability"),
+            options: [
+              { value: "true", label: t("filters.available") },
+              { value: "false", label: t("filters.unavailable") },
+            ],
+          },
+        ];
+      default:
+        return [];
+    }
+  }, [def.key, def.fields, rows, lookupLabel, t]);
+
+  const hasActiveFilter = search.trim() !== "" || Object.values(filters).some((v) => v !== "");
+  const resetFilters = () => { setSearch(""); setFilters({}); };
+
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((r) => def.fields.some((f) => String(r[f.key] ?? "").toLowerCase().includes(q)));
-  }, [rows, search, def.fields]);
+    const active = Object.entries(filters).filter(([, v]) => v !== "");
+    const filtered = rows.filter((r) => {
+      if (q && !def.fields.some((f) => cellText(r, f).toLowerCase().includes(q))) return false;
+      for (const [key, val] of active) {
+        if (key === "__deadlineState") {
+          if (deadlineState(r.dateCont) !== val) return false;
+        } else if (key === "disponible" || key === "actif" || key === "conforme") {
+          const want = val === "true";
+          if ((r[key] === true) !== want) return false;
+        } else if (key === "prestataireId") {
+          if (String(r[key] ?? "") !== val) return false;
+        } else if (String(r[key] ?? "") !== val) return false;
+      }
+      return true;
+    });
+    // Tri sur le libellé affiché pour les lookups (résolus), sinon valeur brute typée
+    // (numérique réelle, dates ISO chronologiques, booléens, chaînes naturelles).
+    return sortRows(filtered, (r, k) => {
+      const f = def.fields.find((x) => x.key === k);
+      if (f?.kind === "lookup" && lookupLabel) return lookupLabel(f, r[k]);
+      return r[k];
+    }, sort, i18n.language);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, search, filters, def.fields, sort, i18n.language]);
 
   const save = async (value: Row) => {
     setBusy(true);
@@ -100,8 +223,22 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
         </ModalDialog>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <input className="w-64 rounded-lg border border-border bg-card px-3 py-2 text-sm" placeholder={t("common.search")} value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input className="w-64 rounded-lg border border-border bg-card px-3 py-2 text-sm" placeholder={t("common.search")} value={search} onChange={(e) => setSearch(e.target.value)} aria-label={t("common.search")} />
+        {filterDefs.map((fd) => (
+          <FilterSelect
+            key={fd.key}
+            label={fd.label}
+            value={filters[fd.key] ?? ""}
+            onChange={(v) => setFilters((p) => ({ ...p, [fd.key]: v }))}
+            options={fd.options}
+            allLabel={`${t("filters.all")} — ${fd.label}`}
+          />
+        ))}
         {filterExtra}
+        {hasActiveFilter && (
+          <button type="button" className={btnGhost} onClick={resetFilters}>{t("filters.reset")}</button>
+        )}
+        <span className="text-sm text-muted" role="status">{t("filters.recordsShown", { shown: visible.length, total: rows.length })}</span>
         <button className={btnGhost} onClick={() => void load()}>{t("common.refresh")}</button>
       </div>
       {loading ? <p className="text-sm text-muted">{t("common.loading")}</p> : (
@@ -109,7 +246,9 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-border text-muted">
-                {def.fields.slice(0, 8).map((f) => <th key={f.key} className="px-3 py-2 font-medium">{f.label}</th>)}
+                {def.fields.slice(0, 8).map((f) => (
+                  <SortableColumnHeader key={f.key} label={f.label} labelText={f.label} fieldKey={f.key} sort={sort} onSort={onSort} className="px-3 py-2 font-medium" />
+                ))}
                 <th className="px-3 py-2 text-right">{t("common.actions")}</th>
               </tr>
             </thead>
@@ -118,7 +257,7 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
                 <tr key={String(r.id ?? i)} className="border-t border-border hover:bg-surface">
                   {def.fields.slice(0, 8).map((f) => (
                     <td key={f.key} className="max-w-[220px] truncate px-3 py-2">
-                      {f.kind === "lookup" && lookupLabel ? lookupLabel(f, r[f.key]) : strVal(r[f.key])}
+                      {cellText(r, f)}
                     </td>
                   ))}
                   <td className="whitespace-nowrap px-3 py-2 text-right">

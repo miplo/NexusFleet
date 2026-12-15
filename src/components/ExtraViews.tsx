@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { UnifiedVehicle } from "../types/fleet";
 import { isObsolete, lastKmFor } from "../lib/business";
+import { SortableColumnHeader, type SortState } from "./Sortable";
+import { compareCellValues, nextSortState } from "../lib/tableSort";
 import type { Row } from "./CrudTable";
 import { btnGhost, btnPrimary, fmtEur, loadOrg, strVal, type OrgProfile } from "./ui";
 import { CnilPanel } from "./VehicleFleet";
@@ -10,10 +12,31 @@ import { errMsg, fleetUpsert, roleCanWrite, type StoreCtx } from "../types/fleet
 export function RenewalLom({ vehicles, releves }: { vehicles: UnifiedVehicle[]; releves: Row[] }) {
   const { t } = useTranslation();
   const [horizon, setHorizon] = useState(5);
+  const [sort, setSort] = useState<SortState | null>(null);
+  const onSort = (key: string) => setSort((cur) => nextSortState(cur, key));
   const rows = vehicles.filter((v) => v.specs).map((v) => {
     const km = v.specs ? lastKmFor(v.specs.id, releves as never) : null;
     return { v, km, obsolete: v.specs ? isObsolete(v.specs, km, 0) : false };
   });
+  // V0.3.9 — tri typé : immat/mise en circulation (date), km et valeur HT (numérique), statut LOM.
+  const sorted = useMemo(() => {
+    if (!sort) return rows;
+    const dir = sort.direction === "asc" ? 1 : -1;
+    const val = (r: (typeof rows)[number]): unknown => {
+      switch (sort.key) {
+        case "immat": return r.v.specs?.immat ?? r.v.specs?.titre ?? "";
+        case "miseEnCirc": return r.v.specs?.miseEnCirc ?? "";
+        case "km": return r.km;
+        case "valeurHt": return r.v.specs?.valeurHt;
+        case "statut": return r.obsolete ? 1 : 0;
+        default: return 0;
+      }
+    };
+    return rows
+      .map((r, i) => ({ r, i }))
+      .sort((a, b) => compareCellValues(val(a.r), val(b.r)) * dir || a.i - b.i)
+      .map((x) => x.r);
+  }, [rows, sort]);
   const obsolete = rows.filter((r) => r.obsolete);
   const avgValue = vehicles.length ? vehicles.reduce((s, v) => s + (v.specs?.valeurHt ?? 18000), 0) / vehicles.length : 18000;
   return (
@@ -31,9 +54,15 @@ export function RenewalLom({ vehicles, releves }: { vehicles: UnifiedVehicle[]; 
       <p className="text-sm text-muted">{t("lom.criteria")}</p>
       <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow">
         <table className="w-full text-left text-sm">
-          <thead><tr className="border-b border-border text-muted"><th className="px-3 py-2">{t("explorer.colImmat")}</th><th className="px-3 py-2">{t("fleet.firstRegistered")}</th><th className="px-3 py-2">{t("fleet.km")}</th><th className="px-3 py-2">{t("fleet.valueHt")}</th><th className="px-3 py-2">{t("lom.status")}</th></tr></thead>
+          <thead><tr className="border-b border-border text-muted">
+            <SortableColumnHeader label={t("explorer.colImmat")} labelText={t("explorer.colImmat")} fieldKey="immat" sort={sort} onSort={onSort} />
+            <SortableColumnHeader label={t("fleet.firstRegistered")} labelText={t("fleet.firstRegistered")} fieldKey="miseEnCirc" sort={sort} onSort={onSort} />
+            <SortableColumnHeader label={t("fleet.km")} labelText={t("fleet.km")} fieldKey="km" sort={sort} onSort={onSort} align="right" />
+            <SortableColumnHeader label={t("fleet.valueHt")} labelText={t("fleet.valueHt")} fieldKey="valeurHt" sort={sort} onSort={onSort} align="right" />
+            <SortableColumnHeader label={t("lom.status")} labelText={t("lom.status")} fieldKey="statut" sort={sort} onSort={onSort} />
+          </tr></thead>
           <tbody>
-            {rows.map(({ v, km, obsolete: ob }, i) => (
+            {sorted.map(({ v, km, obsolete: ob }, i) => (
               <tr key={i} className="border-t border-border">
                 <td className="px-3 py-2 font-medium">{v.specs?.immat ?? v.specs?.titre ?? "—"}</td>
                 <td className="px-3 py-2">{v.specs?.miseEnCirc ?? "—"}</td>

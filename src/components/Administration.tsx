@@ -4,6 +4,8 @@ import { adminCreateUser, adminDeleteUser, adminListUsers, adminResetUserPasswor
 import { adminCtx, normalizeRole, type StoreCtx } from "../types/fleet-adapter";
 import ModalDialog from "./ModalDialog";
 import { btnAdd, btnGhost } from "./ui";
+import { SortableColumnHeader, sortByKey, type SortState } from "./Sortable";
+import { nextSortState } from "../lib/tableSort";
 
 const ROLES: Role[] = ["Admin", "FleetManager", "Direction", "FieldAgent"];
 const cls = "w-full rounded-lg border border-border bg-card px-3 py-2 text-sm";
@@ -26,6 +28,9 @@ export default function Administration({ ctx }: { ctx: StoreCtx }) {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  // V0.3.9 — tri chevrons des utilisateurs.
+  const [sort, setSort] = useState<SortState | null>(null);
+  const onSort = (key: string) => setSort((cur) => nextSortState(cur, key));
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState<UserFormState>(emptyForm());
   const [editing, setEditing] = useState<User | null>(null);
@@ -48,7 +53,7 @@ export default function Administration({ ctx }: { ctx: StoreCtx }) {
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return users.filter((u) => {
+    const filtered = users.filter((u) => {
       if (roleFilter && normalizeRole(u.role) !== roleFilter) return false;
       if (statusFilter === "active" && !u.isActive) return false;
       if (statusFilter === "inactive" && u.isActive) return false;
@@ -57,7 +62,16 @@ export default function Administration({ ctx }: { ctx: StoreCtx }) {
       return [u.displayName, u.username, u.email ?? "", roleLabel, u.isActive ? t("admin.active").toLowerCase() : t("admin.disabled").toLowerCase()]
         .some((s) => s.toLowerCase().includes(q));
     });
-  }, [users, search, roleFilter, statusFilter, t]);
+    // V0.3.9 : tri sur les libellés affichés (rôle traduit, statut traduit).
+    const withLabels = filtered.map((u) => ({
+      u,
+      __displayName: u.displayName,
+      __username: u.username,
+      __roleLabel: t(`roles.${normalizeRole(u.role) ?? u.role}`),
+      __statusLabel: u.isActive ? t("admin.active") : t("admin.disabled"),
+    }));
+    return sortByKey(withLabels, sort, undefined).map((w) => w.u);
+  }, [users, search, roleFilter, statusFilter, t, sort]);
 
   const activeAdminCount = users.filter((u) => normalizeRole(u.role) === "Admin" && u.isActive).length;
   const isLastActiveAdmin = (u: User) => normalizeRole(u.role) === "Admin" && u.isActive && activeAdminCount <= 1;
@@ -161,6 +175,10 @@ export default function Administration({ ctx }: { ctx: StoreCtx }) {
           <option value="active">{t("admin.active")}</option>
           <option value="inactive">{t("admin.disabled")}</option>
         </select>
+        {(search.trim() !== "" || roleFilter !== "" || statusFilter !== "") && (
+          <button type="button" className={btnGhost} onClick={() => { setSearch(""); setRoleFilter(""); setStatusFilter(""); }}>{t("filters.reset")}</button>
+        )}
+        <span className="text-sm text-muted" role="status">{t("filters.recordsShown", { shown: visible.length, total: users.length })}</span>
         <button className={btnGhost} onClick={() => void load()}>{t("common.refresh")}</button>
       </div>
       {loading ? <p className="text-sm text-muted">{t("common.loading")}</p> : (
@@ -168,10 +186,10 @@ export default function Administration({ ctx }: { ctx: StoreCtx }) {
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-border text-muted">
-                <th className="px-3 py-2 font-medium">{t("admin.displayName")}</th>
-                <th className="px-3 py-2 font-medium">{t("admin.usernameEmail")}</th>
-                <th className="px-3 py-2 font-medium">{t("admin.role")}</th>
-                <th className="px-3 py-2 font-medium">{t("admin.status")}</th>
+                <SortableColumnHeader label={t("admin.displayName")} labelText={t("admin.displayName")} fieldKey="__displayName" sort={sort} onSort={onSort} className="px-3 py-2 font-medium" />
+                <SortableColumnHeader label={t("admin.usernameEmail")} labelText={t("admin.usernameEmail")} fieldKey="__username" sort={sort} onSort={onSort} className="px-3 py-2 font-medium" />
+                <SortableColumnHeader label={t("admin.role")} labelText={t("admin.role")} fieldKey="__roleLabel" sort={sort} onSort={onSort} className="px-3 py-2 font-medium" />
+                <SortableColumnHeader label={t("admin.status")} labelText={t("admin.status")} fieldKey="__statusLabel" sort={sort} onSort={onSort} className="px-3 py-2 font-medium" />
                 <th className="px-3 py-2 text-right">{t("common.actions")}</th>
               </tr>
             </thead>

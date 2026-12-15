@@ -17,28 +17,39 @@ import ModalDialog from "./ModalDialog";
 import { CrudForm } from "./CrudForm";
 import { DeleteConfirmModal } from "./DeleteConfirmModal";
 import Administration from "./Administration";
+import ProfilPage from "./ProfilPage";
+import ToastBanner from "./ToastBanner";
+import { NavIcon } from "./NavIcons";
 import { btnAdd } from "./ui";
 import { bytesToBase64, toCsv, toPdf, toXlsx } from "../lib/exporters";
 import { isAdminSession, roleCanWrite } from "../types/fleet-adapter";
+import { buildNotifications, type FleetNotification } from "../lib/notifications";
 
-export type ViewKey = "dashboard" | "parc" | "compteur" | "entretiens" | "echeances" | "carburant" | "conflits" | "telemetrie" | "lom" | "organisation" | "referentiels" | "administration";
+export type ViewKey = "dashboard" | "parc" | "compteur" | "entretiens" | "echeances" | "carburant" | "conflits" | "telemetrie" | "lom" | "organisation" | "referentiels" | "administration" | "profil";
 
-const NAV: { key: ViewKey; icon: string; section: string }[] = [
-  { key: "dashboard", icon: "▦", section: "navFleet" },
-  { key: "parc", icon: "🚗", section: "navFleet" },
-  { key: "compteur", icon: "🧮", section: "navFleet" },
-  { key: "entretiens", icon: "🔧", section: "navOps" },
-  { key: "echeances", icon: "🛡", section: "navOps" },
-  { key: "carburant", icon: "⛽", section: "navOps" },
-  { key: "conflits", icon: "⚠", section: "navOps" },
-  { key: "telemetrie", icon: "📡", section: "navTech" },
-  { key: "lom", icon: "♻", section: "navTech" },
-  { key: "referentiels", icon: "👥", section: "navManage" },
-  { key: "organisation", icon: "🏢", section: "navManage" },
+const NAV: { key: ViewKey; section: string }[] = [
+  { key: "dashboard", section: "navFleet" },
+  { key: "parc", section: "navFleet" },
+  { key: "compteur", section: "navFleet" },
+  { key: "entretiens", section: "navOps" },
+  { key: "echeances", section: "navOps" },
+  { key: "carburant", section: "navOps" },
+  { key: "conflits", section: "navOps" },
+  { key: "telemetrie", section: "navTech" },
+  { key: "lom", section: "navTech" },
+  { key: "referentiels", section: "navManage" },
+  { key: "organisation", section: "navManage" },
 ];
 const ALL_KEYS: FleetListKey[] = ["entretiens", "echeances", "relevesKm", "consommationsCarb", "cartesCarb", "sinistres", "equipementsSec", "conflitsOutlook", "agents", "fournisseurs", "compteur", "specs"];
 
-export default function Workspace({ ctx }: { ctx: StoreCtx }) {
+export default function Workspace({ ctx, onNotifications, onNavigateRequest, onProfileSaved, onLogout, refreshNonce }: {
+  ctx: StoreCtx;
+  onNotifications?: (items: FleetNotification[]) => void;
+  onNavigateRequest?: { view: string; nonce: number } | null;
+  onProfileSaved?: (displayName: string) => void;
+  onLogout?: () => void;
+  refreshNonce?: number;
+}) {
   const { t } = useTranslation();
   const [view, setView] = useState<ViewKey>("dashboard");
   // Onglet actif par vue (indépendant) : évite d'afficher une liste d'une autre vue.
@@ -59,6 +70,7 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
+  const [infoFilePath, setInfoFilePath] = useState<string | null>(null);
   const [sync, setSync] = useState<{ listKey: string; title: string; count: number; loaded: boolean; message?: string | null }[]>([]);
   const [tick, setTick] = useState(0);
 
@@ -75,7 +87,7 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
     } catch (e) { setError(errMsg(e)); }
   }, [ctx]);
 
-  useEffect(() => { void reload(); }, [reload, tick]);
+  useEffect(() => { void reload(); }, [reload, tick, refreshNonce]);
 
   const specById = useMemo(() => new Map((docs.specs ?? []).map((s) => [String(s.id), s])), [docs.specs]);
   // Libellé véhicule « Référence — Titre (Immat.) » (V0.3.7, modale Compteur + tableaux).
@@ -146,12 +158,14 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
       else if (kind === "xlsx") path = await saveExportFile(`nexus-fleet-parc-${stamp}.xlsx`, bytesToBase64(toXlsx(headers, rows, "Parc vehicules")));
       else path = await saveExportFile(`nexus-fleet-parc-${stamp}.pdf`, bytesToBase64(toPdf(`Nexus Fleet - ${t("export.fleetReport")}`, rows.length ? rows.map((r) => r.join(" · ")) : [t("common.empty")])));
       setInfo(t("export.saved", { path }));
+      setInfoFilePath(path);
     } catch (e) { setError(errMsg(e)); }
   };
 
-  const changed = () => setTick((n) => n + 1);
+  const changed = useCallback(() => setTick((n) => n + 1), []);
   const canWriteFor = (key: FleetListKey) => roleCanWrite(ctx.session?.role, key);
-  const saved = () => { setInfo(t("common.saved")); changed(); };
+  const setToast = (msg: string, filePath: string | null = null) => { setInfo(msg); setInfoFilePath(filePath); };
+  const saved = () => { setToast(t("common.saved")); changed(); };
 
   const askDelete = (label: string, run: () => Promise<void>) => setPendingDelete({ label, run });
   const confirmPendingDelete = async () => {
@@ -160,7 +174,7 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
     try {
       await pendingDelete.run();
       setPendingDelete(null);
-      setInfo(t("common.deleted"));
+      setToast(t("common.deleted"));
       changed();
     } catch (e) { setError(errMsg(e)); } finally { setDeleteBusy(false); }
   };
@@ -195,6 +209,24 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
   );
   const openConflicts = (docs.conflitsOutlook ?? []).filter((c) => c.statutConflit !== "Résolu").length;
 
+  // V0.4.0 : notifications temps réel remontées à App (cloche) + navigation pilotée par la cloche.
+  const notifications = useMemo(
+    () => buildNotifications({
+      vehicles,
+      echeances: (docs.echeances ?? []) as never,
+      releves: (docs.relevesKm ?? []) as never,
+      conflits: docs.conflitsOutlook ?? [],
+      specLabel: (v) => v.specs?.reference || v.specs?.immat || v.specs?.titre || v.compteur?.refId || "—",
+    }),
+    [vehicles, docs.echeances, docs.relevesKm, docs.conflitsOutlook],
+  );
+  useEffect(() => { onNotifications?.(notifications); }, [notifications, onNotifications]);
+  useEffect(() => {
+    if (onNavigateRequest) setView(onNavigateRequest.view as ViewKey);
+  }, [onNavigateRequest]);
+
+  const closeToast = useCallback(() => { setInfo(""); setInfoFilePath(null); }, []);
+
   return (
     <div className="flex w-full min-w-0 flex-1">
       <aside className="no-print flex w-64 shrink-0 flex-col bg-sidebar text-white">
@@ -208,7 +240,7 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
                   onClick={() => setView(n.key)}
                   className={`mt-1 flex w-full items-center gap-2 rounded-lg border-l-4 px-3 py-2 text-left text-sm text-white focus-visible:ring-2 focus-visible:ring-white ${view === n.key ? "border-white bg-slate-900/25 font-semibold" : "border-transparent hover:bg-white/20"}`}
                 >
-                  <span aria-hidden>{n.icon}</span>{t(`nav.${n.key}`)}
+                  <NavIcon name={n.key} /><span className="truncate">{t(`nav.${n.key}`)}</span>
                   {n.key === "conflits" && openConflicts > 0 && (
                     <span className="ml-auto rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-bold text-white">{openConflicts}</span>
                   )}
@@ -217,21 +249,54 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
             </div>
           ))}
         </nav>
-        {isAdminSession(ctx) && (
-          <div className="mt-auto border-t border-white/25 px-3 pb-4 pt-3">
+        {/* V0.4.0 : pied de sidebar — Administration (Admin), Profil + Se déconnecter (tous rôles). */}
+        <div className="mt-auto border-t border-white/25 px-3 pb-4 pt-3">
+          {isAdminSession(ctx) && (
             <button
               onClick={() => setView("administration")}
               className={`flex w-full items-center gap-2 rounded-lg border-l-4 px-3 py-2 text-left text-sm text-white focus-visible:ring-2 focus-visible:ring-white ${view === "administration" ? "border-white bg-slate-900/25 font-semibold" : "border-transparent hover:bg-white/20"}`}
             >
-              <span aria-hidden>⚙️</span>{t("nav.administration")}
+              <NavIcon name="administration" /><span className="truncate">{t("nav.administration")}</span>
             </button>
-          </div>
-        )}
+          )}
+          <button
+            onClick={() => setView("profil")}
+            className={`mt-1 flex w-full items-center gap-2 rounded-lg border-l-4 px-3 py-2 text-left text-sm text-white focus-visible:ring-2 focus-visible:ring-white ${view === "profil" ? "border-white bg-slate-900/25 font-semibold" : "border-transparent hover:bg-white/20"}`}
+          >
+            <NavIcon name="profil" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate">{t("nav.profil")}</span>
+              <span className="block truncate text-[11px] text-white/80">{ctx.session?.username ?? ""}</span>
+            </span>
+          </button>
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="mt-1 flex w-full items-center gap-2 rounded-lg border-l-4 border-transparent px-3 py-2 text-left text-sm text-white hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white"
+            >
+              <span aria-hidden className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/95 text-base font-bold text-red-600 shadow-sm">↩</span>
+              <span className="truncate">{t("common.logout")}</span>
+            </button>
+          )}
+        </div>
       </aside>
 
       <main className="min-w-0 flex-1 overflow-y-auto p-6">
-        {error && <div className="mb-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200" role="alert">{error}</div>}
-        {info && <div className="mb-4 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" role="status">{info}</div>}
+        {error && (
+          <div className="mb-4 flex items-start gap-3 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200" role="alert">
+            <span className="min-w-0 flex-1">{error}</span>
+            <button type="button" aria-label={t("toast.close")} title={t("toast.close")} onClick={() => setError("")} className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-lg font-bold leading-none hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 dark:hover:bg-red-900">×</button>
+          </div>
+        )}
+        {info && (
+          <ToastBanner
+            message={info}
+            filePath={infoFilePath}
+            onClose={closeToast}
+            onReveal={(p) => { void import("@tauri-apps/plugin-opener").then((m) => m.revealItemInDir(p)).catch(() => undefined); }}
+          />
+        )}
         {renderView()}
         {importList && (
           <PasteImport ctx={ctx} def={listDef(importList)} lookups={lookups} onClose={() => setImportList(null)} onDone={changed} />
@@ -258,7 +323,7 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
                 try {
                   await fleetUpsert(ctx, genericCreate, v);
                   setGenericCreate(null);
-                  setInfo(`${t("common.saved")} — ${t(ADD_LABEL_KEYS[genericCreate])}`);
+                  setToast(`${t("common.saved")} — ${t(ADD_LABEL_KEYS[genericCreate])}`);
                   changed();
                 } catch (e) { setError(errMsg(e)); } finally { setGenericBusy(false); }
               }}
@@ -325,6 +390,7 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
     if (view === "referentiels") return <>{tabsFor(["agents", "fournisseurs"], tab)}{renderList(tab === "agents" || tab === "fournisseurs" ? tab : "agents")}</>;
     if (view === "organisation") return <OrganizationView />;
     if (view === "administration") return isAdminSession(ctx) ? <Administration ctx={ctx} /> : <p className="text-sm text-muted">{t("admin.adminRequired")}</p>;
+    if (view === "profil") return <ProfilPage ctx={ctx} onProfileSaved={(profile) => onProfileSaved?.(profile.displayName)} />;
     return (
       <section className="space-y-6">
         <div className="rounded-2xl border border-border bg-card p-5 shadow">

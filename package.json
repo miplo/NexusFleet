@@ -1,7 +1,7 @@
 {
   "name": "nexus-fleet",
   "private": true,
-  "version": "0.3.8",
+  "version": "0.4.0",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "scripts": {
@@ -10,10 +10,12 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings=0",
+    "test": "vitest run",
     "tauri": "tauri"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.0.0",
+    "@tauri-apps/plugin-opener": "^2.7.3",
     "i18next": "^24.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
@@ -40,4 +42,3 @@
     "esbuild@0.25.12": true
   }
 }
-

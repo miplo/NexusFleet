@@ -1,23 +1,24 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, type AuthSession, type ConnectionProfile } from "./lib/api";
 import LanguageSwitch from "./components/LanguageSwitch";
-import { useTheme, type ThemeMode } from "./lib/theme";
+import ThemeSwitch from "./components/ThemeSwitch";
 import EntraForm from "./components/EntraForm";
 import LocalForm from "./components/LocalForm";
 import PostgresForm from "./components/PostgresForm";
 import Workspace from "./components/Workspace";
+import NotificationCenter from "./components/NotificationCenter";
 import ReadmeModal from "./components/ReadmeModal";
 import Logo from "./components/Logo";
 import type { StoreCtx } from "./types/fleet-adapter";
 import { normalizeRole } from "./types/fleet-adapter";
+import { loadSeenNotifications, saveSeenNotifications, type FleetNotification } from "./lib/notifications";
 
 type Mode = "local" | "postgres" | "entra";
 const emptyProfile = (): ConnectionProfile => ({ id: "default", name: "default", kind: "postgres", host: "localhost", port: 5432, database: "nexusfleet", username: "postgres", sslMode: "require", tenantId: null, clientId: null, siteUrl: null });
 
 export default function App() {
   const { t } = useTranslation();
-  const { theme, setTheme } = useTheme();
   const [mode, setMode] = useState<Mode>("local");
   const [session, setSession] = useState<AuthSession | null>(null);
   const [error, setError] = useState("");
@@ -26,10 +27,42 @@ export default function App() {
   const [showHelp, setShowHelp] = useState(false);
   const [, setBusy] = useState(false);
   const [profile, setProfile] = useState<ConnectionProfile>(emptyProfile);
+  // V0.4.0 : centre de notifications (cloche) — notifications remontées par Workspace, « lu » persisté par utilisateur.
+  const [notifications, setNotifications] = useState<FleetNotification[]>([]);
+  const [seenIds, setSeenIds] = useState<Set<string>>(new Set());
+  const [navigateRequest, setNavigateRequest] = useState<{ view: string; nonce: number } | null>(null);
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const [profileRevision, setProfileRevision] = useState(0);
 
   useEffect(() => { api.getStatus().then((s) => setNeedsFirstAdmin(s.needsFirstAdmin)).catch(() => undefined); }, []);
+  useEffect(() => {
+    setNotifications([]);
+    setSeenIds(loadSeenNotifications(session?.userId ?? "anon"));
+  }, [session?.userId]);
+
   const modes: { id: Mode; icon: string }[] = [{ id: "local", icon: "🔒" }, { id: "postgres", icon: "🗄️" }, { id: "entra", icon: "☁️" }];
   const ctx: StoreCtx = { mode: session?.mode ?? mode, profile: session && session.mode !== "local" ? profile : null, session };
+
+  const handleNotifications = useCallback((items: FleetNotification[]) => setNotifications(items), []);
+  const markAllRead = useCallback(() => {
+    setSeenIds((prev) => {
+      const next = new Set<string>([...prev, ...notifications.map((n) => n.id)]);
+      saveSeenNotifications(session?.userId ?? "anon", next);
+      return next;
+    });
+  }, [notifications, session?.userId]);
+  const handleNavigate = useCallback((view: string) => setNavigateRequest({ view, nonce: Date.now() }), []);
+  const handleLogout = useCallback(() => { setSession(null); setNotifications([]); }, []);
+  const handleProfileSaved = useCallback((displayName: string) => {
+    setSession((s) => (s ? { ...s, username: displayName } : s));
+    setProfileRevision((n) => n + 1);
+  }, []);
+  const footerBadges = useMemo(() => (session ? (
+    <span className="flex flex-wrap items-center gap-2">
+      <span className="rounded-full bg-accent/10 px-2.5 py-0.5 text-xs font-medium text-fg">{t("session.role")}: {t(`roles.${normalizeRole(session.role) ?? session.role}`)}</span>
+      <span className="rounded-full bg-accent/10 px-2.5 py-0.5 text-xs font-medium text-fg">{t("status.modeActive")}: {session.mode}</span>
+    </span>
+  ) : null), [session, t]);
 
   return (
     <div className="flex h-screen w-full flex-col overflow-hidden">
@@ -45,15 +78,19 @@ export default function App() {
           {session && (
             <div className="no-print flex items-center gap-2 text-sm">
               <span className="hidden lg:inline">{t("session.welcome")}, <strong>{session.username}</strong></span>
-              <span className="hidden rounded-full bg-white/20 px-2.5 py-1 text-xs font-medium md:inline">{t("session.role")}: {t(`roles.${normalizeRole(session.role) ?? session.role}`)}</span>
-              <span className="hidden rounded-full bg-white/20 px-2.5 py-1 text-xs font-medium md:inline">{t("status.modeActive")}: {session.mode}</span>
-              <button onClick={() => setSession(null)} className="rounded-lg bg-slate-900/25 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-900/40 focus-visible:ring-2 focus-visible:ring-white">{t("common.logout")}</button>
             </div>
           )}
           <LanguageSwitch />
-          <label className="flex items-center gap-1.5 text-sm text-white/90"><span className="text-white/80">{t("theme.label")}</span>
-            <select aria-label={t("theme.label")} className="rounded-lg border border-white/40 bg-white px-2 py-1 text-fg" value={theme} onChange={(e) => setTheme(e.target.value as ThemeMode)}><option value="light">{t("theme.light")}</option><option value="dark">{t("theme.dark")}</option><option value="system">{t("theme.system")}</option></select>
-          </label>
+          <ThemeSwitch />
+          {session && (
+            <NotificationCenter
+              notifications={notifications}
+              seenIds={seenIds}
+              onMarkAllRead={markAllRead}
+              onNavigate={handleNavigate}
+              onRefresh={() => setRefreshNonce((n) => n + 1)}
+            />
+          )}
           <button
             type="button"
             onClick={() => setShowHelp(true)}
@@ -69,7 +106,15 @@ export default function App() {
       <main className="w-full min-w-0 flex-1 overflow-y-auto">
         {session ? (
           <div className="flex h-full w-full min-w-0 flex-col">
-            <Workspace ctx={ctx} />
+            <Workspace
+              key={profileRevision}
+              ctx={ctx}
+              onNotifications={handleNotifications}
+              onNavigateRequest={navigateRequest}
+              onProfileSaved={handleProfileSaved}
+              onLogout={handleLogout}
+              refreshNonce={refreshNonce}
+            />
           </div>
         ) : (
           <div className="mx-auto w-full max-w-5xl px-6 py-8">
@@ -88,7 +133,10 @@ export default function App() {
           </div>
         )}
       </main>
-      <footer className="border-t border-border px-6 py-2 text-sm text-muted">{t("app.name")} v0.3.8 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</footer>
+      <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border px-6 py-2 text-sm text-muted">
+        <span>{t("app.name")} v0.4.0 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</span>
+        {footerBadges}
+      </footer>
     </div>
   );
 }

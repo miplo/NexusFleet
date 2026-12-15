@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { fleetSyncStatus, unifiedVehicles, errMsg, type ListSyncStatus, type UnifiedVehicle } from "../types/fleet-adapter";
 import type { ConnectionProfile } from "../lib/api";
+import { SortableColumnHeader, type SortState } from "./Sortable";
+import { compareCellValues, nextSortState } from "../lib/tableSort";
 
 export default function DataExplorer({ mode, profile }: { mode: string; profile: ConnectionProfile | null }) {
   const { t } = useTranslation();
@@ -17,6 +19,27 @@ export default function DataExplorer({ mode, profile }: { mode: string; profile:
     } catch (e) { setError(errMsg(e)); } finally { setLoading(false); }
   }, [mode, profile]);
   useEffect(() => { void load(); }, [load]);
+  // V0.3.9 — tri chevrons du tableau parc unifié.
+  const [sort, setSort] = useState<SortState | null>(null);
+  const onSort = (key: string) => setSort((cur) => nextSortState(cur, key));
+  const sorted = useMemo(() => {
+    if (!sort) return vehicles;
+    const dir = sort.direction === "asc" ? 1 : -1;
+    const val = (v: UnifiedVehicle): unknown => {
+      switch (sort.key) {
+        case "ref": return v.compteur?.refId ?? v.compteur?.id ?? "";
+        case "immat": return v.specs?.immat ?? "";
+        case "marque": return v.specs?.marque ?? "";
+        case "statut": return v.specs?.statut ?? "";
+        case "service": return v.compteur?.service ?? "";
+        default: return "";
+      }
+    };
+    return vehicles
+      .map((v, i) => ({ v, i }))
+      .sort((a, b) => compareCellValues(val(a.v), val(b.v)) * dir || a.i - b.i)
+      .map((x) => x.v);
+  }, [vehicles, sort]);
   const str = (v: unknown) => (typeof v === "string" && v ? v : "—");
   return (
     <section className="space-y-6">
@@ -41,8 +64,14 @@ export default function DataExplorer({ mode, profile }: { mode: string; profile:
         <h2 className="mb-4 text-lg font-semibold">{t("explorer.vehicles")}</h2>
         {vehicles.length === 0 && !loading ? <p className="text-sm text-muted">{t("explorer.empty")}</p> : (
           <div className="overflow-x-auto"><table className="w-full text-left text-sm">
-            <thead><tr className="text-muted"><th className="py-1 pr-3">{t("explorer.colRef")}</th><th className="py-1 pr-3">{t("explorer.colImmat")}</th><th className="py-1 pr-3">{t("explorer.colBrand")}</th><th className="py-1 pr-3">{t("explorer.colStatus")}</th><th className="py-1">{t("explorer.colService")}</th></tr></thead>
-            <tbody>{vehicles.map((v, i) => (
+            <thead><tr className="text-muted">
+              <SortableColumnHeader label={t("explorer.colRef")} labelText={t("explorer.colRef")} fieldKey="ref" sort={sort} onSort={onSort} className="py-1 pr-3" />
+              <SortableColumnHeader label={t("explorer.colImmat")} labelText={t("explorer.colImmat")} fieldKey="immat" sort={sort} onSort={onSort} className="py-1 pr-3" />
+              <SortableColumnHeader label={t("explorer.colBrand")} labelText={t("filters.brand")} fieldKey="marque" sort={sort} onSort={onSort} className="py-1 pr-3" />
+              <SortableColumnHeader label={t("explorer.colStatus")} labelText={t("filters.status")} fieldKey="statut" sort={sort} onSort={onSort} className="py-1 pr-3" />
+              <SortableColumnHeader label={t("explorer.colService")} labelText={t("filters.service")} fieldKey="service" sort={sort} onSort={onSort} className="py-1" />
+            </tr></thead>
+            <tbody>{sorted.map((v, i) => (
               <tr key={i} className="border-t border-border">
                 <td className="py-1 pr-3">{str(v.compteur?.refId ?? v.compteur?.id)}</td>
                 <td className="py-1 pr-3">{str(v.specs?.immat)}</td>

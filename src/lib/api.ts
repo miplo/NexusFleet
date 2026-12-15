@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
 export type Role = "Admin" | "FleetManager" | "Direction" | "FieldAgent";
-export interface User { id: string; username: string; displayName: string; email: string | null; role: Role; isActive: boolean; passwordHash: string | null; createdAt: string; providerId: string | null }
+export interface User { id: string; username: string; displayName: string; email: string | null; role: Role; isActive: boolean; passwordHash: string | null; createdAt: string; providerId: string | null; firstName?: string | null; lastName?: string | null; phone?: string | null; serviceUnit?: string | null; site?: string | null; jobTitle?: string | null; signatureNotes?: string | null }
 export interface AuthSession { userId: string; username: string; role: Role; mode: string; issuedAt: string; expiresAt: string }
 export interface ConnectionProfile { id: string; name: string; kind: string; host: string | null; port: number | null; database: string | null; username: string | null; sslMode: string | null; tenantId: string | null; clientId: string | null; siteUrl: string | null }
 
@@ -39,4 +39,29 @@ export function adminResetUserPassword(ctx: AdminUserCtx, targetId: string, pass
 }
 export function adminDeleteUser(ctx: AdminUserCtx, targetId: string): Promise<void> {
   return invoke<void>("admin_delete_user", { mode: ctx.mode, profile: ctx.profile, actorId: ctx.actorId, actorRole: ctx.actorRole, actorUsername: ctx.actorUsername, targetId });
+}
+
+/** Profil personnel self-service (V0.4.0) : lecture/édition de ses propres informations, sans droit Admin. */
+export interface MyProfileInput {
+  displayName: string;
+  firstName: string | null;
+  lastName: string | null;
+  phone: string | null;
+  serviceUnit: string | null;
+  site: string | null;
+  jobTitle: string | null;
+  signatureNotes: string | null;
+}
+export function getMyProfile(ctx: AdminUserCtx): Promise<User> {
+  return invoke<User>("get_my_profile", { mode: ctx.mode, profile: ctx.profile, userId: ctx.actorId, username: ctx.actorUsername, roleHint: ctx.actorRole });
+}
+export function updateMyProfile(ctx: AdminUserCtx, input: MyProfileInput): Promise<User> {
+  return invoke<User>("update_my_profile", {
+    mode: ctx.mode, profile: ctx.profile, userId: ctx.actorId, username: ctx.actorUsername, roleHint: ctx.actorRole,
+    displayName: input.displayName, firstName: input.firstName, lastName: input.lastName, phone: input.phone,
+    serviceUnit: input.serviceUnit, site: input.site, jobTitle: input.jobTitle, signatureNotes: input.signatureNotes,
+  });
+}
+export function changeMyPassword(ctx: AdminUserCtx, oldPassword: string, newPassword: string): Promise<void> {
+  return invoke<void>("change_my_password", { mode: ctx.mode, profile: ctx.profile, userId: ctx.actorId, username: ctx.actorUsername, roleHint: ctx.actorRole, oldPassword, newPassword });
 }

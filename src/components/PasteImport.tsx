@@ -6,6 +6,8 @@ import { errMsg, fleetImport, roleCanWrite, type StoreCtx } from "../types/fleet
 import type { FleetListKey } from "../types/fleet";
 import { btnGhost, btnPrimary } from "./ui";
 import ModalDialog from "./ModalDialog";
+import { SortableColumnHeader, type SortState } from "./Sortable";
+import { compareCellValues, nextSortState } from "../lib/tableSort";
 
 const badge: Record<ParsedRow["status"], string> = {
   valid: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-100",
@@ -40,6 +42,23 @@ export default function PasteImport({ ctx, def, lookups, onClose, onDone }: {
   );
   const importable = parsed.filter((r) => r.status !== "error");
   const canWrite = roleCanWrite(ctx.session?.role, def.key);
+  // V0.3.9 — tri chevrons de l'aperçu d'import (#, statut traduit, données JSON).
+  const [sort, setSort] = useState<SortState | null>(null);
+  const onSort = (key: string) => setSort((cur) => nextSortState(cur, key));
+  const sortedParsed = useMemo(() => {
+    if (!sort) return parsed;
+    const dir = sort.direction === "asc" ? 1 : -1;
+    const val = (r: ParsedRow): unknown => {
+      if (sort.key === "__index") return r.index;
+      if (sort.key === "__status") return t(`import.status_${r.status}`);
+      return JSON.stringify(r.values);
+    };
+    return parsed
+      .map((r, i) => ({ r, i }))
+      .sort((a, b) => compareCellValues(val(a.r), val(b.r)) * dir || a.i - b.i)
+      .map((x) => x.r);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [parsed, sort]);
 
   const doImport = async () => {
     setBusy(true);
@@ -106,12 +125,14 @@ export default function PasteImport({ ctx, def, lookups, onClose, onDone }: {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-border bg-surface text-muted">
-                    <th className="px-2 py-1">#</th><th className="px-2 py-1">{t("import.status")}</th>
-                    <th className="px-2 py-1">{t("import.data")}</th><th className="px-2 py-1">{t("import.messages")}</th>
+                    <SortableColumnHeader label="#" fieldKey="__index" sort={sort} onSort={onSort} className="px-2 py-1" />
+                    <SortableColumnHeader label={t("import.status")} labelText={t("import.status")} fieldKey="__status" sort={sort} onSort={onSort} className="px-2 py-1" />
+                    <SortableColumnHeader label={t("import.data")} labelText={t("import.data")} fieldKey="__data" sort={sort} onSort={onSort} className="px-2 py-1" />
+                    <th className="px-2 py-1">{t("import.messages")}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {parsed.map((r) => (
+                  {sortedParsed.map((r) => (
                     <tr key={r.index} className="border-t border-border align-top">
                       <td className="px-2 py-1">{r.index + 1}</td>
                       <td className="px-2 py-1"><span className={`rounded-full px-2 py-0.5 font-medium ${badge[r.status]}`}>{t(`import.status_${r.status}`)}</span></td>

@@ -26,7 +26,9 @@ CREATE TABLE IF NOT EXISTS fleet_items (list_key TEXT NOT NULL, id TEXT NOT NULL
 "#;
 pub const FLEET_TABLES: &[(&str, &str)] = &[("compteur","compteur"),("specs","specs"),("entretiens","entretiens"),("echeances","echeances"),("relevesKm","releves_km"),("consommationsCarb","consommations_carb"),("cartesCarb","cartes_carb"),("sinistres","sinistres"),("equipementsSec","equipements_sec"),("conflitsOutlook","conflits_outlook"),("agents","agents"),("fournisseurs","fournisseurs"),("telemetrieObd","telemetrie_obd"),("pointageDepot","pointage_depot")];
 fn fleet_table(key: &str) -> AppResult<&'static str> { FLEET_TABLES.iter().find(|(k,_)| *k == key).map(|(_,t)| *t).ok_or_else(|| AppError::Message(format!("unknown FLEET list key: {key}"))) }
-const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, display_name TEXT NOT NULL, email TEXT, role TEXT NOT NULL, is_active INTEGER NOT NULL DEFAULT 1, password_hash TEXT, created_at TEXT NOT NULL, provider_id TEXT);";
+const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, display_name TEXT NOT NULL, email TEXT, role TEXT NOT NULL, is_active INTEGER NOT NULL DEFAULT 1, password_hash TEXT, created_at TEXT NOT NULL, provider_id TEXT, first_name TEXT, last_name TEXT, phone TEXT, service_unit TEXT, site TEXT, job_title TEXT, signature_notes TEXT);";
+const PROFILE_COLS: &[&str] = &["first_name", "last_name", "phone", "service_unit", "site", "job_title", "signature_notes"];
+const USERS_SELECT: &str = "SELECT id,username,display_name,email,role,is_active,password_hash,created_at,provider_id,first_name,last_name,phone,service_unit,site,job_title,signature_notes FROM users";
 
 impl LocalStore {
     pub fn open(path: PathBuf) -> AppResult<Self> {
@@ -41,6 +43,17 @@ impl LocalStore {
             let has_reference = rows.flatten().any(|c| c == "reference");
             if !has_reference {
                 conn.execute("ALTER TABLE specs ADD COLUMN reference TEXT", []).map_err(|e| AppError::Message(format!("migration reference: {e}")))?;
+            }
+        }
+        // V0.4.0 : colonnes de profil personnel sur `users` (bases existantes).
+        {
+            let mut stmt = conn.prepare("PRAGMA table_info(users)").map_err(|e| AppError::Message(e.to_string()))?;
+            let rows = stmt.query_map([], |row| row.get::<_, String>(1)).map_err(|e| AppError::Message(e.to_string()))?;
+            let existing: Vec<String> = rows.flatten().collect();
+            for col in PROFILE_COLS {
+                if !existing.iter().any(|c| c == col) {
+                    conn.execute(&format!("ALTER TABLE users ADD COLUMN {col} TEXT"), []).map_err(|e| AppError::Message(format!("migration profil {col}: {e}")))?;
+                }
             }
         }
         let s = LocalStore { path, conn: Mutex::new(conn) };
@@ -60,14 +73,14 @@ impl LocalStore {
     }
     fn row_to_user(row: &rusqlite::Row<'_>) -> rusqlite::Result<User> {
         let role_s: String = row.get(4)?;
-        Ok(User { id: row.get(0)?, username: row.get(1)?, display_name: row.get(2)?, email: row.get(3)?, role: Role::from_str(&role_s).unwrap_or(Role::FieldAgent), is_active: row.get::<_, i64>(5)? != 0, password_hash: row.get(6)?, created_at: row.get(7)?, provider_id: row.get(8)? })
+        Ok(User { id: row.get(0)?, username: row.get(1)?, display_name: row.get(2)?, email: row.get(3)?, role: Role::from_str(&role_s).unwrap_or(Role::FieldAgent), is_active: row.get::<_, i64>(5)? != 0, password_hash: row.get(6)?, created_at: row.get(7)?, provider_id: row.get(8)?, first_name: row.get(9)?, last_name: row.get(10)?, phone: row.get(11)?, service_unit: row.get(12)?, site: row.get(13)?, job_title: row.get(14)?, signature_notes: row.get(15)? })
     }
 }
 impl FleetDataStore for LocalStore {
     fn mode(&self) -> &'static str { "local" }
     fn list_users(&self) -> AppResult<Vec<User>> {
         let conn = self.conn.lock().map_err(|_| AppError::Message("lock poisoned".into()))?;
-        let mut stmt = conn.prepare("SELECT id,username,display_name,email,role,is_active,password_hash,created_at,provider_id FROM users ORDER BY created_at").map_err(|e| AppError::Message(e.to_string()))?;
+        let mut stmt = conn.prepare(&format!("{USERS_SELECT} ORDER BY created_at")).map_err(|e| AppError::Message(e.to_string()))?;
         let rows = stmt.query_map([], Self::row_to_user).map_err(|e| AppError::Message(e.to_string()))?;
         let mut out = Vec::new();
         for r in rows { out.push(r.map_err(|e| AppError::Message(e.to_string()))?); }
@@ -78,7 +91,7 @@ impl FleetDataStore for LocalStore {
         let mut u = user.clone();
         if let Some(pw) = password { if !pw.is_empty() { u.password_hash = Some(security::hash_password(pw)?); } }
         { let conn = self.conn.lock().map_err(|_| AppError::Message("lock poisoned".into()))?;
-          conn.execute("INSERT INTO users (id,username,display_name,email,role,is_active,password_hash,created_at,provider_id) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)", params![u.id,u.username,u.display_name,u.email,u.role.as_str(),u.is_active as i64,u.password_hash,u.created_at,u.provider_id]).map_err(|e| AppError::Message(format!("insert user: {e}")))?; }
+          conn.execute("INSERT INTO users (id,username,display_name,email,role,is_active,password_hash,created_at,provider_id,first_name,last_name,phone,service_unit,site,job_title,signature_notes) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16)", params![u.id,u.username,u.display_name,u.email,u.role.as_str(),u.is_active as i64,u.password_hash,u.created_at,u.provider_id,u.first_name,u.last_name,u.phone,u.service_unit,u.site,u.job_title,u.signature_notes]).map_err(|e| AppError::Message(format!("insert user: {e}")))?; }
         let _ = self.persist_encrypted_snapshot(); Ok(u)
     }
     fn authenticate_local(&self, username: &str, password: &str) -> AppResult<AuthSession> {
@@ -174,6 +187,33 @@ impl FleetDataStore for LocalStore {
             Ok(())
         })
     }
+    fn get_profile_personal(&self, user_id: &str) -> AppResult<User> {
+        self.list_users()?.into_iter().find(|u| u.id == user_id)
+            .ok_or_else(|| AppError::Message("user not found".into()))
+    }
+    fn update_profile_personal(&self, updated: &User) -> AppResult<User> {
+        let target = self.get_profile_personal(&updated.id)?;
+        let mut out = target;
+        crate::store::apply_profile_personal(&mut out, updated);
+        { let conn = self.conn.lock().map_err(|_| AppError::Message("lock poisoned".into()))?;
+          conn.execute("UPDATE users SET display_name=?1, first_name=?2, last_name=?3, phone=?4, service_unit=?5, site=?6, job_title=?7, signature_notes=?8 WHERE id=?9",
+            params![out.display_name, out.first_name, out.last_name, out.phone, out.service_unit, out.site, out.job_title, out.signature_notes, out.id])
+            .map_err(|e| AppError::Message(format!("update profile: {e}")))?; }
+        let _ = self.persist_encrypted_snapshot(); Ok(out)
+    }
+    fn change_password_personal(&self, user_id: &str, old_password: &str, new_password: &str) -> AppResult<()> {
+        if new_password.is_empty() { return Err(AppError::Message("password required".into())); }
+        let target = self.get_profile_personal(user_id)?;
+        let current = target.password_hash.as_deref()
+            .ok_or_else(|| AppError::Message("no password set".into()))?;
+        if !security::verify_password(old_password, current) {
+            return Err(AppError::Message("invalid credentials".into()));
+        }
+        let hash = security::hash_password(new_password)?;
+        { let conn = self.conn.lock().map_err(|_| AppError::Message("lock poisoned".into()))?;
+          conn.execute("UPDATE users SET password_hash=?1 WHERE id=?2", params![hash, user_id]).map_err(|e| AppError::Message(e.to_string()))?; }
+        let _ = self.persist_encrypted_snapshot(); Ok(())
+    }
     fn count_users(&self) -> AppResult<usize> { Ok(self.list_users()?.len()) }
 }
 
@@ -191,7 +231,7 @@ mod tests {
     #[test]
     fn update_and_delete_user_protects_last_admin() {
         let store = tmp_store();
-        let bootstrap = User { id: "bootstrap".into(), username: String::new(), display_name: String::new(), email: None, role: crate::models::Role::Admin, is_active: true, password_hash: None, created_at: crate::store::now_iso(), provider_id: None };
+        let bootstrap = User { id: "bootstrap".into(), username: String::new(), display_name: String::new(), email: None, role: crate::models::Role::Admin, is_active: true, password_hash: None, created_at: crate::store::now_iso(), provider_id: None, first_name: None, last_name: None, phone: None, service_unit: None, site: None, job_title: None, signature_notes: None };
         let admin1 = store.create_user(&bootstrap, &new_user("admin1", "Admin Un", crate::models::Role::Admin, None), Some("pw-admin-1")).unwrap();
         let agent = store.create_user(&admin1, &new_user("agent1", "Agent Un", crate::models::Role::FieldAgent, None), Some("pw-agent-1")).unwrap();
 
@@ -223,5 +263,46 @@ mod tests {
         // Suppression d'un utilisateur ordinaire.
         store.delete_user(&admin2, &agent.id).unwrap();
         assert!(!store.list_users().unwrap().iter().any(|u| u.id == agent.id));
+    }
+
+    #[test]
+    fn profile_personal_update_and_password_change() {
+        let store = tmp_store();
+        let bootstrap = User { id: "bootstrap".into(), username: String::new(), display_name: String::new(), email: None, role: crate::models::Role::Admin, is_active: true, password_hash: None, created_at: crate::store::now_iso(), provider_id: None, first_name: None, last_name: None, phone: None, service_unit: None, site: None, job_title: None, signature_notes: None };
+        let agent = store.create_user(&bootstrap, &new_user("agent2", "Agent Deux", crate::models::Role::FieldAgent, None), Some("pw-agent-2")).unwrap();
+
+        // Mise à jour self-service : rôle/statut/email/username forcés dans le payload ne doivent pas fuiter.
+        let mut upd = agent.clone();
+        upd.display_name = "Agent Deuxnel".into();
+        upd.first_name = Some("Agent".into());
+        upd.last_name = Some("Deuxnel".into());
+        upd.phone = Some("0102030405".into());
+        upd.service_unit = Some("Voirie".into());
+        upd.site = Some("Dépôt central".into());
+        upd.job_title = Some("Chauffeur".into());
+        upd.signature_notes = Some("Permis B".into());
+        upd.role = crate::models::Role::Admin;
+        upd.is_active = false;
+        upd.email = Some("malicious@example.com".into());
+        upd.username = "hacked".into();
+        let saved = store.update_profile_personal(&upd).unwrap();
+        assert_eq!(saved.display_name, "Agent Deuxnel");
+        assert_eq!(saved.first_name.as_deref(), Some("Agent"));
+        assert_eq!(saved.phone.as_deref(), Some("0102030405"));
+        assert_eq!(saved.service_unit.as_deref(), Some("Voirie"));
+        assert_eq!(saved.job_title.as_deref(), Some("Chauffeur"));
+        assert_eq!(saved.role, crate::models::Role::FieldAgent);
+        assert!(saved.is_active);
+        assert_eq!(saved.username, "agent2");
+        assert_eq!(saved.email, None);
+
+        let fetched = store.get_profile_personal(&agent.id).unwrap();
+        assert_eq!(fetched.site.as_deref(), Some("Dépôt central"));
+
+        // Changement de mot de passe : ancien incorrect refusé, correct accepté (Argon2id).
+        assert!(store.change_password_personal(&agent.id, "mauvais", "nouveau-pw-2").is_err());
+        store.change_password_personal(&agent.id, "pw-agent-2", "nouveau-pw-2").unwrap();
+        let session = store.authenticate_local("agent2", "nouveau-pw-2").unwrap();
+        assert_eq!(session.username, "agent2");
     }
 }

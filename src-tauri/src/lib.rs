@@ -16,6 +16,15 @@ pub struct AppState {
     pub local: Mutex<Option<local_store::LocalStore>>,
 }
 
+/// Construit un `User` avec les champs de profil personnel V0.4.0 vides.
+fn blank_user(id: &str, username: &str, display_name: &str, role: Role) -> User {
+    User {
+        id: id.to_owned(), username: username.to_owned(), display_name: display_name.to_owned(),
+        email: None, role, is_active: true, password_hash: None, created_at: store::now_iso(), provider_id: None,
+        first_name: None, last_name: None, phone: None, service_unit: None, site: None, job_title: None, signature_notes: None,
+    }
+}
+
 fn with_local<T>(state: &AppState, f: impl FnOnce(&local_store::LocalStore) -> AppResult<T>) -> AppResult<T> {
     let guard = state.local.lock().map_err(|_| AppError::Message("lock poisoned".into()))?;
     let store = guard.as_ref().ok_or_else(|| AppError::Message("local store not opened".into()))?;
@@ -46,7 +55,7 @@ fn get_status(state: tauri::State<'_, AppState>) -> AppResult<serde_json::Value>
 #[tauri::command]
 fn create_first_admin(state: tauri::State<'_, AppState>, username: String, display_name: String, password: String) -> AppResult<User> {
     open_local(&state)?;
-    let actor = User { id: "bootstrap".into(), username: String::new(), display_name: String::new(), email: None, role: Role::Admin, is_active: true, password_hash: None, created_at: store::now_iso(), provider_id: None };
+    let actor = blank_user("bootstrap", "", "", Role::Admin);
     let new = store::new_user(&username, &display_name, Role::Admin, None);
     with_local(&state, |s| s.create_user(&actor, &new, Some(&password)))
 }
@@ -97,7 +106,7 @@ async fn resolve_actor(mode: &str, profile: Option<ConnectionProfile>, actor_id:
         if let Some(p) = &profile {
             let pw = postgres_store::load_password(p).ok().flatten();
             if let Ok(store) = postgres_store::PostgresStore::connect(p.clone(), pw).await {
-                let probe = User { id: String::new(), username: String::new(), display_name: String::new(), email: None, role: Role::Admin, is_active: true, password_hash: None, created_at: String::new(), provider_id: None };
+                let probe = blank_user("", "", "", Role::Admin);
                 if let Ok(users) = store.list_users_admin(&probe).await {
                     let id = actor_id.clone().unwrap_or_default();
                     let uname = actor_username.clone().unwrap_or_default();
@@ -115,7 +124,7 @@ async fn resolve_actor(mode: &str, profile: Option<ConnectionProfile>, actor_id:
     }
     let role = Role::from_str(actor_role.as_deref().unwrap_or("")).unwrap_or(Role::FleetManager);
     if !role.can_administer() { return Err(AppError::Message("admin required".into())); }
-    Ok(User { id: actor_id.unwrap_or_else(|| "remote-admin".into()), username: actor_username.unwrap_or_default(), display_name: String::new(), email: None, role, is_active: true, password_hash: None, created_at: store::now_iso(), provider_id: None })
+    Ok(blank_user(&actor_id.unwrap_or_else(|| "remote-admin".into()), &actor_username.unwrap_or_default(), "", role))
 }
 
 #[tauri::command]
@@ -129,7 +138,9 @@ async fn admin_list_users(mode: String, profile: Option<ConnectionProfile>, acto
 async fn admin_update_user(mode: String, profile: Option<ConnectionProfile>, actor_id: Option<String>, actor_role: Option<String>, actor_username: Option<String>, target_id: String, username: String, display_name: String, role: String, email: Option<String>, is_active: bool) -> AppResult<User> {
     let actor = resolve_actor(&mode, profile.clone(), actor_id, actor_role, actor_username).await?;
     let role = Role::from_str(&role).ok_or_else(|| AppError::Message("invalid role".into()))?;
-    let updated = User { id: target_id, username, display_name, email, role, is_active, password_hash: None, created_at: store::now_iso(), provider_id: None };
+    let mut updated = blank_user(&target_id, &username, &display_name, role);
+    updated.email = email;
+    updated.is_active = is_active;
     open_store(&mode, profile).await?.update_user_admin(&actor, &updated).await
 }
 
@@ -154,6 +165,74 @@ async fn admin_create_user(mode: String, profile: Option<ConnectionProfile>, act
     new.email = email;
     new.is_active = is_active;
     open_store(&mode, profile).await?.create_user_admin(&actor, &new, password.as_deref()).await
+}
+
+/// V0.4.0 : résout l'utilisateur connecté pour le profil personnel (self-service).
+/// Local : relu dans le coffre par `user_id`. PostgreSQL : relu dans la table `users` (id ou username),
+/// repli synthétique si la table est vide (mode « catalogue »). Entra : profil SSO synthétique en lecture seule.
+async fn resolve_self(mode: &str, profile: Option<ConnectionProfile>, user_id: Option<String>, username: Option<String>, role_hint: Option<String>) -> AppResult<User> {
+    if mode == "local" {
+        let id = user_id.unwrap_or_default();
+        if id.is_empty() {
+            return Err(AppError::Message("user not found".into()));
+        }
+        let store = local_store::LocalStore::open(store::vault_path())?;
+        return store.get_profile_personal(&id);
+    }
+    if mode == "postgres" {
+        if let Some(p) = &profile {
+            let pw = postgres_store::load_password(p).ok().flatten();
+            if let Ok(store) = postgres_store::PostgresStore::connect(p.clone(), pw).await {
+                let probe = blank_user("", "", "", Role::Admin);
+                if let Ok(users) = store.list_users_admin(&probe).await {
+                    let id = user_id.clone().unwrap_or_default();
+                    let uname = username.clone().unwrap_or_default();
+                    if let Some(u) = users.iter().find(|u| (!id.is_empty() && u.id == id) || (!uname.is_empty() && u.username == uname)) {
+                        return Ok(u.clone());
+                    }
+                    if !users.is_empty() {
+                        return Err(AppError::Message("user not found".into()));
+                    }
+                }
+            }
+        }
+        let role = Role::from_str(role_hint.as_deref().unwrap_or("")).unwrap_or(Role::FleetManager);
+        Ok(blank_user(&user_id.unwrap_or_else(|| "postgres".into()), &username.unwrap_or_default(), "", role))
+    } else {
+        // Entra ID (SSO) : aucun store local ; profil synthétique issu de la session, lecture seule côté UI.
+        let role = Role::from_str(role_hint.as_deref().unwrap_or("")).unwrap_or(Role::FleetManager);
+        Ok(blank_user(&user_id.unwrap_or_else(|| "entra".into()), &username.unwrap_or_default(), "", role))
+    }
+}
+
+#[tauri::command]
+async fn get_my_profile(mode: String, profile: Option<ConnectionProfile>, user_id: Option<String>, username: Option<String>, role_hint: Option<String>) -> AppResult<User> {
+    resolve_self(&mode, profile, user_id, username, role_hint).await
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+async fn update_my_profile(mode: String, profile: Option<ConnectionProfile>, user_id: Option<String>, username: Option<String>, role_hint: Option<String>, display_name: String, first_name: Option<String>, last_name: Option<String>, phone: Option<String>, service_unit: Option<String>, site: Option<String>, job_title: Option<String>, signature_notes: Option<String>) -> AppResult<User> {
+    // Identité verrouillée côté Rust : seul l'ID/session authentifié fait foi, jamais le rôle/email transmis.
+    let mut target = resolve_self(&mode, profile.clone(), user_id, username, role_hint).await?;
+    if mode == "entra" {
+        return Err(AppError::Message("profil personnel non applicable (SSO)".into()));
+    }
+    target.display_name = display_name;
+    target.first_name = first_name;
+    target.last_name = last_name;
+    target.phone = phone;
+    target.service_unit = service_unit;
+    target.site = site;
+    target.job_title = job_title;
+    target.signature_notes = signature_notes;
+    open_store(&mode, profile).await?.update_my_profile(&target).await
+}
+
+#[tauri::command]
+async fn change_my_password(mode: String, profile: Option<ConnectionProfile>, user_id: Option<String>, username: Option<String>, role_hint: Option<String>, old_password: String, new_password: String) -> AppResult<()> {
+    let target = resolve_self(&mode, profile.clone(), user_id, username, role_hint).await?;
+    open_store(&mode, profile).await?.change_my_password(&target.id, &old_password, &new_password).await
 }
 
 #[tauri::command]
@@ -343,7 +422,8 @@ pub fn run() {
             get_readme_content, get_status, create_first_admin, local_login, list_users, create_user,
             set_user_active, test_postgres, save_postgres_password, entra_authorize, entra_exchange, fleet_sync_status, unified_vehicles_cmd,
             fleet_list_cmd, fleet_upsert_cmd, fleet_delete_cmd, fleet_import_cmd, save_export_file,
-            admin_list_users, admin_create_user, admin_update_user, admin_reset_user_password, admin_delete_user
+            admin_list_users, admin_create_user, admin_update_user, admin_reset_user_password, admin_delete_user,
+            get_my_profile, update_my_profile, change_my_password
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
