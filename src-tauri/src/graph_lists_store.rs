@@ -146,6 +146,27 @@ impl FleetDataStore for GraphListsStore {
     fn reset_user_password(&self, _a: &User, _t: &str, _p: &str) -> AppResult<()> { Err(AppError::Message("entra: reset_user_password non applicable (SSO)".into())) }
     fn delete_user(&self, _a: &User, _t: &str) -> AppResult<()> { Err(AppError::Message("entra: delete_user non applicable (SSO)".into())) }
     fn count_users(&self) -> AppResult<usize> { Ok(0) }
+    // Bloc 3 : pas de liste SharePoint pour l'historique d'alertes / le journal CNIL / les réglages.
+    // Repli mémoire de session via le cache existant (clé = list_key Bloc 3).
+    fn bloc3_list<'a>(&'a self, key: &'a str) -> BoxFuture<'a, AppResult<Vec<serde_json::Value>>> {
+        Box::pin(async move {
+            let g = self.cache.lock().map_err(|_| AppError::Message("lock".into()))?;
+            Ok(cache_find(&g, key).unwrap_or_default())
+        })
+    }
+    fn bloc3_upsert<'a>(&'a self, key: &'a str, value: serde_json::Value) -> BoxFuture<'a, AppResult<serde_json::Value>> {
+        Box::pin(async move {
+            let mut v = value;
+            if v["id"].as_str().unwrap_or("").is_empty() { v["id"] = serde_json::Value::String(uuid::Uuid::new_v4().to_string()); }
+            let id = v["id"].as_str().unwrap_or_default().to_string();
+            let mut g = self.cache.lock().map_err(|_| AppError::Message("lock".into()))?;
+            let entry = g.entry(key.to_string()).or_default();
+            if let Some(pos) = entry.iter().position(|x| x["id"].as_str() == Some(id.as_str())) { entry[pos] = v.clone(); } else { entry.push(v.clone()); }
+            // appSettings : un seul enregistrement de réglages (remplacement).
+            if key == "appSettings" { *entry = vec![v.clone()]; }
+            Ok(v)
+        })
+    }
     fn fleet_list<'a>(&'a self, key: &'a str) -> BoxFuture<'a, AppResult<Vec<serde_json::Value>>> {
         Box::pin(async move {
                 if matches!(key, "agents" | "fournisseurs") {

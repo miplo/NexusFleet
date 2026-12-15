@@ -6,12 +6,14 @@ const KIND_BADGE: Record<NotificationKind, string> = {
   critical: "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200",
   upcoming: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200",
   conflict: "bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-200",
+  alert: "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200",
 };
 
 const KIND_DOT: Record<NotificationKind, string> = {
   critical: "bg-red-500",
   upcoming: "bg-amber-500",
   conflict: "bg-orange-500",
+  alert: "bg-sky-500",
 };
 
 /** Cloche 🔔 ronde dans la barre supérieure (juste avant « ? ») + popover z-50 des alertes temps réel. */
