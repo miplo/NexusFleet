@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.7] - 2026-12-15
+
+### Ajouté / Corrigé (Référence obligatoire + import TSV aligné grille SharePoint)
+- **Colonne `RÉFÉRENCE` obligatoire** sur Spécifications véhicule : premier champ de la modale, première colonne du tableau Parc, incluse dans la recherche ; `requiredFields: ["reference", "immat"]` imposés à l'import comme au formulaire (`CrudForm`). Modèle Rust `SpecsVehicule.reference` avec `#[serde(default)]` (rétrocompatible), type TS `reference: string`, migration SQLite idempotente (`PRAGMA table_info` + `ALTER TABLE`) pour les coffres existants, mapping Graph Lists `("Reference", "reference")`, PostgreSQL : payload JSONB `fleet_items` + schéma `specs.reference TEXT` (`ADD COLUMN IF NOT EXISTS`).
+- **Import presse-papier aligné sur l'ordre grille SharePoint #1–#21** (CDC §5.2) : `commentaire` (#15) avant `statut` (#16), extensions OBD/CNIL après #21 ; le mapping positionnel sans en-tête suit exactement cet ordre.
+- **Robustesse TSV** : cellules quotées multi-lignes (RFC 4180) conservées ; `<br>`/`<br/>` → saut de ligne dans les textes (commentaire) ; dates `JJ/MM/AAAA`, `AAAA-MM-JJ` et ISO complet (`2006-09-21T22:00:00Z` → `2006-09-21` pour les champs `date` jour) ; alias de choix SharePoint `HS / Panne` → `Hors Service/Panne`, `Aucune` → `Autre` ; détection d'en-tête durcie (repères stricts — aucune confusion avec une ligne de données commençant par Référence/Titre/Immat.).
+- **Compteur** : le sélecteur Véhicule affiche « Référence — Titre (Immat.) », résolution des lookups d'import par référence ajoutée, libellé de suppression Parc aligné.
+- **Import** : l'échec backend s'affiche en alerte rouge détaillée (« Échec de l'import : … ») au lieu d'un message neutre.
+- Version portée de 0.3.6 à 0.3.7 (`package.json`, `Cargo.toml`, `tauri.conf.json`, pied de page, README, CDC §5.2).
+
+### Tests
+- Vitest au vert, dont 2 tests V0.3.7 (ordre grille #1–#21 sans en-tête, en-tête SharePoint + alias/`<br>`/dates ISO) ; `npm run typecheck`, `npm run lint`, `cargo check`, `cargo clippy --all-targets -- -D warnings`, `cargo test` au vert.
+
+
 ## [0.3.6] - 2026-12-14
 
 ### Corrigé / Ajouté (Switch FR/EN + séparation stricte Parc / Compteur)

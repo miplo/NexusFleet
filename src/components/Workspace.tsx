@@ -78,6 +78,15 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
   useEffect(() => { void reload(); }, [reload, tick]);
 
   const specById = useMemo(() => new Map((docs.specs ?? []).map((s) => [String(s.id), s])), [docs.specs]);
+  // Libellé véhicule « Référence — Titre (Immat.) » (V0.3.7, modale Compteur + tableaux).
+  const specLabel = (s: Row): string => {
+    const ref = String(s.reference ?? "").trim();
+    const titre = String(s.titre ?? "").trim();
+    const immat = String(s.immat ?? "").trim();
+    if (ref && titre && immat) return `${ref} — ${titre} (${immat})`;
+    if (ref && titre) return `${ref} — ${titre}`;
+    return ref || titre || immat || String(s.id ?? "—");
+  };
   const fournisseurById = useMemo(() => new Map((docs.fournisseurs ?? []).map((s) => [String(s.id), s])), [docs.fournisseurs]);
   const agentById = useMemo(() => new Map((docs.agents ?? []).map((s) => [String(s.id), s])), [docs.agents]);
   const compteurById = useMemo(() => new Map((docs.compteur ?? []).map((s) => [String(s.id), s])), [docs.compteur]);
@@ -91,14 +100,14 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
     return {
       specsByImmat: (label) => {
         const l = norm(label);
-        for (const row of specById.values()) if (norm(String(row.immat ?? "")) === l || norm(String(row.titre ?? "")) === l) return String(row.id);
+        for (const row of specById.values()) if (norm(String(row.immat ?? "")) === l || norm(String(row.titre ?? "")) === l || norm(String(row.reference ?? "")) === l) return String(row.id);
         return null;
       },
       compteurByRef: (label) => byLabel(compteurById, ["refId", "id"])(label),
       byList: (list, label) => {
         if (list === "fournisseurs") return byLabel(fournisseurById, ["nomFournis", "titre"])(label);
         if (list === "agents") return byLabel(agentById, ["agentNom", "titre", "referenceAgent"])(label);
-        if (list === "specs") return byLabel(specById, ["immat", "titre"])(label);
+        if (list === "specs") return byLabel(specById, ["reference", "immat", "titre"])(label);
         if (list === "compteur") return byLabel(compteurById, ["refId", "id"])(label);
         return null;
       },
@@ -108,7 +117,7 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
   const lookupLabel = (field: FieldDef, value: unknown): string => {
     if (value == null || value === "") return "—";
     const id = String(value);
-    if (field.lookupList === "specsByImmat" || field.lookupList === "specs") { const s = specById.get(id); return s ? String(s.immat ?? s.titre ?? id) : id; }
+    if (field.lookupList === "specsByImmat" || field.lookupList === "specs") { const s = specById.get(id); return s ? specLabel(s) : id; }
     if (field.lookupList === "compteurByRef" || field.lookupList === "compteur") { const s = compteurById.get(id); return s ? String(s.refId ?? s.id) : id; }
     if (field.lookupList === "fournisseurs") { const s = fournisseurById.get(id); return s ? String(s.nomFournis ?? s.titre ?? id) : id; }
     if (field.lookupList === "agents") { const s = agentById.get(id); return s ? String(s.agentNom ?? s.titre ?? id) : id; }
@@ -116,7 +125,7 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
   };
   const lookupOptions = (field: FieldDef): { id: string; label: string }[] => {
     const list = field.lookupList as string | undefined;
-    if (list === "specsByImmat" || list === "specs") return [...specById.values()].map((s) => ({ id: String(s.id), label: String(s.immat ?? s.titre ?? s.id) }));
+    if (list === "specsByImmat" || list === "specs") return [...specById.values()].map((s) => ({ id: String(s.id), label: specLabel(s) }));
     if (list === "compteurByRef" || list === "compteur") return [...compteurById.values()].map((s) => ({ id: String(s.id), label: String(s.refId ?? s.id) }));
     if (list === "fournisseurs") return [...fournisseurById.values()].map((s) => ({ id: String(s.id), label: String(s.nomFournis ?? s.titre ?? s.id) }));
     if (list === "agents") return [...agentById.values()].map((s) => ({ id: String(s.id), label: String(s.agentNom ?? s.titre ?? s.id) }));
@@ -288,7 +297,7 @@ export default function Workspace({ ctx }: { ctx: StoreCtx }) {
           onAdd={() => setSpecsCreate(true)}
           onImport={() => setImportList("specs")}
           onEdit={(row) => setSpecsEdit(row)}
-          onDelete={(row) => askDelete(String(row.immat ?? row.titre ?? row.id ?? "—"), () => fleetDelete(ctx, "specs", String(row.id ?? "")))}
+          onDelete={(row) => askDelete(specLabel(row), () => fleetDelete(ctx, "specs", String(row.id ?? "")))}
         />
       );
     }

@@ -22,6 +22,7 @@ export default function PasteImport({ ctx, def, lookups, onClose, onDone }: {
   const [hasHeader, setHasHeader] = useState<boolean | null>(null);
   const [mapping, setMapping] = useState<(string | null)[] | null>(null);
   const [result, setResult] = useState("");
+  const [importError, setImportError] = useState("");
   const [busy, setBusy] = useState(false);
 
   const grid = useMemo(() => (text.trim() ? parseTsvGrid(text) : []), [text]);
@@ -42,11 +43,16 @@ export default function PasteImport({ ctx, def, lookups, onClose, onDone }: {
 
   const doImport = async () => {
     setBusy(true);
+    setImportError("");
     try {
       const res = await fleetImport(ctx, def.key as FleetListKey, importable.map((r) => r.values));
       setResult(t("import.done", { n: res.imported }) + (res.errors.length ? " · " + res.errors.join(" | ") : ""));
       onDone?.();
-    } catch (e) { setResult(errMsg(e)); } finally { setBusy(false); }
+    } catch (e) {
+      // V0.3.7 : échec backend → message détaillé visible (jamais silencieux).
+      setImportError(`${t("import.failed")} : ${errMsg(e)}`);
+      setResult("");
+    } finally { setBusy(false); }
   };
 
   return (
@@ -116,6 +122,7 @@ export default function PasteImport({ ctx, def, lookups, onClose, onDone }: {
                 </tbody>
               </table>
             </div>
+            {importError && <p className="mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950 dark:text-red-200" role="alert">{importError}</p>}
             {result && <p className="mt-3 rounded-lg border border-border bg-surface px-3 py-2 text-sm" role="status">{result}</p>}
             <div className="mt-4 flex gap-2">
               <button className={btnPrimary} disabled={!canWrite || busy || importable.length === 0} onClick={() => void doImport()}>

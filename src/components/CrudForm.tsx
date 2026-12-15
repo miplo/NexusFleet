@@ -13,12 +13,25 @@ export function CrudForm({ def, initial, onCancel, onSave, busy, lookupOptions, 
 }) {
   const { t } = useTranslation();
   const [value, setValue] = useState<Row>({ ...initial });
+  const [error, setError] = useState("");
   const set = (k: string, v: unknown) => { const next = { ...value, [k]: v }; setValue(next); onChange?.(next); };
   return (
     <form
-      onSubmit={(e) => { e.preventDefault(); onSave(value); }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        // Champs obligatoires de la liste (ex. specs V0.3.7 : reference + immat) — jamais d'enregistrement partiel silencieux.
+        const missing = def.requiredFields.filter((k) => value[k] == null || String(value[k]).trim() === "");
+        if (missing.length > 0) {
+          const f = def.fields.find((x) => x.key === missing[0]);
+          setError(t("common.requiredMissing", { field: f?.label ?? missing[0] }));
+          return;
+        }
+        setError("");
+        onSave(value);
+      }}
       className={embedded ? "space-y-4" : "space-y-4 rounded-2xl border border-border bg-card p-5 shadow"}
     >
+      {error && <div className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950 dark:text-red-200" role="alert">{error}</div>}
       {!embedded && <h3 className="font-semibold">{value.id ? t("common.edit") : t("common.new")} — {def.title}</h3>}
       <div className="grid gap-3 sm:grid-cols-2">
         {def.fields.map((f) => (

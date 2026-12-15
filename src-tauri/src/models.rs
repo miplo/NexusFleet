@@ -163,6 +163,8 @@ pub struct CompteurVehicule {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct SpecsVehicule {
+    #[serde(default)]
+    pub reference: String,
     pub id: String, pub titre: Option<String>, pub categorie: CategorieVehicule,
     pub ref_vehicule_compteur_id: Option<String>, pub marque: Option<String>, pub version: Option<String>,
     pub energie: Energie, pub genre: GenreVehicule, pub type_vehicule: TypeVehicule,
@@ -226,6 +228,18 @@ mod tests {
         assert_eq!(Service::from_choice("Jeunesse - Tupac"), Service::JeunesseTupac);
         assert_eq!(TypeVehicule::Compacteur.as_str(), "Comptacteur/rouleau");
         assert_eq!(FLEET_LISTS.len(), 12);
+    }
+    #[test]
+    fn specs_reference_roundtrip_and_legacy_default() {
+        // V0.3.7 : référence obligatoire exposée en JSON (camelCase) et relue.
+        let v = serde_json::to_value(SpecsVehicule { reference: "REF-001".into(), id: "1".into(), ..Default::default() }).unwrap();
+        assert_eq!(v["reference"], "REF-001");
+        let back: SpecsVehicule = serde_json::from_value(v).unwrap();
+        assert_eq!(back.reference, "REF-001");
+        // Payload antérieur à la V0.3.7 (sans `reference`) : désérialisation tolérante.
+        let legacy: SpecsVehicule = serde_json::from_value(serde_json::json!({"id":"9","titre":"Camion"})).unwrap();
+        assert_eq!(legacy.reference, "");
+        assert_eq!(legacy.titre.as_deref(), Some("Camion"));
     }
     #[test]
     fn role_roundtrip() {

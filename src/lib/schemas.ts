@@ -60,7 +60,8 @@ export const LIST_DEFS: ListDef[] = [
   {
     key: "specs", title: "SPÉCIFICATIONS VÉHICULE",
     fields: [
-      F("titre", "Titre", "text", ["Title", "Titre", "Immatriculation"], { required: true }),
+      F("reference", "Référence", "text", ["Référence", "reference", "Ref"], { required: true }),
+      F("titre", "Titre", "text", ["Title", "Titre"], { required: true }),
       F("immat", "Immatriculation", "text", ["Immat", "Immatriculation"], { required: true }),
       F("categorie", "Catégorie", "select", ["Categorie", "Catégorie"], { options: CATEGORIES }),
       F("marque", "Marque", "text", ["Marque"]),
@@ -73,8 +74,8 @@ export const LIST_DEFS: ListDef[] = [
       F("numSerie", "N° de série (VIN)", "text", ["NumSerie", "N° de série", "VIN"]),
       F("codeCertifImmat", "Code certif. immat.", "text", ["CodeCertifImmat", "Code certif"]),
       F("valeurHt", "Valeur HT (€)", "money", ["ValeurHT", "Valeur HT", "Valeur (€)"]),
-      F("statut", "Statut", "select", ["Statut"], { options: STATUTS_VEHICULE }),
       F("commentaire", "Commentaire", "textarea", ["Commentaire"]),
+      F("statut", "Statut", "select", ["Statut"], { options: STATUTS_VEHICULE }),
       F("dateAcquisition", "Date d'acquisition", "date", ["DateAcquisition", "Date d'acquisition"]),
       F("modeAcquisition", "Mode d'acquisition", "select", ["ModeAcquisition", "Mode d'acquisition"], { options: MODES_ACQUISITION }),
       F("agendaOutlook", "Agenda Outlook (ressource)", "text", ["AgendaOutlook", "Agenda Outlook", "E-mail ressource"]),
@@ -85,7 +86,7 @@ export const LIST_DEFS: ListDef[] = [
       F("serviceHoursStart", "Plage service début", "text", ["ServiceHoursStart", "Heure début service"]),
       F("serviceHoursEnd", "Plage service fin", "text", ["ServiceHoursEnd", "Heure fin service"]),
     ],
-    requiredFields: ["immat"],
+    requiredFields: ["reference", "immat"],
   },
   {
     key: "entretiens", title: "ENTRETIENS VÉHICULES",
