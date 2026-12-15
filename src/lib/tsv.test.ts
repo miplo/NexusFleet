@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseTsvGrid, parseFrDate, parseFrNumber, parseFrBool, autoMapColumns, buildImportRows, detectHeader, cleanSharePointText, canonicalChoice, type LookupProvider } from "./tsv";
-import { listDef } from "./schemas";
+import { parseTsvGrid, parseFrDate, parseFrNumber, parseFrBool, autoMapColumns, buildImportRows, detectHeader, cleanSharePointText, canonicalChoice, isEmptyCell, gridColumnLimit, type LookupProvider } from "./tsv";
+import { listDef, ENERGIES, TYPES_VEHICULE } from "./schemas";
 
 const lookups: LookupProvider = {
   specsByImmat: (l) => (l.replace(/-/g, "").toUpperCase() === "AB123CD" ? "spec-1" : null),
@@ -82,13 +82,16 @@ describe("mapping + import", () => {
     const map = autoMapColumns(rel, null, 3);
     expect(map).toEqual(["titre", "vehiculeSpecId", "date"]);
   });
-  it("V0.3.7 — ordre SharePoint grille specs #1-#21, ligne sans en-tête", () => {
+  it("V0.3.7/V0.3.8 — ordre SharePoint grille specs, ligne sans en-tête (périmètre #20)", () => {
     const specs = listDef("specs");
     const line = ["REF-1", "Camion benne", "AB-123-CD", "Véhicule de plus de 3T5", "Renault", "Master", "Diesel", "Camion", "Camion benne", "21/09/2006", "315/70 R22", "VF1FD000123456", "1", "45000", "RAS<br/>graissé", "HS / Panne", "2020-01-15", "Achat comptant", "veh@mairie.fr", "20000", "12"];
     const grid = [line];
     expect(detectHeader(grid, specs)).toBe(false);
     const map = autoMapColumns(specs, null, 21);
     expect(map.slice(0, 3)).toEqual(["reference", "titre", "immat"]);
+    // V0.3.8 : la colonne #21 (au-delà du périmètre #20) est ignorée par défaut.
+    expect(map[19]).toBe("periodRevKm");
+    expect(map[20]).toBeNull();
     const rows = buildImportRows(specs, grid, map, lookups);
     expect(rows[0].values.reference).toBe("REF-1");
     expect(rows[0].values.titre).toBe("Camion benne");
@@ -99,10 +102,10 @@ describe("mapping + import", () => {
     expect(rows[0].values.statut).toBe("Hors Service/Panne");
     expect(rows[0].values.dateAcquisition).toBe("2020-01-15");
     expect(rows[0].values.periodRevKm).toBe(20000);
-    expect(rows[0].values.periodRevMois).toBe(12);
+    expect(rows[0].values.periodRevMois).toBeUndefined();
     expect(rows[0].status).not.toBe("error");
   });
-  it("V0.3.7 — en-tête SharePoint détectée, alias Aucune→Autre", () => {
+  it("V0.3.7 — en-tête SharePoint détectée, mapping explicite au-delà du périmètre", () => {
     const specs = listDef("specs");
     const head = ["Référence", "Titre", "Immatriculation", "Catégorie", "Marque", "Version", "Énergie", "Genre", "Type de véhicule", "Mise en circulation", "Dimensions pneus", "N° de série", "Code certif.", "Valeur HT", "Commentaire", "Statut", "Date d'acquisition", "Mode d'acquisition", "Agenda Outlook", "Périodicité révision (km)", "Périodicité révision (mois)"];
     expect(detectHeader([head], specs)).toBe(true);
@@ -111,8 +114,43 @@ describe("mapping + import", () => {
     expect(map[2]).toBe("immat");
     expect(map[14]).toBe("commentaire");
     expect(map[15]).toBe("statut");
-    expect(canonicalChoice("Aucune")).toBe("Autre");
+    // Avec en-tête explicite, #21 reste mappable (mapping manuel conservé).
+    expect(map[20]).toBe("periodRevMois");
     expect(canonicalChoice("HS / Panne")).toBe("Hors Service/Panne");
     expect(cleanSharePointText("a<br/>b<br>c")).toBe("a\nb\nc");
+  });
+  it("V0.3.8 — cellules vides SharePoint « ; », « - », « N/A », « null » → valeurs absentes", () => {
+    const specs = listDef("specs");
+    expect(isEmptyCell(";")).toBe(true);
+    expect(isEmptyCell("-")).toBe(true);
+    expect(isEmptyCell("—")).toBe(true);
+    expect(isEmptyCell("N/A")).toBe(true);
+    expect(isEmptyCell("null")).toBe(true);
+    expect(isEmptyCell("undefined")).toBe(true);
+    expect(isEmptyCell(" ; ; ")).toBe(true);
+    expect(isEmptyCell("12")).toBe(false);
+    expect(isEmptyCell("Voiture")).toBe(false);
+    const line = ["REF-2", "Voiture", "AB-123-CD", ";", "-", "null", "GNR", ";", "Voiture", ";", "N/A", "undefined", ";", "-", "—", ";", "N/A", ";", "-", "20000", "colonne-ignoree"];
+    const map = autoMapColumns(specs, null, line.length);
+    expect(gridColumnLimit(specs)).toBe(20);
+    expect(map[20]).toBeNull();
+    const rows = buildImportRows(specs, [line], map, lookups);
+    // Aucune erreur « date illisible « ; » », montant illisible ou hors liste sur cellule vide.
+    expect(rows[0].status).not.toBe("error");
+    expect(rows[0].messages.join(" ")).not.toMatch(/illisible|hors liste/);
+    expect(rows[0].values.miseEnCirc).toBeUndefined();
+    expect(rows[0].values.valeurHt).toBeUndefined();
+    expect(rows[0].values.energie).toBe("GNR");
+    expect(rows[0].values.typeVehicule).toBe("Voiture");
+    expect(rows[0].values.periodRevKm).toBe(20000);
+    expect(rows[0].values.periodRevMois).toBeUndefined();
+  });
+  it("V0.3.8 — enums Énergie/Type véhicule + alias legacy", () => {
+    expect(ENERGIES).toEqual(["Essence", "Diesel", "Électrique", "Hybride", "GNR", "Aucune", "Autre"]);
+    expect(TYPES_VEHICULE[0]).toBe("Voiture");
+    expect(TYPES_VEHICULE).toContain("Compacteur/rouleau");
+    expect(canonicalChoice("Aucune")).toBe("Aucune");
+    expect(canonicalChoice("Autre (GPL…)")).toBe("Autre");
+    expect(canonicalChoice("Comptacteur/rouleau")).toBe("Compacteur/rouleau");
   });
 });

@@ -25,9 +25,9 @@ export interface ListDef {
 export const SERVICES: Service[] = ["Rando", "Chantier insertion", "OM", "Bâtiment Noël", "Bâtiment Hervé", "Jeunesse - RPE2", "Général", "Jeunesse - Tupac", "Jeunesse - Laurent"];
 export const BUDGETS: Budget[] = ["Budget général", "Rando", "Chantier insertion", "OM", "Voirie", "RPE 2", "Jeunesse"];
 export const CATEGORIES: CategorieVehicule[] = ["Véhicule de moins de 3T5", "Véhicule de plus de 3T5", "Remorques & semi-remorques", "Engins immatriculés ou non"];
-export const ENERGIES: Energie[] = ["Essence", "Diesel", "Électrique", "Hybride", "Autre (GPL…)"];
+export const ENERGIES: Energie[] = ["Essence", "Diesel", "Électrique", "Hybride", "GNR", "Aucune", "Autre"];
 export const GENRES: GenreVehicule[] = ["VP", "CTTE", "Engin de chantier", "Camion", "Remorque", "Tracteur", "TRA"];
-export const TYPES_VEHICULE: TypeVehicule[] = ["4x4", "Minibus", "Utilitaire", "Tractopelle", "Camion benne", "BOM", "Pelle à pneu", "Porte engin", "Remorque", "Plateau", "Comptacteur/rouleau", "Broyeur", "Tracteur agricole", "Tracteur fauchage", "Chenillette/dameuse"];
+export const TYPES_VEHICULE: TypeVehicule[] = ["Voiture", "4x4", "Minibus", "Utilitaire", "Tractopelle", "Camion benne", "BOM", "Pelle à pneu", "Porte engin", "Remorque", "Plateau", "Compacteur/rouleau", "Broyeur", "Tracteur agricole", "Tracteur fauchage", "Chenillette/dameuse"];
 export const STATUTS_VEHICULE: StatutVehicule[] = ["En circulation", "Immobilisé", "Hors Service/Panne", "Vendu"];
 export const MODES_ACQUISITION: ModeAcquisition[] = ["Achat comptant", "Leasing", "Contrat entretien", "Occasion"];
 export const TYPES_INTERVENTION: TypeIntervention[] = ["Préventif", "Curatif"];
