@@ -3,7 +3,9 @@ import { useTranslation } from "react-i18next";
 import { adminCreateUser, adminDeleteUser, adminListUsers, adminResetUserPassword, adminUpdateUser, errMsg, type Role, type User } from "../lib/api";
 import { adminCtx, normalizeRole, type StoreCtx } from "../types/fleet-adapter";
 import ModalDialog from "./ModalDialog";
-import { btnAdd, btnGhost } from "./ui";
+import { btnAdd, btnGhost, selectedRowClass } from "./ui";
+import { BulkDeleteBar, RowCheckbox, SelectAllCheckbox } from "./BulkSelection";
+import { BulkDeleteConfirmModal } from "./DeleteConfirmModal";
 import { SortableColumnHeader, sortByKey, type SortState } from "./Sortable";
 import { nextSortState } from "../lib/tableSort";
 import { OrganizationView } from "./ExtraViews";
@@ -144,6 +146,9 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
   const [pwConfirm, setPwConfirm] = useState("");
   const [toDelete, setToDelete] = useState<User | null>(null);
   const [busy, setBusy] = useState(false);
+  // V1.1.1 — sélection multiple utilisateurs (compte connecté jamais sélectionnable).
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkOpen, setBulkOpen] = useState(false);
 
   const actorId = ctx.session?.userId ?? "";
   const actorRole = normalizeRole(ctx.session?.role) ?? ctx.session?.role ?? null;
@@ -188,6 +193,30 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
   const activeAdminCount = users.filter((u) => normalizeRole(u.role) === "Admin" && u.isActive).length;
   const isLastActiveAdmin = (u: User) => normalizeRole(u.role) === "Admin" && u.isActive && activeAdminCount <= 1;
   const roleKey = (r: Role | string) => `roles.${normalizeRole(r) ?? r}`;
+  // V1.1.1 — sélection des lignes visibles affichées (sauf soi-même) ; reset sur filtres/recherche.
+  const visibleIds = visible.filter((u) => !isSelf(u)).map((u) => u.id);
+  const allSel = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
+  const someSel = visibleIds.some((id) => selectedIds.has(id));
+  const toggleAll = (checked: boolean) => setSelectedIds((p) => { const n = new Set(p); for (const id of visibleIds) { if (checked) n.add(id); else n.delete(id); } return n; });
+  const toggleOne = (id: string, checked: boolean) => setSelectedIds((p) => { const n = new Set(p); if (checked) n.add(id); else n.delete(id); return n; });
+  useEffect(() => { setSelectedIds(new Set()); setBulkOpen(false); }, [search, roleFilter, statusFilter]);
+  const selectedUsers = users.filter((u) => selectedIds.has(u.id) && !isSelf(u));
+  const confirmBulkDelete = async () => {
+    if (selectedUsers.some((u) => isLastActiveAdmin(u)) && activeAdminCount - selectedUsers.filter((u) => normalizeRole(u.role) === "Admin" && u.isActive).length <= 0) {
+      setError(t("admin.lastAdminProtected")); return;
+    }
+    // Suppressions séquentielles : un échec partiel (ex. garde Rust « dernier admin »)
+    // interrompt le lot — on recharge quand même pour refléter l'état réel, on ferme
+    // la modale et on conserve la sélection pour reprise manuelle.
+    const snapshot = selectedUsers;
+    setBusy(true); setError("");
+    try {
+      for (const u of snapshot) await adminDeleteUser(adminCtx(ctx), u.id);
+      setBulkOpen(false); setSelectedIds(new Set());
+      setNotice(t("bulk.deleted", { count: snapshot.length }));
+    } catch (e) { setError(errMsg(e)); setBulkOpen(false); }
+    finally { setBusy(false); await load(); }
+  };
 
   const submitCreate = async () => {
     if (!form.username.trim() || !form.displayName.trim()) { setError(t("admin.requiredFields")); return; }
@@ -293,7 +322,7 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
         <AboutUpdatesPanel ctx={ctx} />
       ) : adminTab === "organisation" ? (
         <div className="space-y-4">
-          <OrganizationView />
+          <OrganizationView ctx={ctx} />
           <EscalationSettingsPanel ctx={ctx} />
         </div>
       ) : (
@@ -307,6 +336,11 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
       </div>
       {error && <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200" role="alert">{error}</div>}
       {notice && <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" role="status">{notice}</div>}
+      <BulkDeleteBar count={selectedUsers.length} busy={busy} onClear={() => setSelectedIds(new Set())} onDelete={() => setBulkOpen(true)} />
+      {bulkOpen && (
+        <BulkDeleteConfirmModal labels={selectedUsers.map((u) => `${u.displayName} (${u.username})`)} busy={busy}
+          onCancel={() => setBulkOpen(false)} onConfirm={() => void confirmBulkDelete()} />
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <input className="w-64 rounded-lg border border-border bg-card px-3 py-2 text-sm" placeholder={t("admin.filterPlaceholder")} value={search} onChange={(e) => setSearch(e.target.value)} />
         <select className="rounded-lg border border-border bg-card px-3 py-2 text-sm" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} aria-label={t("admin.role")}>
@@ -330,6 +364,7 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-border text-muted">
+                <th className="w-10 px-3 py-2"><SelectAllCheckbox checked={allSel} indeterminate={!allSel && someSel} onChange={toggleAll} label={t("bulk.selectAll")} /></th>
                 <SortableColumnHeader label={t("admin.displayName")} labelText={t("admin.displayName")} fieldKey="__displayName" sort={sort} onSort={onSort} className="px-3 py-2 font-medium" />
                 <SortableColumnHeader label={t("admin.usernameEmail")} labelText={t("admin.usernameEmail")} fieldKey="__username" sort={sort} onSort={onSort} className="px-3 py-2 font-medium" />
                 <SortableColumnHeader label={t("admin.role")} labelText={t("admin.role")} fieldKey="__roleLabel" sort={sort} onSort={onSort} className="px-3 py-2 font-medium" helpKey="rbacRoles" />
@@ -341,7 +376,8 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
               {visible.map((u) => {
                 const r = (normalizeRole(u.role) ?? u.role) as Role;
                 return (
-                  <tr key={u.id} className="border-t border-border hover:bg-surface">
+                  <tr key={u.id} className={`border-t border-border hover:bg-surface ${selectedRowClass(selectedIds.has(u.id) && !isSelf(u))}`}>
+                    <td className="px-3 py-2"><RowCheckbox checked={selectedIds.has(u.id) && !isSelf(u)} disabled={isSelf(u)} label={`${u.displayName} (${u.username})`} onChange={(v) => toggleOne(u.id, v)} /></td>
                     <td className="px-3 py-2 font-medium">{u.displayName}{isSelf(u) && <span className="ml-2 rounded-full bg-[#62a6a7]/15 px-2 py-0.5 text-xs text-[#2f6b6c] dark:text-[#9fd4d4]">{t("admin.you")}</span>}</td>
                     <td className="px-3 py-2">{u.username}{u.email && u.email !== u.username ? <span className="text-muted"> · {u.email}</span> : null}</td>
                     <td className="px-3 py-2"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${roleBadge[r] ?? roleBadge.FieldAgent}`}>{t(roleKey(r))}</span></td>
@@ -356,7 +392,7 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
                   </tr>
                 );
               })}
-              {visible.length === 0 && <tr><td colSpan={5} className="px-3 py-6 text-center text-muted">{t("common.empty")}</td></tr>}
+              {visible.length === 0 && <tr><td colSpan={6} className="px-3 py-6 text-center text-muted">{t("common.empty")}</td></tr>}
             </tbody>
           </table>
         </div>

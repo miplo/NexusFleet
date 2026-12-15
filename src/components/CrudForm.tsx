@@ -4,16 +4,29 @@ import type { FieldDef, ListDef } from "../lib/schemas";
 import type { Row } from "./CrudTable";
 import { btnGhost, btnPrimary } from "./ui";
 import InfoHelpButton from "./InfoHelpButton";
+import { loadOrg } from "./ui";
+import { nextReferenceForList, normalizeReferenceDigits, normalizeReferencePrefix } from "../lib/references";
 
 const cls = "rounded-lg border border-border bg-transparent px-3 py-2 text-sm w-full";
 
-export function CrudForm({ def, initial, onCancel, onSave, busy, lookupOptions, embedded, hideFooter, onChange }: {
+export function CrudForm({ def, initial, onCancel, onSave, busy, lookupOptions, embedded, hideFooter, onChange, existingRefs }: {
   def: ListDef; initial: Row; onCancel: () => void; onSave: (v: Row) => void; busy?: boolean;
   lookupOptions?: (field: FieldDef) => { id: string; label: string }[];
   embedded?: boolean; hideFooter?: boolean; onChange?: (v: Row) => void;
+  /** V1.1.1 — références existantes de la liste pour pré-remplir la prochaine référence (création). */
+  existingRefs?: Iterable<string>;
 }) {
   const { t } = useTranslation();
-  const [value, setValue] = useState<Row>({ ...initial });
+  // V1.1.1 — création : référence pré-remplie (max + 1) ; modification : référence existante inchangée (immuable).
+  // Compteur historique : `refId` migré vers `reference` quand ce dernier est absent.
+  const seeded: Row = { ...initial };
+  if (!seeded.reference && initial.refId) seeded.reference = initial.refId;
+  if (!seeded.id && !seeded.reference && existingRefs) {
+    const org = loadOrg();
+    const generated = nextReferenceForList(def.key, normalizeReferencePrefix(org.referencePrefix), normalizeReferenceDigits(org.referenceDigits), existingRefs);
+    if (generated) seeded.reference = generated;
+  }
+  const [value, setValue] = useState<Row>(seeded);
   const [error, setError] = useState("");
   const set = (k: string, v: unknown) => { const next = { ...value, [k]: v }; setValue(next); onChange?.(next); };
   return (
@@ -28,7 +41,18 @@ export function CrudForm({ def, initial, onCancel, onSave, busy, lookupOptions, 
           return;
         }
         setError("");
-        onSave(value);
+        // V1.1.1 — Compteur : budget optionnel (« Budget général » par défaut), sentinelles ignorées, refId = reference.
+        const payload: Row = { ...value };
+        if (def.key === "compteur") {
+          const sentinel = [";", "-", "N/C", "NON", "Inconnu", "N/A"];
+          for (const f of def.fields) {
+            const v = payload[f.key];
+            if (typeof v === "string" && sentinel.includes(v.trim())) payload[f.key] = null;
+          }
+          if (!payload.budget || !String(payload.budget).trim()) payload.budget = "Budget général";
+          if (payload.reference) payload.refId = payload.reference;
+        }
+        onSave(payload);
       }}
       className={embedded ? "space-y-4" : "space-y-4 rounded-2xl border border-border bg-card p-5 shadow"}
     >
@@ -57,8 +81,31 @@ function FieldInput({ field, value, onChange, lookupOptions }: {
     <span className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted">
       <span>{field.label}{field.required ? " *" : ""}</span>
       {field.helpKey && <InfoHelpButton helpKey={field.helpKey} />}
+      {(field.isReference || field.kind === "reference") && <span aria-hidden title={t("common.referenceLocked")}>🔒</span>}
     </span>
   );
+  // V1.1.1 — référence auto-générée et immuable : lecture seule, fond grisé, cadenas.
+  if (field.kind === "reference" || field.isReference) {
+    return (
+      <label className="block">{label}
+        <input className={`${cls} bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300`} readOnly disabled
+          value={String(value ?? "")} aria-readonly="true" title={t("common.referenceLocked")} />
+      </label>
+    );
+  }
+  // V1.1.1 — champs libres avec suggestions (datalist) : Service/Budget Compteur acceptent tout texte légitime.
+  if (field.kind === "datalist") {
+    const listId = `datalist-${field.key}`;
+    return (
+      <label className="block">{label}
+        <input className={cls} list={listId} value={String(value ?? "")}
+          onChange={(e) => onChange(e.target.value || null)} />
+        <datalist id={listId}>
+          {(field.options ?? []).map((o) => <option key={o} value={o} />)}
+        </datalist>
+      </label>
+    );
+  }
   if (field.kind === "bool") {
     return <label className="flex items-center gap-2">{label}<input type="checkbox" className="h-5 w-5 accent-[#62a6a7]" checked={value === true} onChange={(e) => onChange(e.target.checked)} /></label>;
   }

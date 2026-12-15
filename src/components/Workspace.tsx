@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FleetListKey, UnifiedVehicle } from "../types/fleet";
 import { LIST_DEFS, listDef, type FieldDef } from "../lib/schemas";
-import { errMsg, fleetDelete, fleetList, fleetSyncStatus, fleetUpsert, saveExportFile, unifiedVehicles, type StoreCtx } from "../types/fleet-adapter";
+import { errMsg, fleetDelete, fleetDeleteBatch, fleetList, fleetSyncStatus, fleetUpsert, getOrgConfig, saveExportFile, unifiedVehicles, type StoreCtx } from "../types/fleet-adapter";
 import { ADD_LABEL_KEYS } from "../lib/addLabels";
 import type { LookupProvider } from "../lib/tsv";
 import CrudTable, { type Row } from "./CrudTable";
-import PasteImport from "./PasteImport";
+import CsvImportModal from "./CsvImportModal";
 import Dashboard from "./Dashboard";
 import VehicleSpecsPage from "./VehicleSpecsPage";
 import CompteurPage from "./CompteurPage";
@@ -22,7 +22,7 @@ import ProfilPage from "./ProfilPage";
 import ToastBanner from "./ToastBanner";
 import InfoHelpButton from "./InfoHelpButton";
 import { NavIcon } from "./NavIcons";
-import { btnAdd } from "./ui";
+import { btnAdd, loadOrg } from "./ui";
 import { bytesToBase64, toCsv, toPdf, toXlsx } from "../lib/exporters";
 import { bloc3GetSettings, bloc3ListAlerts, isAdminSession, roleCanWrite } from "../types/fleet-adapter";
 import { buildNotifications, isCriticalAlert, type FleetNotification } from "../lib/notifications";
@@ -106,6 +106,20 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
 
   useEffect(() => { void reload(); }, [reload, tick, refreshNonce]);
 
+  // V1.1.1 — synchronise le cache org local (préfixe/digits références) avec la config backend
+  // (source de vérité appSettings) pour que formulaires/import CSV prévisualisent la bonne référence.
+  useEffect(() => {
+    let cancelled = false;
+    getOrgConfig(ctx).then((c) => {
+      if (cancelled) return;
+      try {
+        const cur = loadOrg();
+        localStorage.setItem("nexus-fleet-org", JSON.stringify({ ...cur, referencePrefix: c.referencePrefix, referenceDigits: c.referenceDigits }));
+      } catch { /* stockage indisponible */ }
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [ctx]);
+
   const specById = useMemo(() => new Map((docs.specs ?? []).map((s) => [String(s.id), s])), [docs.specs]);
   // Libellé véhicule « Référence — Titre (Immat.) » (V0.3.7, modale Compteur + tableaux).
   const specLabel = (s: Row): string => {
@@ -132,12 +146,13 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
         for (const row of specById.values()) if (norm(String(row.immat ?? "")) === l || norm(String(row.titre ?? "")) === l || norm(String(row.reference ?? "")) === l) return String(row.id);
         return null;
       },
-      compteurByRef: (label) => byLabel(compteurById, ["refId", "id"])(label),
+      // V1.1.1 — compteur résolu par référence auto-générée (reference), alias historique refId, ou id.
+      compteurByRef: (label) => byLabel(compteurById, ["reference", "refId", "id"])(label),
       byList: (list, label) => {
-        if (list === "fournisseurs") return byLabel(fournisseurById, ["nomFournis", "titre"])(label);
-        if (list === "agents") return byLabel(agentById, ["agentNom", "titre", "referenceAgent"])(label);
+        if (list === "fournisseurs") return byLabel(fournisseurById, ["reference", "nomFournis", "titre"])(label);
+        if (list === "agents") return byLabel(agentById, ["reference", "agentNom", "titre", "referenceAgent"])(label);
         if (list === "specs") return byLabel(specById, ["reference", "immat", "titre"])(label);
-        if (list === "compteur") return byLabel(compteurById, ["refId", "id"])(label);
+        if (list === "compteur") return byLabel(compteurById, ["reference", "refId", "id"])(label);
         return null;
       },
     };
@@ -196,14 +211,28 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
     } catch (e) { setError(errMsg(e)); } finally { setDeleteBusy(false); }
   };
 
-  // Barre d'outils unitaire : un seul bouton « + AJOUT … » (domaine de la vue) + « Importer (coller) ».
+  // V1.1.1 — références existantes d'une liste (génération max+1 côté formulaire/import CSV).
+  const refsOf = (key: FleetListKey): string[] =>
+    (docs[key] ?? []).flatMap((r) => [r.reference, r.refId, r.referenceAgent].map((v) => String(v ?? "").trim()).filter(Boolean));
+  // V1.1.1 — suppression multiple après confirmation (les pages rendent BulkDeleteConfirmModal).
+  const bulkDeleteFor = (key: FleetListKey) => async (rows: Row[]) => {
+    const ids = rows.map((r) => String(r.id ?? "")).filter(Boolean);
+    if (!ids.length) return;
+    try {
+      const n = await fleetDeleteBatch(ctx, key, ids);
+      setToast(t("bulk.deleted", { count: n }));
+      changed();
+    } catch (e) { setError(errMsg(e)); }
+  };
+
+  // Barre d'outils unitaire : un seul bouton « + AJOUT … » (domaine de la vue) + « Importer (CSV) ».
   const listToolbar = (key: FleetListKey) => (
     <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
       <button className={btnAdd} disabled={!canWriteFor(key)} onClick={() => setGenericCreate(key)}>
         {t(ADD_LABEL_KEYS[key])}
       </button>
       <button type="button" className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent-dark focus-visible:ring-2 focus-visible:ring-accent" onClick={() => setImportList(key)}>
-        📋 {t("import.open")}
+        📥 {t("import.open")}
       </button>
     </div>
   );
@@ -364,14 +393,14 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
         )}
         {renderView()}
         {importList && (
-          <PasteImport ctx={ctx} def={listDef(importList)} lookups={lookups} onClose={() => setImportList(null)} onDone={changed} />
+          <CsvImportModal ctx={ctx} listKey={importList} lookups={lookups} existingRefs={refsOf(importList)} onClose={() => setImportList(null)} onDone={changed} />
         )}
         {(specsCreate || specsEdit) && (
-          <VehicleSpecsModal ctx={ctx} specs={specsEdit} lookupOptions={lookupOptions}
+          <VehicleSpecsModal ctx={ctx} specs={specsEdit} lookupOptions={lookupOptions} existingRefs={refsOf("specs")}
             onClose={() => { setSpecsCreate(false); setSpecsEdit(null); }} onSaved={saved} />
         )}
         {(compteurCreate || compteurEdit) && (
-          <CompteurModal ctx={ctx} compteur={compteurEdit} lookupOptions={lookupOptions}
+          <CompteurModal ctx={ctx} compteur={compteurEdit} lookupOptions={lookupOptions} existingRefs={refsOf("compteur")}
             onClose={() => { setCompteurCreate(false); setCompteurEdit(null); }} onSaved={saved} />
         )}
         {genericCreate && (
@@ -381,6 +410,7 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
               def={listDef(genericCreate)}
               initial={{}}
               lookupOptions={lookupOptions}
+              existingRefs={refsOf(genericCreate)}
               busy={genericBusy}
               onCancel={() => setGenericCreate(null)}
               onSave={async (v) => {
@@ -425,6 +455,7 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
           onImport={() => setImportList("specs")}
           onEdit={(row) => setSpecsEdit(row)}
           onDelete={(row) => askDelete(specLabel(row), () => fleetDelete(ctx, "specs", String(row.id ?? "")))}
+          onBulkDelete={(rows) => void bulkDeleteFor("specs")(rows)}
         />
       );
     }
@@ -436,7 +467,8 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
           onAdd={() => setCompteurCreate(true)}
           onImport={() => setImportList("compteur")}
           onEdit={(row) => setCompteurEdit(row)}
-          onDelete={(row) => askDelete(String(row.refId ?? row.id ?? "—"), () => fleetDelete(ctx, "compteur", String(row.id ?? "")))}
+          onDelete={(row) => askDelete(String(row.reference ?? row.refId ?? row.id ?? "—"), () => fleetDelete(ctx, "compteur", String(row.id ?? "")))}
+          onBulkDelete={(rows) => void bulkDeleteFor("compteur")(rows)}
         />
       );
     }

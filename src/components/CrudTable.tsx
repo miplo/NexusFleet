@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FleetListKey } from "../types/fleet";
 import type { FieldDef, ListDef } from "../lib/schemas";
-import { errMsg, fleetDelete, fleetList, fleetUpsert, roleCanWrite, type StoreCtx } from "../types/fleet-adapter";
+import { errMsg, fleetDelete, fleetDeleteBatch, fleetList, fleetUpsert, roleCanWrite, type StoreCtx } from "../types/fleet-adapter";
+import { BulkDeleteBar, RowCheckbox, SelectAllCheckbox } from "./BulkSelection";
+import { BulkDeleteConfirmModal } from "./DeleteConfirmModal";
 import { ADD_LABEL_KEYS } from "../lib/addLabels";
 import { CrudForm } from "./CrudForm";
 import ModalDialog from "./ModalDialog";
 import { DeleteConfirmModal } from "./DeleteConfirmModal";
-import { btnAdd, btnGhost, rowLabel, strVal } from "./ui";
+import { btnAdd, btnGhost, rowLabel, selectedRowClass, strVal } from "./ui";
 import { FilterSelect, SortableColumnHeader, type SortState } from "./Sortable";
 import { deadlineState, distinctFilterOptions, mergeFilterOptions, nextSortState, sortRows } from "../lib/tableSort";
 
@@ -44,6 +46,9 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
   const [busy, setBusy] = useState(false);
   const [toDelete, setToDelete] = useState<Row | null>(null);
   const [notice, setNotice] = useState("");
+  // V1.1.1 — sélection multiple (cases à cocher) pour suppression groupée confirmée.
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
 
   const canWrite = roleCanWrite(ctx.session?.role, def.key);
   const load = async () => {
@@ -55,6 +60,8 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
     } catch (e) { setError(errMsg(e)); } finally { setLoading(false); }
   };
   useEffect(() => { void load(); }, [def.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  // V1.1.1 — la sélection est réinitialisée à chaque changement de liste/vue.
+  useEffect(() => { setSelectedIds(new Set()); setBulkConfirmOpen(false); }, [def.key]);
 
   // V0.3.9 — affichage d'une cellule (lookup résolu, entier booléen toléré).
   const cellText = (r: Row, f: FieldDef): string => {
@@ -189,6 +196,25 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
       onChanged?.();
     } catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
   };
+  const toggleSelect = (id: string, checked: boolean) => {
+    setSelectedIds((prev) => { const next = new Set(prev); if (checked) next.add(id); else next.delete(id); return next; });
+  };
+  const visibleIds = visible.map((r) => String(r.id ?? ""));
+  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
+  const someVisibleSelected = visibleIds.some((id) => selectedIds.has(id));
+  const toggleSelectAll = (checked: boolean) => {
+    setSelectedIds((prev) => { const next = new Set(prev); for (const id of visibleIds) { if (checked) next.add(id); else next.delete(id); } return next; });
+  };
+  const selectedRows = rows.filter((r) => selectedIds.has(String(r.id ?? "")));
+  const confirmBulkDelete = async () => {
+    setBusy(true);
+    try {
+      await fleetDeleteBatch(ctx, def.key as FleetListKey, [...selectedIds]);
+      setBulkConfirmOpen(false); setSelectedIds(new Set());
+      setNotice(t("bulk.deleted", { count: selectedRows.length }));
+      await load(); onChanged?.();
+    } catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
+  };
   const del = async (r: Row) => {
     setBusy(true);
     try {
@@ -211,6 +237,11 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
       </div>
       {error && <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200" role="alert">{error}</div>}
       {notice && <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" role="status">{notice}</div>}
+      {canWrite && <BulkDeleteBar count={selectedIds.size} busy={busy} onClear={() => setSelectedIds(new Set())} onDelete={() => setBulkConfirmOpen(true)} />}
+      {bulkConfirmOpen && (
+        <BulkDeleteConfirmModal labels={selectedRows.map(rowLabel)} busy={busy}
+          onCancel={() => setBulkConfirmOpen(false)} onConfirm={() => void confirmBulkDelete()} />
+      )}
       {toDelete && (
         <DeleteConfirmModal label={rowLabel(toDelete)} busy={busy}
           onCancel={() => setToDelete(null)} onConfirm={() => void del(toDelete)} />
@@ -219,6 +250,7 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
         <ModalDialog wide title={`${editing ? t("common.edit") : t(ADD_LABEL_KEYS[def.key as FleetListKey])} — ${def.title}`}
           onClose={() => { setCreating(false); setEditing(null); }}>
           <CrudForm embedded def={def} initial={editing ?? {}} lookupOptions={lookupOptions}
+            existingRefs={rows.map((r) => String(r.reference ?? r.refId ?? "")).filter(Boolean)}
             onCancel={() => { setCreating(false); setEditing(null); }} onSave={(v) => void save(v)} busy={busy} />
         </ModalDialog>
       )}
@@ -246,6 +278,7 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-border text-muted">
+                <th className="w-10 px-3 py-2"><SelectAllCheckbox checked={allVisibleSelected} indeterminate={!allVisibleSelected && someVisibleSelected} onChange={toggleSelectAll} label={t("bulk.selectAll")} /></th>
                 {def.fields.slice(0, 8).map((f) => (
                   <SortableColumnHeader key={f.key} label={f.label} labelText={f.label} fieldKey={f.key} sort={sort} onSort={onSort} className="px-3 py-2 font-medium" helpKey={f.helpKey} />
                 ))}
@@ -254,7 +287,8 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
             </thead>
             <tbody>
               {visible.map((r, i) => (
-                <tr key={String(r.id ?? i)} className="border-t border-border hover:bg-surface">
+                <tr key={String(r.id ?? i)} className={`border-t border-border hover:bg-surface ${selectedRowClass(selectedIds.has(String(r.id ?? "")))}`}>
+                  <td className="w-10 px-3 py-2"><RowCheckbox checked={selectedIds.has(String(r.id ?? ""))} label={rowLabel(r)} onChange={(v) => toggleSelect(String(r.id ?? ""), v)} /></td>
                   {def.fields.slice(0, 8).map((f) => (
                     <td key={f.key} className="max-w-[220px] truncate px-3 py-2">
                       {cellText(r, f)}
@@ -267,7 +301,7 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
                   </td>
                 </tr>
               ))}
-              {visible.length === 0 && <tr><td colSpan={9} className="px-3 py-6 text-center text-muted">{t("common.empty")}</td></tr>}
+              {visible.length === 0 && <tr><td colSpan={10} className="px-3 py-6 text-center text-muted">{t("common.empty")}</td></tr>}
             </tbody>
           </table>
         </div>

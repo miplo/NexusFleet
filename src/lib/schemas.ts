@@ -5,11 +5,13 @@ import type {
   TypeControle, TypeIntervention, TypeVehicule, TypesCarb,
 } from "../types/fleet";
 
-export type FieldKind = "text" | "date" | "datetime" | "number" | "money" | "bool" | "select" | "lookup" | "textarea";
+export type FieldKind = "text" | "date" | "datetime" | "number" | "money" | "bool" | "select" | "lookup" | "textarea" | "datalist" | "reference";
 export interface FieldDef {
   key: string;
   label: string;
   kind: FieldKind;
+  /** V1.1.1 : champ référence auto-généré, immuable (affiché verrouillé 🔒). */
+  isReference?: boolean;
   options?: string[];
   lookupList?: FleetListKey | "specsByImmat" | "compteurByRef";
   required?: boolean;
@@ -47,22 +49,22 @@ export const LIST_DEFS: ListDef[] = [
   {
     key: "compteur", title: "COMPTEUR VÉHICULES",
     fields: [
-      F("refId", "Réf. ID", "text", ["Ref ID", "Ref_x0020ID", "Référence", "reference", "id"]),
+      F("reference", "Référence", "reference", ["Référence", "reference", "Ref"], { isReference: true }),
       F("vehiculeSpecId", "Véhicule (Spécifications véhicule)", "lookup", ["VehiculeSpecId", "Véhicule", "Immatriculation"], { lookupList: "specsByImmat", helpKey: "specsVsCompteur" }),
       F("siteRattachement", "Site de rattachement", "text", ["SiteRattachement", "Site"]),
       F("parking", "Parking", "text", ["Parking"]),
       F("assurance", "Assurance", "text", ["Assurance"]),
       F("photoUrl", "Photo (URL)", "text", ["PhotoUrl", "Photo"]),
       F("disponible", "Disponible", "bool", ["Disponible"]),
-      F("service", "Service", "select", ["Service"], { options: SERVICES }),
-      F("budget", "Budget", "select", ["Budget"], { options: BUDGETS }),
+      F("service", "Service", "datalist", ["Service"], { options: SERVICES }),
+      F("budget", "Budget", "datalist", ["Budget"], { options: BUDGETS }),
     ],
-    requiredFields: ["service", "budget"],
+    requiredFields: ["service"],
   },
   {
     key: "specs", title: "SPÉCIFICATIONS VÉHICULE",
     fields: [
-      F("reference", "Référence", "text", ["Référence", "reference", "Ref"], { required: true }),
+      F("reference", "Référence", "reference", ["Référence", "reference", "Ref"], { required: true, isReference: true }),
       F("titre", "Titre", "text", ["Title", "Titre"], { required: true }),
       F("immat", "Immatriculation", "text", ["Immat", "Immatriculation"], { required: true }),
       F("categorie", "Catégorie", "select", ["Categorie", "Catégorie"], { options: CATEGORIES }),
@@ -93,6 +95,7 @@ export const LIST_DEFS: ListDef[] = [
   {
     key: "entretiens", title: "ENTRETIENS VÉHICULES",
     fields: [
+      F("reference", "Référence", "reference", ["Référence", "reference", "Ref"], { isReference: true }),
       F("titre", "Titre", "text", ["Title", "Titre"]),
       F("vehiculeSpecId", "Véhicule", "lookup", ["VehiculeSpecId", "Véhicule", "Immatriculation"], { lookupList: "specsByImmat" }),
       F("dateInterv", "Date intervention", "date", ["DateInterv", "Date intervention", "Date"]),
@@ -111,6 +114,7 @@ export const LIST_DEFS: ListDef[] = [
   {
     key: "echeances", title: "ÉCHÉANCES ET CONTRÔLES",
     fields: [
+      F("reference", "Référence", "reference", ["Référence", "reference", "Ref"], { isReference: true }),
       F("titre", "Titre", "text", ["Title", "Titre"]),
       F("vehiculeSpecId", "Véhicule", "lookup", ["VehiculeSpecId", "Véhicule", "Immatriculation"], { lookupList: "specsByImmat" }),
       F("typeControle", "Type de contrôle", "select", ["TypeControle", "Type de contrôle", "Contrôle"], { options: TYPES_CONTROLE, helpKey: "controlTypes" }),
@@ -125,6 +129,7 @@ export const LIST_DEFS: ListDef[] = [
   {
     key: "relevesKm", title: "RELEVÉS KM",
     fields: [
+      F("reference", "Référence", "reference", ["Référence", "reference", "Ref"], { isReference: true }),
       F("titre", "Titre", "text", ["Title", "Titre"]),
       F("vehiculeSpecId", "Véhicule", "lookup", ["VehiculeSpecId", "Véhicule", "Immatriculation"], { lookupList: "specsByImmat" }),
       F("date", "Date", "date", ["Date"]),
@@ -137,6 +142,7 @@ export const LIST_DEFS: ListDef[] = [
   {
     key: "consommationsCarb", title: "CONSOMMATIONS CARBURANT",
     fields: [
+      F("reference", "Référence", "reference", ["Référence", "reference", "Ref"], { isReference: true }),
       F("titre", "Titre", "text", ["Title", "Titre"]),
       F("vehiculeCompteurId", "Véhicule (Compteur)", "lookup", ["VehiculeCompteurId", "Véhicule", "Immatriculation"], { lookupList: "compteurByRef" }),
       F("typeCarteCarb", "Type carte carburant", "text", ["TypeCarteCarb", "Type carte", "Carte carburant"]),
@@ -151,6 +157,7 @@ export const LIST_DEFS: ListDef[] = [
   {
     key: "cartesCarb", title: "CARTES CARBURANT",
     fields: [
+      F("reference", "Référence", "reference", ["Référence", "reference", "Ref"], { isReference: true }),
       F("titre", "Titre", "text", ["Title", "Titre"]),
       F("nomFourn", "Fournisseur", "text", ["NomFourn", "Fournisseur"], { helpKey: "supplier" }),
       F("refCarte", "Réf. carte", "text", ["RefCarte", "Réf. carte", "N° carte"]),
@@ -164,6 +171,7 @@ export const LIST_DEFS: ListDef[] = [
   {
     key: "sinistres", title: "SINISTRES VÉHICULES",
     fields: [
+      F("reference", "Référence", "reference", ["Référence", "reference", "Ref"], { isReference: true }),
       F("vehiculeCompteurId", "Véhicule (Compteur)", "lookup", ["VehiculeCompteurId", "Véhicule", "Immatriculation"], { lookupList: "compteurByRef" }),
       F("conducteurAgentId", "Conducteur / agent", "lookup", ["ConducteurAgentId", "Conducteur", "Agent"], { lookupList: "agents" }),
       F("date", "Date", "date", ["Date"]),
@@ -176,6 +184,7 @@ export const LIST_DEFS: ListDef[] = [
   {
     key: "equipementsSec", title: "ÉQUIPEMENTS SÉCURITÉ VÉHICULES",
     fields: [
+      F("reference", "Référence", "reference", ["Référence", "reference", "Ref"], { isReference: true }),
       F("titre", "Titre", "text", ["Title", "Titre"]),
       F("vehiculeSpecId", "Véhicule", "lookup", ["VehiculeSpecId", "Véhicule", "Immatriculation"], { lookupList: "specsByImmat" }),
       F("dateControle", "Date du contrôle", "date", ["DateControle", "Date du contrôle", "Date contrôle"]),
@@ -194,6 +203,7 @@ export const LIST_DEFS: ListDef[] = [
   {
     key: "conflitsOutlook", title: "CONFLITS OUTLOOK",
     fields: [
+      F("reference", "Référence", "reference", ["Référence", "reference", "Ref"], { isReference: true }),
       F("titre", "Titre", "text", ["Title", "Titre"]),
       F("vehiculeSpecId", "Véhicule", "lookup", ["VehiculeSpecId", "Véhicule", "Immatriculation"], { lookupList: "specsByImmat" }),
       F("agentConcerneId", "Agent concerné", "lookup", ["AgentConcerneId", "Agent concerné", "Agent"], { lookupList: "agents" }),
@@ -209,6 +219,7 @@ export const LIST_DEFS: ListDef[] = [
   {
     key: "agents", title: "AGENTS",
     fields: [
+      F("reference", "Référence", "reference", ["Référence", "reference", "Ref"], { isReference: true }),
       F("titre", "Titre", "text", ["Title", "Titre"]),
       F("referenceAgent", "Réf. agent", "text", ["ReferenceAgent", "Réf. agent", "Matricule"]),
       F("agentNom", "Nom de l'agent", "text", ["AgentNom", "Nom", "Nom de l'agent"]),
@@ -233,6 +244,7 @@ export const LIST_DEFS: ListDef[] = [
   {
     key: "fournisseurs", title: "FOURNISSEURS",
     fields: [
+      F("reference", "Référence", "reference", ["Référence", "reference", "Ref"], { isReference: true }),
       F("titre", "Titre", "text", ["Title", "Titre"]),
       F("nomFournis", "Nom du fournisseur", "text", ["NomFournis", "Nom du fournisseur", "Fournisseur", "Nom"], { helpKey: "supplier" }),
       F("typeFournis", "Type de fournisseur", "text", ["TypeFournis", "Type de fournisseur", "Type"], { helpKey: "supplier" }),

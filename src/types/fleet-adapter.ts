@@ -40,6 +40,28 @@ export function fleetDelete(ctx: StoreCtx, listKey: FleetListKey, id: string): P
     listKey, id,
   });
 }
+/** V1.1.1 — suppression multiple (RBAC vérifié une fois côté Rust ; boucle séquentielle, échec partiel possible). */
+export function fleetDeleteBatch(ctx: StoreCtx, listKey: FleetListKey, ids: string[]): Promise<number> {
+  return invoke<number>("fleet_delete_batch_cmd", {
+    mode: ctx.mode, profile: ctx.profile,
+    actorId: ctx.session?.userId ?? null, actorRole: normalizeRole(ctx.session?.role) ?? ctx.session?.role ?? null,
+    listKey, ids,
+  });
+}
+
+/** V1.1.1 — configuration organisation des références (préfixe/digits), persistée côté backend. */
+export interface OrgConfig { referencePrefix: string; referenceDigits: number }
+export function getOrgConfig(ctx: StoreCtx): Promise<OrgConfig> {
+  return invoke<OrgConfig>("get_org_config_cmd", { mode: ctx.mode, profile: ctx.profile });
+}
+export function saveOrgConfig(ctx: StoreCtx, config: OrgConfig): Promise<OrgConfig> {
+  return invoke<OrgConfig>("save_org_config_cmd", {
+    mode: ctx.mode, profile: ctx.profile,
+    actorId: ctx.session?.userId ?? null, actorRole: normalizeRole(ctx.session?.role) ?? ctx.session?.role ?? null,
+    config,
+  });
+}
+
 export function fleetImport(ctx: StoreCtx, listKey: FleetListKey, rows: Record<string, unknown>[]): Promise<{ imported: number; errors: string[] }> {
   return invoke<{ imported: number; errors: string[] }>("fleet_import_cmd", {
     mode: ctx.mode, profile: ctx.profile,
