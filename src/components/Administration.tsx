@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { adminCreateUser, adminDeleteUser, adminListUsers, adminResetUserPassword, adminUpdateUser, errMsg, type Role, type User } from "../lib/api";
 import { adminCtx, normalizeRole, type StoreCtx } from "../types/fleet-adapter";
@@ -23,6 +23,9 @@ export default function Administration({ ctx }: { ctx: StoreCtx }) {
   const { t } = useTranslation();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
+  // V0.4.1 : rafraîchissement silencieux — les lignes restent affichées (plus de clignotement du tableau).
+  const [refreshing, setRefreshing] = useState(false);
+  const hasLoadedRef = useRef(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [search, setSearch] = useState("");
@@ -42,13 +45,21 @@ export default function Administration({ ctx }: { ctx: StoreCtx }) {
   const [busy, setBusy] = useState(false);
 
   const actorId = ctx.session?.userId ?? "";
+  const actorRole = normalizeRole(ctx.session?.role) ?? ctx.session?.role ?? null;
+  const actorUsername = ctx.session?.username ?? null;
+  const adminMode = ctx.mode;
+  const adminProfile = ctx.profile;
   const isSelf = (u: User) => u.id === actorId && actorId !== "";
+  // V0.4.1 : dépendances primitives uniquement (jamais l'objet ctx, recréé à chaque rendu d'App en V0.4.0)
+  // → load/useEffect stables, aucun rechargement en boucle. Chargement initial à l'ouverture de la vue
+  // Administration puis rafraîchissements silencieux après chaque mutation CRUD (create/edit/password/delete).
   const load = useCallback(async () => {
-    setLoading(true);
-    try { setUsers(await adminListUsers(adminCtx(ctx))); setError(""); }
+    const silent = hasLoadedRef.current;
+    if (silent) setRefreshing(true); else setLoading(true);
+    try { setUsers(await adminListUsers({ mode: adminMode, profile: adminProfile, actorId: actorId || null, actorRole, actorUsername })); setError(""); }
     catch (e) { setError(errMsg(e)); }
-    finally { setLoading(false); }
-  }, [ctx]);
+    finally { hasLoadedRef.current = true; setLoading(false); setRefreshing(false); }
+  }, [adminMode, adminProfile, actorId, actorRole, actorUsername]);
   useEffect(() => { void load(); }, [load]);
 
   const visible = useMemo(() => {
@@ -179,10 +190,11 @@ export default function Administration({ ctx }: { ctx: StoreCtx }) {
           <button type="button" className={btnGhost} onClick={() => { setSearch(""); setRoleFilter(""); setStatusFilter(""); }}>{t("filters.reset")}</button>
         )}
         <span className="text-sm text-muted" role="status">{t("filters.recordsShown", { shown: visible.length, total: users.length })}</span>
-        <button className={btnGhost} onClick={() => void load()}>{t("common.refresh")}</button>
+        <button className={btnGhost} disabled={refreshing} onClick={() => void load()}>{t("common.refresh")}</button>
+        {refreshing && <span className="text-sm text-muted" role="status">{t("common.loading")}</span>}
       </div>
-      {loading ? <p className="text-sm text-muted">{t("common.loading")}</p> : (
-        <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow">
+      {loading && users.length === 0 ? <p className="text-sm text-muted">{t("common.loading")}</p> : (
+        <div aria-busy={refreshing} className="overflow-x-auto rounded-2xl border border-border bg-card shadow">
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-border text-muted">
