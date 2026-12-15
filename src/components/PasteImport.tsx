@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ListDef } from "../lib/schemas";
-import { autoMapColumns, buildImportRows, detectHeader, parseTsvGrid, type LookupProvider, type ParsedRow } from "../lib/tsv";
+import { autoMapColumns, buildImportRows, detectHeader, gridColumnLimit, parseTsvGrid, type LookupProvider, type ParsedRow } from "../lib/tsv";
 import { errMsg, fleetImport, roleCanWrite, type StoreCtx } from "../types/fleet-adapter";
 import type { FleetListKey } from "../types/fleet";
 import { btnGhost, btnPrimary } from "./ui";
@@ -92,7 +92,7 @@ export default function PasteImport({ ctx, def, lookups, onClose, onDone }: {
                       setMapping(next);
                     }}
                   >
-                    <option value="">{t("import.ignore")}</option>
+                    <option value="">{!headerDetected && i >= gridColumnLimit(def) ? t("import.ignoreColumn") : t("import.ignore")}</option>
                     {def.fields.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
                   </select>
                 </label>

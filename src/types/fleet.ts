@@ -1,9 +1,9 @@
 export type Service = "Rando" | "Chantier insertion" | "OM" | "Bâtiment Noël" | "Bâtiment Hervé" | "Jeunesse - RPE2" | "Général" | "Jeunesse - Tupac" | "Jeunesse - Laurent";
 export type Budget = "Budget général" | "Rando" | "Chantier insertion" | "OM" | "Voirie" | "RPE 2" | "Jeunesse";
 export type CategorieVehicule = "Véhicule de moins de 3T5" | "Véhicule de plus de 3T5" | "Remorques & semi-remorques" | "Engins immatriculés ou non";
-export type Energie = "Essence" | "Diesel" | "Électrique" | "Hybride" | "Autre (GPL…)";
+export type Energie = "Essence" | "Diesel" | "Électrique" | "Hybride" | "GNR" | "Aucune" | "Autre";
 export type GenreVehicule = "VP" | "CTTE" | "Engin de chantier" | "Camion" | "Remorque" | "Tracteur" | "TRA";
-export type TypeVehicule = "4x4" | "Minibus" | "Utilitaire" | "Tractopelle" | "Camion benne" | "BOM" | "Pelle à pneu" | "Porte engin" | "Remorque" | "Plateau" | "Comptacteur/rouleau" | "Broyeur" | "Tracteur agricole" | "Tracteur fauchage" | "Chenillette/dameuse";
+export type TypeVehicule = "Voiture" | "4x4" | "Minibus" | "Utilitaire" | "Tractopelle" | "Camion benne" | "BOM" | "Pelle à pneu" | "Porte engin" | "Remorque" | "Plateau" | "Compacteur/rouleau" | "Broyeur" | "Tracteur agricole" | "Tracteur fauchage" | "Chenillette/dameuse";
 export type StatutVehicule = "En circulation" | "Immobilisé" | "Hors Service/Panne" | "Vendu";
 export type ModeAcquisition = "Achat comptant" | "Leasing" | "Contrat entretien" | "Occasion";
 export type TypeIntervention = "Préventif" | "Curatif";

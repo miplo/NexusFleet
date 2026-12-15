@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.8] - 2026-12-15
+
+### Corrigé / Ajouté (Tolérance cellules vides « ; » + enums Voiture/GNR/Aucune + colonnes finales ignorées)
+- **Cellules vides SharePoint** (`src/lib/tsv.ts`) : nouvelle garde `isEmptyCell()` appliquée dans `convertField` avant toute validation (date, nombre, booléen, choix, lookup) et dans `parseFrDate`/`parseFrNumber`/`parseFrBool` — toute cellule ne contenant que `;`, `-`, `—`, `null`, `undefined`, `N/A` ou des espaces vaut vide (`null`, champ omis). Une date vide (`;`) ne déclenche plus « date illisible « ; » ».
+- **Enums `SpecsVehicule` complétés** (Rust `models.rs` + TS `fleet.ts` + `schemas.ts`, donc formulaires `CrudForm` et import) : `Energie` += `GNR`, `Aucune`, `Autre` (remplace `Autre (GPL…)`) ; `TypeVehicule` += `Voiture` en tête de liste, et correction `Comptacteur/rouleau` → `Compacteur/rouleau`. Rétrocompatibilité : alias serde Rust + alias TSV normalisent les anciens libellés stockés/importés (`Autre (GPL…)` → `Autre`, `Comptacteur/rouleau` → `Compacteur/rouleau`) ; macro `choice_enum!` étendue au 3e élément optionnel d'alias.
+- **Colonnes finales hors périmètre ignorées** : périmètre positionnel (sans en-tête) limité à #20 pour `specs` (`GRID_COLUMN_LIMITS`/`gridColumnLimit`) — toute colonne au-delà est mappée par défaut sur « — Ignorer cette colonne — » (`import.ignoreColumn` FR/EN) afin qu'une valeur texte en fin de ligne ne bloque jamais un champ numérique. Mapping manuel et mapping explicite par en-tête inchangés (#21 `periodRevMois` reste sélectionnable avec en-tête).
+- **i18n** : `import.hint` précisé (cellules vides + colonnes hors périmètre) et nouvelle clé `import.ignoreColumn` dans `fr.json`/`en.json`.
+- Version portée de 0.3.7 à 0.3.8 (`package.json`, `Cargo.toml`, `tauri.conf.json`, pied de page, README, CDC §5.2 — `package-lock.json` inchangé comme aux versions précédentes).
+
+### Tests
+- Vitest : 2 tests V0.3.8 ajoutés (cellules vides « ; »/« - »/« N/A »/« null » sans erreur + périmètre #20 ; enums + alias legacy) et test positionnel V0.3.7 adapté (#21 ignoré sans en-tête, mappable avec en-tête) ; test Rust `fleet_serialization` étendu (from_choice + relecture serde des alias legacy).
+
 ## [0.3.7] - 2026-12-15
 
 ### Ajouté / Corrigé (Référence obligatoire + import TSV aligné grille SharePoint)

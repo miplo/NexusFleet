@@ -35,10 +35,21 @@ export function parseTsvGrid(text: string): string[][] {
 const norm = (s: string) =>
   s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
+/** V0.3.8 : périmètre grille SharePoint (colonnes positionnelles) par liste.
+ *  Au-delà, les colonnes sont mappées par défaut sur « Ignorer » (null) afin
+ *  qu'une tabulation traînante en fin de ligne ne bloque jamais un champ typé. */
+export const GRID_COLUMN_LIMITS: Partial<Record<FleetListKey, number>> = { specs: 20 };
+
+/** Nombre de colonnes positionnelles reconnues (sans en-tête) pour la liste. */
+export function gridColumnLimit(list: ListDef): number {
+  return GRID_COLUMN_LIMITS[list.key] ?? list.fields.length;
+}
+
 /** Mapping automatique colonne source → champ cible (aliases CDC, sinon positionnel). */
 export function autoMapColumns(list: ListDef, header: string[] | null, colCount: number): (string | null)[] {
   if (!header || header.every((h) => h.trim() === "")) {
-    return Array.from({ length: colCount }, (_, i) => list.fields[i]?.key ?? null);
+    const limit = gridColumnLimit(list);
+    return Array.from({ length: colCount }, (_, i) => (i < limit ? list.fields[i]?.key ?? null : null));
   }
   const used = new Set<string>();
   return header.map((h) => {
@@ -66,8 +77,20 @@ export interface ParsedRow {
   messages: string[];
 }
 
+/** V0.3.8 : cellule considérée vide (SharePoint/Excel) avant toute validation.
+ *  Jetons « null » / « undefined » / « N/A » et cellules ne contenant que des
+ *  séparateurs (« ; », « - », « — », « ; ; »…) ou des espaces → vide. */
+const EMPTY_CELL_TOKENS = new Set(["null", "undefined", "n/a", "na", "none", "— aucun —", "- aucun -"]);
+export function isEmptyCell(raw: string): boolean {
+  const t = raw.replace(/\u00a0/g, " ").trim();
+  if (!t) return true;
+  if (EMPTY_CELL_TOKENS.has(t.toLowerCase())) return true;
+  return /^[;\-—–\s]+$/.test(t);
+}
+
 /** « 1 234,56 € » / « 1234.56 » / « 1 234 » → nombre. */
 export function parseFrNumber(raw: string): number | null {
+  if (isEmptyCell(raw)) return null;
   const t = raw.replace(/\u00a0/g, " ").replace(/€/g, "").trim();
   if (!t) return null;
   const cleaned = t.replace(/\s/g, "").replace(",", ".");
@@ -78,6 +101,7 @@ export function parseFrNumber(raw: string): number | null {
 /** « JJ/MM/AAAA » / « JJ/MM/AAAA HH:MM » / « AAAA-MM-JJ » / ISO complet
  *  « 2006-09-21T22:00:00Z » → ISO (AAAA-MM-JJ[THH:MM]). */
 export function parseFrDate(raw: string, keepTime = false): string | null {
+  if (isEmptyCell(raw)) return null;
   const t = raw.trim();
   if (!t) return null;
   const m = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:[ T](\d{1,2}):(\d{2}))?/);
@@ -105,8 +129,11 @@ const CHOICE_ALIASES: Record<string, string> = {
   "hors service / panne": "Hors Service/Panne",
   "en panne": "Hors Service/Panne",
   "immobilise": "Immobilisé",
-  "aucune": "Autre",
-  "autre (gpl…)": "Autre (GPL…)",
+  // V0.3.8 : « Aucune » est une valeur canonique Énergie (plus un alias) ;
+  // anciens libellés relus et normalisés vers les valeurs courantes.
+  "autre (gpl…)": "Autre",
+  "autre (gpl...)": "Autre",
+  "comptacteur/rouleau": "Compacteur/rouleau",
 };
 
 export function canonicalChoice(value: string): string {
@@ -115,6 +142,7 @@ export function canonicalChoice(value: string): string {
 }
 
 export function parseFrBool(raw: string): boolean | null {
+  if (isEmptyCell(raw)) return null;
   const t = raw.trim().toLowerCase();
   if (["oui", "yes", "true", "1", "vrai", "x"].includes(t)) return true;
   if (["non", "no", "false", "0", "faux"].includes(t)) return false;
@@ -124,6 +152,9 @@ export function parseFrBool(raw: string): boolean | null {
 function convertField(
   field: FieldDef, raw: string, lookups: LookupProvider, messages: string[],
 ): unknown {
+  // V0.3.8 : cellule vide SharePoint (« ; », « - », « N/A », « null »…) → valeur
+  // absente, avant toute validation de date / nombre / booléen / liste de choix.
+  if (isEmptyCell(raw)) return null;
   const t = raw.trim();
   if (t === "") return null;
   switch (field.kind) {

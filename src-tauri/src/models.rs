@@ -123,13 +123,20 @@ pub type AppResult<T> = Result<T, AppError>;
 
 // ===== v0.2.0 : listes SharePoint FLEET (modèle de domaine unifié) =====
 macro_rules! choice_enum {
-    ($name:ident, $(($var:ident, $val:expr)),+ $(,)?) => {
+    // Variante : (Variant, "valeur sérialisée" [, "alias legacy accepté en lecture"]).
+    // V0.3.8 : les alias serde permettent de relire les anciennes valeurs stockées
+    // (ex. « Autre (GPL…) », « Comptacteur/rouleau ») sans casser les payloads existants.
+    ($name:ident, $(($var:ident, $val:expr $(, $alias:expr)?)),+ $(,)?) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
-        pub enum $name { $(#[serde(rename=$val)] $var,)+ #[serde(other)] #[default] Unknown }
+        pub enum $name { $(#[serde(rename=$val)] $(#[serde(alias=$alias)])? $var,)+ #[serde(other)] #[default] Unknown }
         impl $name {
             pub fn as_str(&self) -> &'static str { match self { $(Self::$var => $val,)+ Self::Unknown => "" } }
             #[allow(dead_code)]
-            pub fn from_choice(s: &str) -> Self { match s.trim() { $($val => Self::$var,)+ _ => Self::Unknown } }
+            pub fn from_choice(s: &str) -> Self {
+                let t = s.trim();
+                $( if t == $val { return Self::$var; } $( if t == $alias { return Self::$var; } )? )+
+                Self::Unknown
+            }
             #[allow(dead_code)]
             pub fn all() -> &'static [&'static str] { &[$($val),+] }
         }
@@ -139,9 +146,9 @@ macro_rules! choice_enum {
 choice_enum!(Service, (Rando,"Rando"),(ChantierInsertion,"Chantier insertion"),(Om,"OM"),(BatimentNoel,"Bâtiment Noël"),(BatimentHerve,"Bâtiment Hervé"),(JeunesseRpe2,"Jeunesse - RPE2"),(General,"Général"),(JeunesseTupac,"Jeunesse - Tupac"),(JeunesseLaurent,"Jeunesse - Laurent"));
 choice_enum!(Budget, (General,"Budget général"),(Rando,"Rando"),(ChantierInsertion,"Chantier insertion"),(Om,"OM"),(Voirie,"Voirie"),(Rpe2,"RPE 2"),(Jeunesse,"Jeunesse"));
 choice_enum!(CategorieVehicule, (Moins3T5,"Véhicule de moins de 3T5"),(Plus3T5,"Véhicule de plus de 3T5"),(Remorques,"Remorques & semi-remorques"),(Engins,"Engins immatriculés ou non"));
-choice_enum!(Energie, (Essence,"Essence"),(Diesel,"Diesel"),(Electrique,"Électrique"),(Hybride,"Hybride"),(Autre,"Autre (GPL…)"));
+choice_enum!(Energie, (Essence,"Essence"),(Diesel,"Diesel"),(Electrique,"Électrique"),(Hybride,"Hybride"),(Gnr,"GNR"),(Aucune,"Aucune"),(Autre,"Autre","Autre (GPL…)"));
 choice_enum!(GenreVehicule, (Vp,"VP"),(Ctte,"CTTE"),(EnginChantier,"Engin de chantier"),(Camion,"Camion"),(Remorque,"Remorque"),(Tracteur,"Tracteur"),(Tra,"TRA"));
-choice_enum!(TypeVehicule, (QuatreQuatre,"4x4"),(Minibus,"Minibus"),(Utilitaire,"Utilitaire"),(Tractopelle,"Tractopelle"),(CamionBenne,"Camion benne"),(Bom,"BOM"),(PelleAPneu,"Pelle à pneu"),(PorteEngin,"Porte engin"),(Remorque,"Remorque"),(Plateau,"Plateau"),(Compacteur,"Comptacteur/rouleau"),(Broyeur,"Broyeur"),(TracteurAgricole,"Tracteur agricole"),(TracteurFauchage,"Tracteur fauchage"),(Chenillette,"Chenillette/dameuse"));
+choice_enum!(TypeVehicule, (Voiture,"Voiture"),(QuatreQuatre,"4x4"),(Minibus,"Minibus"),(Utilitaire,"Utilitaire"),(Tractopelle,"Tractopelle"),(CamionBenne,"Camion benne"),(Bom,"BOM"),(PelleAPneu,"Pelle à pneu"),(PorteEngin,"Porte engin"),(Remorque,"Remorque"),(Plateau,"Plateau"),(Compacteur,"Compacteur/rouleau","Comptacteur/rouleau"),(Broyeur,"Broyeur"),(TracteurAgricole,"Tracteur agricole"),(TracteurFauchage,"Tracteur fauchage"),(Chenillette,"Chenillette/dameuse"));
 choice_enum!(StatutVehicule, (EnCirculation,"En circulation"),(Immobilise,"Immobilisé"),(HorsService,"Hors Service/Panne"),(Vendu,"Vendu"));
 choice_enum!(ModeAcquisition, (AchatComptant,"Achat comptant"),(Leasing,"Leasing"),(ContratEntretien,"Contrat entretien"),(Occasion,"Occasion"));
 choice_enum!(TypeIntervention, (Preventif,"Préventif"),(Curatif,"Curatif"));
@@ -226,7 +233,19 @@ mod tests {
         let unknown: SpecsVehicule = serde_json::from_value(serde_json::json!({"id":"2","statut":"Valeur inconnue"})).unwrap();
         assert_eq!(unknown.statut, StatutVehicule::Unknown);
         assert_eq!(Service::from_choice("Jeunesse - Tupac"), Service::JeunesseTupac);
-        assert_eq!(TypeVehicule::Compacteur.as_str(), "Comptacteur/rouleau");
+        // V0.3.8 : « Voiture » + correction « Compacteur/rouleau » (alias legacy relu).
+        assert_eq!(TypeVehicule::Voiture.as_str(), "Voiture");
+        assert_eq!(TypeVehicule::from_choice("Voiture"), TypeVehicule::Voiture);
+        assert_eq!(TypeVehicule::Compacteur.as_str(), "Compacteur/rouleau");
+        assert_eq!(TypeVehicule::from_choice("Comptacteur/rouleau"), TypeVehicule::Compacteur);
+        // V0.3.8 : « GNR » / « Aucune » / « Autre » (alias legacy « Autre (GPL…) » relu).
+        assert_eq!(Energie::from_choice("GNR"), Energie::Gnr);
+        assert_eq!(Energie::from_choice("Aucune"), Energie::Aucune);
+        assert_eq!(Energie::from_choice("Autre"), Energie::Autre);
+        assert_eq!(Energie::from_choice("Autre (GPL…)"), Energie::Autre);
+        let legacy_energie: SpecsVehicule = serde_json::from_value(serde_json::json!({"id":"3","energie":"Autre (GPL…)","typeVehicule":"Comptacteur/rouleau"})).unwrap();
+        assert_eq!(legacy_energie.energie, Energie::Autre);
+        assert_eq!(legacy_energie.type_vehicule, TypeVehicule::Compacteur);
         assert_eq!(FLEET_LISTS.len(), 12);
     }
     #[test]
