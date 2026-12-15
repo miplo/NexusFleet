@@ -10,7 +10,7 @@ import PasteImport from "./PasteImport";
 import Dashboard from "./Dashboard";
 import VehicleSpecsPage from "./VehicleSpecsPage";
 import CompteurPage from "./CompteurPage";
-import { OrganizationView, RenewalLom, TelemetryView } from "./ExtraViews";
+import { RenewalLom, TelemetryView } from "./ExtraViews";
 import VehicleSpecsModal from "./VehicleSpecsModal";
 import CompteurModal from "./CompteurModal";
 import ModalDialog from "./ModalDialog";
@@ -25,7 +25,7 @@ import { bytesToBase64, toCsv, toPdf, toXlsx } from "../lib/exporters";
 import { isAdminSession, roleCanWrite } from "../types/fleet-adapter";
 import { buildNotifications, type FleetNotification } from "../lib/notifications";
 
-export type ViewKey = "dashboard" | "parc" | "compteur" | "entretiens" | "echeances" | "carburant" | "conflits" | "telemetrie" | "lom" | "organisation" | "referentiels" | "administration" | "profil";
+export type ViewKey = "dashboard" | "parc" | "compteur" | "entretiens" | "echeances" | "carburant" | "conflits" | "telemetrie" | "lom" | "referentiels" | "administration" | "profil";
 
 const NAV: { key: ViewKey; section: string }[] = [
   { key: "dashboard", section: "navFleet" },
@@ -38,20 +38,27 @@ const NAV: { key: ViewKey; section: string }[] = [
   { key: "telemetrie", section: "navTech" },
   { key: "lom", section: "navTech" },
   { key: "referentiels", section: "navManage" },
-  { key: "organisation", section: "navManage" },
 ];
+// V0.4.2 : état replié de la barre latérale mémorisé dans localStorage (valeur "1" = replié).
+const SIDEBAR_KEY = "nexus-fleet-sidebar-collapsed";
 const ALL_KEYS: FleetListKey[] = ["entretiens", "echeances", "relevesKm", "consommationsCarb", "cartesCarb", "sinistres", "equipementsSec", "conflitsOutlook", "agents", "fournisseurs", "compteur", "specs"];
 
-export default function Workspace({ ctx, onNotifications, onNavigateRequest, onProfileSaved, onLogout, refreshNonce }: {
+export default function Workspace({ ctx, onNotifications, onNavigateRequest, onProfileSaved, refreshNonce }: {
   ctx: StoreCtx;
   onNotifications?: (items: FleetNotification[]) => void;
   onNavigateRequest?: { view: string; nonce: number } | null;
   onProfileSaved?: (displayName: string) => void;
-  onLogout?: () => void;
   refreshNonce?: number;
 }) {
   const { t } = useTranslation();
   const [view, setView] = useState<ViewKey>("dashboard");
+  // V0.4.2 : menu latéral repliable — état restauré au montage, mémorisé à chaque bascule.
+  const [collapsed, setCollapsed] = useState<boolean>(() => {
+    try { return localStorage.getItem(SIDEBAR_KEY) === "1"; } catch { return false; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem(SIDEBAR_KEY, collapsed ? "1" : "0"); } catch { /* stockage indisponible */ }
+  }, [collapsed]);
   // Onglet actif par vue (indépendant) : évite d'afficher une liste d'une autre vue.
   const [tabs, setTabs] = useState<Record<string, FleetListKey>>({
     entretiens: "entretiens", echeances: "echeances", carburant: "cartesCarb", referentiels: "agents",
@@ -229,57 +236,76 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
 
   return (
     <div className="flex h-full min-h-0 w-full min-w-0 flex-1 overflow-hidden">
-      <aside className="no-print flex h-full w-64 shrink-0 flex-col overflow-y-auto bg-sidebar text-white">
+      <aside className={`no-print flex h-full shrink-0 flex-col overflow-y-auto bg-sidebar text-white transition-all duration-200 ${collapsed ? "w-16" : "w-64"}`}>
         <div className="flex min-h-full flex-col">
-        <nav className="flex-1 space-y-5 px-3 py-4">
+        {/* V0.4.2 : bouton discret de repli/dépli en tête de colonne latérale, état mémorisé. */}
+        <div className={`flex px-3 pb-1 pt-3 ${collapsed ? "justify-center" : "justify-end"}`}>
+          <button
+            type="button"
+            onClick={() => setCollapsed((c) => !c)}
+            aria-label={collapsed ? t("sidebar.expand") : t("sidebar.collapse")}
+            aria-expanded={!collapsed}
+            title={collapsed ? t("sidebar.expand") : t("sidebar.collapse")}
+            className="flex h-7 w-7 items-center justify-center rounded-full text-lg font-bold leading-none text-white/90 hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <span aria-hidden>{collapsed ? "›" : "‹"}</span>
+          </button>
+        </div>
+        <nav className={`flex-1 space-y-5 py-4 ${collapsed ? "px-2" : "px-3"}`}>
           {["navFleet", "navOps", "navTech", "navManage"].map((sec) => (
             <div key={sec}>
-              <p className="border-b border-white/20 px-2 pb-1 text-[11px] font-semibold uppercase tracking-widest text-white/80">{t(`nav.${sec}`)}</p>
+              {!collapsed && (
+                <p className="border-b border-white/20 px-2 pb-1 text-[11px] font-semibold uppercase tracking-widest text-white/80">{t(`nav.${sec}`)}</p>
+              )}
               {NAV.filter((n) => n.section === sec).map((n) => (
                 <button
                   key={n.key}
                   onClick={() => setView(n.key)}
-                  className={`mt-1 flex w-full items-center gap-2 rounded-lg border-l-4 px-3 py-2 text-left text-sm text-white focus-visible:ring-2 focus-visible:ring-white ${view === n.key ? "border-white bg-slate-900/25 font-semibold" : "border-transparent hover:bg-white/20"}`}
+                  title={collapsed ? t(`nav.${n.key}`) : undefined}
+                  aria-label={collapsed ? t(`nav.${n.key}`) : undefined}
+                  className={`relative mt-1 flex w-full items-center rounded-lg border-l-4 text-sm text-white focus-visible:ring-2 focus-visible:ring-white ${collapsed ? "justify-center px-2 py-2" : "gap-2 px-3 py-2 text-left"} ${view === n.key ? "border-white bg-slate-900/25 font-semibold" : "border-transparent hover:bg-white/20"}`}
                 >
-                  <NavIcon name={n.key} /><span className="truncate">{t(`nav.${n.key}`)}</span>
+                  <NavIcon name={n.key} />
+                  {!collapsed && <span className="truncate">{t(`nav.${n.key}`)}</span>}
                   {n.key === "conflits" && openConflicts > 0 && (
-                    <span className="ml-auto rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-bold text-white">{openConflicts}</span>
+                    collapsed ? (
+                      <span className="absolute right-1 top-1 rounded-full bg-red-500 px-1.5 py-px text-[10px] font-bold leading-tight text-white">{openConflicts}</span>
+                    ) : (
+                      <span className="ml-auto rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-bold text-white">{openConflicts}</span>
+                    )
                   )}
                 </button>
               ))}
             </div>
           ))}
         </nav>
-        {/* V0.4.0 : pied de sidebar — Administration (Admin), Profil + Se déconnecter (tous rôles). */}
-        <div className="mt-auto border-t border-white/25 px-3 pb-4 pt-3">
+        {/* V0.4.2 : pied de sidebar — Administration (Admin) + Profil seul ; la déconnexion passe à « Quitter ✕ » en barre supérieure. */}
+        <div className={`mt-auto border-t border-white/25 pb-4 pt-3 ${collapsed ? "px-2" : "px-3"}`}>
           {isAdminSession(ctx) && (
             <button
               onClick={() => setView("administration")}
-              className={`flex w-full items-center gap-2 rounded-lg border-l-4 px-3 py-2 text-left text-sm text-white focus-visible:ring-2 focus-visible:ring-white ${view === "administration" ? "border-white bg-slate-900/25 font-semibold" : "border-transparent hover:bg-white/20"}`}
+              title={collapsed ? t("nav.administration") : undefined}
+              aria-label={collapsed ? t("nav.administration") : undefined}
+              className={`flex w-full items-center rounded-lg border-l-4 text-sm text-white focus-visible:ring-2 focus-visible:ring-white ${collapsed ? "justify-center px-2 py-2" : "gap-2 px-3 py-2 text-left"} ${view === "administration" ? "border-white bg-slate-900/25 font-semibold" : "border-transparent hover:bg-white/20"}`}
             >
-              <NavIcon name="administration" /><span className="truncate">{t("nav.administration")}</span>
+              <NavIcon name="administration" />
+              {!collapsed && <span className="truncate">{t("nav.administration")}</span>}
             </button>
           )}
           <button
             onClick={() => setView("profil")}
-            className={`mt-1 flex w-full items-center gap-2 rounded-lg border-l-4 px-3 py-2 text-left text-sm text-white focus-visible:ring-2 focus-visible:ring-white ${view === "profil" ? "border-white bg-slate-900/25 font-semibold" : "border-transparent hover:bg-white/20"}`}
+            title={collapsed ? t("nav.profil") : undefined}
+            aria-label={collapsed ? t("nav.profil") : undefined}
+            className={`mt-1 flex w-full items-center rounded-lg border-l-4 text-sm text-white focus-visible:ring-2 focus-visible:ring-white ${collapsed ? "justify-center px-2 py-2" : "gap-2 px-3 py-2 text-left"} ${view === "profil" ? "border-white bg-slate-900/25 font-semibold" : "border-transparent hover:bg-white/20"}`}
           >
             <NavIcon name="profil" />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate">{t("nav.profil")}</span>
-              <span className="block truncate text-[11px] text-white/80">{ctx.session?.username ?? ""}</span>
-            </span>
+            {!collapsed && (
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">{t("nav.profil")}</span>
+                <span className="block truncate text-[11px] text-white/80">{ctx.session?.username ?? ""}</span>
+              </span>
+            )}
           </button>
-          {onLogout && (
-            <button
-              type="button"
-              onClick={onLogout}
-              className="mt-1 flex w-full items-center gap-2 rounded-lg border-l-4 border-transparent px-3 py-2 text-left text-sm text-white hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white"
-            >
-              <span aria-hidden className="inline-flex h-7 w-7 shrink-0 items-center justify-center bg-transparent"><svg viewBox="0 0 24 24" width="20" height="20" focusable="false"><path d="M10 5 4 11l6 6M4 11h9a5 5 0 0 1 5 5" fill="none" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
-              <span className="truncate">{t("common.logout")}</span>
-            </button>
-          )}
         </div>
         </div>
       </aside>
@@ -387,7 +413,8 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
     if (view === "telemetrie") return <TelemetryView ctx={ctx} vehicles={vehicles} records={[]} />;
     if (view === "lom") return <RenewalLom vehicles={vehicles} releves={docs.relevesKm ?? []} />;
     if (view === "referentiels") return <>{tabsFor(["agents", "fournisseurs"], tab)}{renderList(tab === "agents" || tab === "fournisseurs" ? tab : "agents")}</>;
-    if (view === "organisation") return <OrganizationView />;
+    // V0.4.2 : « organisation » (ancien lien sidebar) reste reconnue en rétro-compatibilité et ouvre Administration sur l'onglet Organisation & Identité.
+    if ((view as string) === "organisation") return isAdminSession(ctx) ? <Administration ctx={ctx} initialTab="organisation" /> : <p className="text-sm text-muted">{t("admin.adminRequired")}</p>;
     if (view === "administration") return isAdminSession(ctx) ? <Administration ctx={ctx} /> : <p className="text-sm text-muted">{t("admin.adminRequired")}</p>;
     if (view === "profil") return <ProfilPage ctx={ctx} onProfileSaved={(profile) => onProfileSaved?.(profile.displayName)} />;
     return (

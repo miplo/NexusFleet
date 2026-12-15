@@ -105,6 +105,18 @@ export default function App() {
           >
             ?
           </button>
+          {session && (
+            <button
+              type="button"
+              onClick={handleLogout}
+              aria-label={t("auth.quit")}
+              title={t("auth.quit")}
+              className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm font-bold text-fg shadow-sm transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+            >
+              <span>{t("auth.quit")}</span>
+              <span aria-hidden className="font-bold text-red-500">✕</span>
+            </button>
+          )}
         </div>
       </header>
       {showHelp && <ReadmeModal onClose={() => setShowHelp(false)} />}
@@ -117,7 +129,6 @@ export default function App() {
               onNotifications={handleNotifications}
               onNavigateRequest={navigateRequest}
               onProfileSaved={handleProfileSaved}
-              onLogout={handleLogout}
               refreshNonce={refreshNonce}
             />
           </div>
@@ -139,7 +150,7 @@ export default function App() {
         )}
       </main>
       <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border px-6 py-2 text-sm text-muted">
-        <span>{t("app.name")} v0.4.1 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</span>
+        <span>{t("app.name")} v0.4.2 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</span>
         {footerBadges}
       </footer>
     </div>
