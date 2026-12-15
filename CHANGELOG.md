@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.2] - 2026-12-15
+
+### Ajouté (Menu latéral repliable + Organisation dans Administration + bouton « Quitter ✕ »)
+
+- **Menu latéral gauche repliable vers la gauche** (`src/components/Workspace.tsx`) : bouton discret en tête de la colonne latérale (`#62a6a7`), chevron `‹` quand le menu est ouvert et `›` quand il est replié, infobulle **« Replier le menu » / « Déplier le menu »** (`sidebar.collapse` / `sidebar.expand`, `aria-expanded`), état mémorisé dans `localStorage` (`nexus-fleet-sidebar-collapsed`). En mode **replié** (`w-16`, `transition-all duration-200`) : titres de rubriques et libellés masqués, **icônes centrées sur fond transparent** avec infobulle (`title`/`aria-label`) indiquant le nom de chaque section au survol — y compris **Administration** et **Profil** en pied de barre ; le badge des conflits Outlook ouverts passe en pastille positionnée sur l'icône. En mode **étendu** (`w-64`) : affichage complet inchangé (icône + libellé, nom connecté sous Profil).
+- **« Organisation » intégrée à la page Administration** (`src/components/Administration.tsx`, `src/components/ExtraViews.tsx`) : l'entrée **Organisation** disparaît de la rubrique *Gestion* de la barre latérale ; la fiche organisation (`OrganizationView`, persistée en `localStorage` sous `nexus-fleet-org`, inchangée) devient l'onglet **« Organisation & Identité »** de la page ⚙️ Administration, aux côtés de l'onglet **« Utilisateurs & Droits (RBAC) »** (CRUD utilisateurs inchangé, affiché par défaut) — toute la configuration globale est regroupée au même endroit, visible aux seuls administrateurs. L'ancienne clé de vue `organisation` reste reconnue en rétro-compatibilité et ouvre Administration directement sur l'onglet Organisation.
+- **Bouton « Quitter ✕ » en barre supérieure** (`src/App.tsx`) : le bouton **Se déconnecter** disparaît du pied de la barre latérale (qui ne conserve que **Profil**, accessible aussi en mode replié via son icône) ; tout à droite de la barre supérieure figée, **juste après le bouton rond `?`**, un bouton bien visible **« Quitter »** (`auth.quit`) accompagné d'une **croix rouge vive `✕` (`text-red-500`, `#ef4444`)** déconnecte proprement la session active (`handleLogout`) et ramène à l'écran de connexion. Le bouton n'apparaît que lorsque l'utilisateur est connecté.
+- **i18n** : nouveaux blocs `auth.quit` (« Quitter » / « Quit ») et `sidebar.collapse` / `sidebar.expand`, plus `admin.tabUsers` / `admin.tabOrganisation` / `admin.tabsLabel` dans `src/locales/fr.json` et `src/locales/en.json` ; la clé `nav.organisation` (entrée sidebar supprimée) est retirée des deux locales.
+- Version portée de 0.4.1 à 0.4.2 (`package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, pied de page, README, CDC §2.1/§2.3/§5.4 — `package-lock.json` inchangé, conformément à la convention des versions précédentes).
+
+### Tests
+- `npm run typecheck`, `npm run lint`, `cargo check --manifest-path src-tauri/Cargo.toml`, `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings` et `cargo test --manifest-path src-tauri/Cargo.toml` au vert.
+
 ## [Correctif post-0.4.1] - 2026-12-15
 
 ### Corrigé (Crash Vite EBUSY au démarrage de `npm run tauri dev`)

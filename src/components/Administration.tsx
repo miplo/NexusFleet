@@ -6,6 +6,7 @@ import ModalDialog from "./ModalDialog";
 import { btnAdd, btnGhost } from "./ui";
 import { SortableColumnHeader, sortByKey, type SortState } from "./Sortable";
 import { nextSortState } from "../lib/tableSort";
+import { OrganizationView } from "./ExtraViews";
 
 const ROLES: Role[] = ["Admin", "FleetManager", "Direction", "FieldAgent"];
 const cls = "w-full rounded-lg border border-border bg-card px-3 py-2 text-sm";
@@ -19,8 +20,11 @@ const roleBadge: Record<Role, string> = {
 interface UserFormState { username: string; displayName: string; role: Role; email: string; isActive: boolean; password: string }
 const emptyForm = (): UserFormState => ({ username: "", displayName: "", role: "FieldAgent", email: "", isActive: true, password: "" });
 
-export default function Administration({ ctx }: { ctx: StoreCtx }) {
+export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; initialTab?: "users" | "organisation" }) {
   const { t } = useTranslation();
+  // V0.4.2 : page Administration à deux onglets — Utilisateurs & Droits (RBAC) / Organisation & Identité.
+  const [adminTab, setAdminTab] = useState<"users" | "organisation">(initialTab ?? "users");
+  useEffect(() => { if (initialTab) setAdminTab(initialTab); }, [initialTab]);
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   // V0.4.1 : rafraîchissement silencieux — les lignes restent affichées (plus de clignotement du tableau).
@@ -166,6 +170,31 @@ export default function Administration({ ctx }: { ctx: StoreCtx }) {
 
   return (
     <section className="space-y-4">
+      {/* V0.4.2 : onglets Administration — toute la configuration globale au même endroit. */}
+      <div role="tablist" aria-label={t("admin.tabsLabel")} className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={adminTab === "users"}
+          onClick={() => setAdminTab("users")}
+          className={`rounded-lg px-3 py-1.5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-accent ${adminTab === "users" ? "bg-accent text-white hover:bg-accent-dark" : "border border-border bg-card"}`}
+        >
+          {t("admin.tabUsers")}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={adminTab === "organisation"}
+          onClick={() => setAdminTab("organisation")}
+          className={`rounded-lg px-3 py-1.5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-accent ${adminTab === "organisation" ? "bg-accent text-white hover:bg-accent-dark" : "border border-border bg-card"}`}
+        >
+          🏢 {t("admin.tabOrganisation")}
+        </button>
+      </div>
+      {adminTab === "organisation" ? (
+        <OrganizationView />
+      ) : (
+      <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold">⚙️ {t("admin.pageTitle")}</h2>
@@ -276,6 +305,8 @@ export default function Administration({ ctx }: { ctx: StoreCtx }) {
             </div>
           </div>
         </ModalDialog>
+      )}
+      </>
       )}
     </section>
   );
