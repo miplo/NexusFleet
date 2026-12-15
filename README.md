@@ -2,7 +2,7 @@
 
 Solution open source et souveraine de gestion et suivi de flotte automobile — application desktop Windows (`.exe`), sans abonnement.
 
-**Licence :** GNU AGPL-3.0 (`LICENSE`). **Version :** 1.0.0 (Bloc 3 Final — alertes réglementaires graduées J-60→Jour J, escalade e-mail hiérarchique Gestionnaire→DST→DGS, anti-vol OBD et verrouillage GPS CNIL avec journal d'audit). Voir `CDC.md` (§2.1, §2.3, Bloc 3, §5.3) et `CHANGELOG.md`.
+**Licence :** GNU AGPL-3.0 (`LICENSE`). **Version :** 1.0.1 (Aide contextuelle « ? » généralisée — info-bulles pédagogiques FR/EN sur tous les écrans et formulaires ; sur base 1.0.0 Bloc 3 Final — alertes réglementaires graduées J-60→Jour J, escalade e-mail hiérarchique Gestionnaire→DST→DGS, anti-vol OBD et verrouillage GPS CNIL avec journal d'audit). Voir `CDC.md` (§2.1, §2.3, Bloc 3, §5.3) et `CHANGELOG.md`.
 
 ## 3 modes de connexion
 
@@ -38,6 +38,11 @@ Sur chaque liste FLEET et **chaque écran**, le bouton primaire explicite **« +
 - **Escalade hiérarchique** (Administration → Organisation & Identité, panneau `EscalationSettingsPanel`) : Gestionnaire (J-60/J-30) → +DST (J-15/J-7) → +DGS (Jour J — interdiction de circuler), astreinte pour l'anti-vol OBD. Envoi SMTP (clair/STARTTLS/TLS implicite, même socket), **Graph `Mail.Send`** (jeton Entra) ou dry-run ; mot de passe SMTP en `keyring` uniquement.
 - **Anti-vol OBD & verrouillage CNIL** (onglet Sécurité OBD de Télémétrie, `obd_security.rs`) : débranchement, perte de signal ≥ 24 h, mouvement nuit/week-end/férié ou hors heures de service, chute carburant ≥ 20 % à l'arrêt. GPS illisible hors service/CNIL désactivé sauf **exception tracée** au journal CNIL (`cnil_audit_log`) ; simulation d'événements complète. Notifications bureau critiques (toast dédupliqué J-7/Jour J/OBD, interrupteur `notificationsEnabled`) + entrées cloche (`view: alertes`). Pas de permission Tauri `notification` : toasts in-app.
 - **Persistance** : trait `bloc3_list`/`bloc3_upsert` — SQLite dédié (`alert_history`/`cnil_audit_log`/`app_settings`), PostgreSQL JSONB générique ; en Entra, repli mémoire de session (aucune liste SharePoint Bloc 3, `FLEET_LISTS` inchangé).
+
+## Aide contextuelle « ? » v1.0.1 : info-bulles pédagogiques partout
+
+- **Bouton « ? »** (`InfoHelpButton`) : pastille à côté des titres, libellés, en-têtes de colonnes et réglages — ouverture d'une petite modale centrée floutée (`backdrop-blur-sm`) avec titre, explication et exemple concret, fermée au clic extérieur, via « Fermer »/✕ ou Échap (sans fermer la modale parente). Le clic ne déclenche ni tri, ni soumission, ni ouverture de ligne parente.
+- **34 sujets** traduits FR/EN (`helpTopics.*` dans `src/locales/fr.json`/`en.json`) : disponibilité, TCO, conformité, consommation, Spécifications vs Compteur, genre, type de véhicule, énergie (GNR), code de certification, VIN, périodicité de révision, mode d'acquisition, statut, valeur HT, immobilisation, garantie, devis HT vs coût réel TTC, fournisseurs, types de contrôle (CT/Mines/VGP/pollution…), équipements de sécurité, relevé km, sinistre, conflits et agendas Outlook, télémétrie OBD, coupe-circuit CNIL, anti-vol hors plages, renouvellement LOM, paliers d'escalade, rôles RBAC, modes de stockage (Local chiffré/PostgreSQL Schannel/Entra ID+Lists), réglages mail SMTP/Graph et dry-run. Branches génériques `SortableColumnHeader` (`helpKey`) + `CrudForm`/`schemas.ts` (aide par champ) pour toutes les modales et tous les tableaux, plus les écrans Dashboard/KPIs, Parc, Compteur, LOM, Télémétrie/Sécurité OBD, Alertes & Escalade, Administration/panneau d'escalade et les écrans de connexion.
 
 ## Correctif V0.4.3 : plus de perte de focus à la frappe dans les modales
 

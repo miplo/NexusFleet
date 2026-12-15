@@ -247,7 +247,7 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
             <thead>
               <tr className="border-b border-border text-muted">
                 {def.fields.slice(0, 8).map((f) => (
-                  <SortableColumnHeader key={f.key} label={f.label} labelText={f.label} fieldKey={f.key} sort={sort} onSort={onSort} className="px-3 py-2 font-medium" />
+                  <SortableColumnHeader key={f.key} label={f.label} labelText={f.label} fieldKey={f.key} sort={sort} onSort={onSort} className="px-3 py-2 font-medium" helpKey={f.helpKey} />
                 ))}
                 <th className="px-3 py-2 text-right">{t("common.actions")}</th>
               </tr>

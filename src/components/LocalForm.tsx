@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, type AuthSession } from "../lib/api";
+import InfoHelpButton from "./InfoHelpButton";
 
 export default function LocalForm({ needsFirstAdmin, onSession, onError, setBusy }: {
   needsFirstAdmin: boolean; onSession: (s: AuthSession) => void; onError: (m: string) => void; setBusy: (b: boolean) => void;
@@ -24,7 +25,7 @@ export default function LocalForm({ needsFirstAdmin, onSession, onError, setBusy
   const cls = "rounded-lg border border-border bg-transparent px-3 py-2";
   return (
     <section className="rounded-2xl border border-border bg-card p-5 shadow">
-      <h2 className="mb-4 font-semibold">{needsFirstAdmin ? t("local.firstAdminTitle") : t("local.loginTitle")}</h2>
+      <h2 className="mb-4 flex items-center gap-1.5 font-semibold">{needsFirstAdmin ? t("local.firstAdminTitle") : t("local.loginTitle")}<InfoHelpButton helpKey="storageModes" /></h2>
       {needsFirstAdmin && <p className="mb-4 text-sm text-muted">{t("local.firstAdminHint")}</p>}
       <div className="grid gap-3 sm:grid-cols-2">
         <input className={cls} placeholder={t("common.username")} value={username} onChange={(e) => setUsername(e.target.value)} />

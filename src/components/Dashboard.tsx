@@ -3,6 +3,7 @@ import type { UnifiedVehicle } from "../types/fleet";
 import { budgetByService, colorCounts, daysUntil, nextDeadlineFor, tcoForVehicle, vehicleColor, type VehicleColor } from "../lib/business";
 import { btnGhost, dot, fmtEur, strVal } from "./ui";
 import { ChartsSection, KpiCards } from "./KpiCharts";
+import InfoHelpButton from "./InfoHelpButton";
 
 export interface DashboardData {
   vehicles: UnifiedVehicle[];
@@ -73,7 +74,7 @@ export default function Dashboard({ data, onExport, onNavigate }: {
       </div>
       <div className="grid gap-4 xl:grid-cols-3">
         <div className="rounded-2xl border border-border bg-card p-4 shadow-sm xl:col-span-2">
-          <h3 className="mb-2 font-semibold">{t("dashboard.urgentDeadlines")}</h3>
+          <h3 className="mb-2 flex items-center gap-1.5 font-semibold">{t("dashboard.urgentDeadlines")}<InfoHelpButton helpKey="escalationSteps" /></h3>
           {urgent.length === 0 ? <p className="text-sm text-muted">{t("common.empty")}</p> : (
             <ul className="divide-y divide-border">
               {urgent.map(({ v, dl, days, color }, i) => (
@@ -93,7 +94,7 @@ export default function Dashboard({ data, onExport, onNavigate }: {
         </div>
         <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <div className="flex items-center justify-between">
-            <h3 className="font-semibold">{t("dashboard.conflictsToHandle")}</h3>
+            <h3 className="flex items-center gap-1.5 font-semibold">{t("dashboard.conflictsToHandle")}<InfoHelpButton helpKey="outlookConflicts" /></h3>
             <span className="rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700 dark:bg-red-900 dark:text-red-100">{openConflicts.length}</span>
           </div>
           {openConflicts.length === 0 ? <p className="mt-2 text-sm text-muted">{t("common.empty")}</p> : (
@@ -112,7 +113,7 @@ export default function Dashboard({ data, onExport, onNavigate }: {
 
       <div className="grid gap-4 xl:grid-cols-2">
         <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-          <h3 className="mb-3 font-semibold">{t("dashboard.tcoByService")}</h3>
+          <h3 className="mb-3 flex items-center gap-1.5 font-semibold">{t("dashboard.tcoByService")}<InfoHelpButton helpKey="tco" /></h3>
           {tcoSorted.length === 0 ? <p className="text-sm text-muted">{t("common.empty")}</p> : (
             <ul className="space-y-2 text-sm">{tcoSorted.map(([s, val]) => (
               <li key={s} className="flex justify-between"><span>{s}</span><strong>{fmtEur(val)}</strong></li>))}

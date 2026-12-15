@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { emptyEscalationSettings, type EscalationSettings } from "../types/fleet";
 import { bloc3CanWrite, bloc3GetSettings, bloc3SaveSettings, bloc3TestEmail, errMsg, type StoreCtx } from "../types/fleet-adapter";
 import { btnGhost, btnPrimary } from "./ui";
+import InfoHelpButton from "./InfoHelpButton";
 
 const cls = "w-full rounded-lg border border-border bg-transparent px-3 py-2 text-sm";
 const PROVIDERS = ["dryrun", "smtp", "graph"];
@@ -45,8 +46,8 @@ export default function EscalationSettingsPanel({ ctx }: { ctx: StoreCtx }) {
   return (
     <section className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow">
       <div>
-        <h2 className="font-semibold">✉️ {t("escalation.title")}</h2>
-        <p className="text-sm text-muted">{t("escalation.hint")}</p>
+        <h2 className="flex items-center gap-1.5 font-semibold">✉️ {t("escalation.title")}<InfoHelpButton helpKey="escalationSteps" /></h2>
+        <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted">{t("escalation.hint")}<InfoHelpButton helpKey="mailSettings" /></p>
       </div>
       {error && <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200" role="alert">{error}</div>}
       {msg && <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" role="status">{msg}</div>}
@@ -63,7 +64,7 @@ export default function EscalationSettingsPanel({ ctx }: { ctx: StoreCtx }) {
               {PROVIDERS.map((p) => <option key={p} value={p}>{t(`escalation.provider.${p}`)}</option>)}
             </select>
           </label>
-          <label className="flex items-end gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#62a6a7]" checked={form.dryRun} onChange={set("dryRun")} />{t("escalation.dryRun")}</label>
+          <label className="flex items-end gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#62a6a7]" checked={form.dryRun} onChange={set("dryRun")} />{t("escalation.dryRun")}<InfoHelpButton helpKey="dryRun" /></label>
           <label className="flex items-end gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#62a6a7]" checked={form.notificationsEnabled} onChange={set("notificationsEnabled")} />{t("escalation.notificationsEnabled")}</label>
         </div>
         {isSmtp && (

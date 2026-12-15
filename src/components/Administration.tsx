@@ -8,6 +8,7 @@ import { SortableColumnHeader, sortByKey, type SortState } from "./Sortable";
 import { nextSortState } from "../lib/tableSort";
 import { OrganizationView } from "./ExtraViews";
 import EscalationSettingsPanel from "./EscalationSettingsPanel";
+import InfoHelpButton from "./InfoHelpButton";
 
 const ROLES: Role[] = ["Admin", "FleetManager", "Direction", "FieldAgent"];
 const cls = "w-full rounded-lg border border-border bg-card px-3 py-2 text-sm";
@@ -34,7 +35,7 @@ function UserFields({ form, onChange, selfLocked, withPassword }: {
     <div className="grid gap-3 sm:grid-cols-2">
       <label className="text-sm">{t("admin.displayName")}<input className={cls} value={form.displayName} onChange={(e) => onChange({ ...form, displayName: e.target.value })} /></label>
       <label className="text-sm">{t("admin.usernameEmail")}<input className={cls} value={form.username} onChange={(e) => onChange({ ...form, username: e.target.value })} /></label>
-      <label className="text-sm">{t("admin.role")}<select className={cls} value={form.role} disabled={selfLocked} onChange={(e) => onChange({ ...form, role: e.target.value as Role })}>
+      <label className="text-sm"><span className="flex items-center gap-1.5">{t("admin.role")}<InfoHelpButton helpKey="rbacRoles" /></span><select className={cls} value={form.role} disabled={selfLocked} onChange={(e) => onChange({ ...form, role: e.target.value as Role })}>
         {ROLES.map((r) => <option key={r} value={r}>{t(`roles.${r}`)}</option>)}
       </select></label>
       <label className="text-sm">{t("admin.status")}<select className={cls} value={form.isActive ? "active" : "inactive"} disabled={selfLocked} onChange={(e) => onChange({ ...form, isActive: e.target.value === "active" })}>
@@ -218,8 +219,8 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
       <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">⚙️ {t("admin.pageTitle")}</h2>
-          <p className="text-sm text-muted">{t("admin.pageHint")}</p>
+          <h2 className="flex items-center gap-1.5 text-lg font-semibold">⚙️ {t("admin.pageTitle")}<InfoHelpButton helpKey="rbacRoles" /></h2>
+          <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted">{t("admin.pageHint")}<InfoHelpButton helpKey="rbacRoles" /></p>
         </div>
         <button className={btnAdd} onClick={() => { setForm(emptyForm()); setError(""); setCreating(true); }}>{t("admin.newUser")}</button>
       </div>
@@ -250,7 +251,7 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
               <tr className="border-b border-border text-muted">
                 <SortableColumnHeader label={t("admin.displayName")} labelText={t("admin.displayName")} fieldKey="__displayName" sort={sort} onSort={onSort} className="px-3 py-2 font-medium" />
                 <SortableColumnHeader label={t("admin.usernameEmail")} labelText={t("admin.usernameEmail")} fieldKey="__username" sort={sort} onSort={onSort} className="px-3 py-2 font-medium" />
-                <SortableColumnHeader label={t("admin.role")} labelText={t("admin.role")} fieldKey="__roleLabel" sort={sort} onSort={onSort} className="px-3 py-2 font-medium" />
+                <SortableColumnHeader label={t("admin.role")} labelText={t("admin.role")} fieldKey="__roleLabel" sort={sort} onSort={onSort} className="px-3 py-2 font-medium" helpKey="rbacRoles" />
                 <SortableColumnHeader label={t("admin.status")} labelText={t("admin.status")} fieldKey="__statusLabel" sort={sort} onSort={onSort} className="px-3 py-2 font-medium" />
                 <th className="px-3 py-2 text-right">{t("common.actions")}</th>
               </tr>

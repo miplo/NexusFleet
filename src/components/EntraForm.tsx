@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, type ConnectionProfile } from "../lib/api";
+import InfoHelpButton from "./InfoHelpButton";
 
 export default function EntraForm({ profile, setProfile, onInfo, onError, onSession }: {
   profile: ConnectionProfile; setProfile: (p: ConnectionProfile) => void; onInfo: (m: string) => void; onError: (m: string) => void;
@@ -17,7 +18,7 @@ export default function EntraForm({ profile, setProfile, onInfo, onError, onSess
   };
   return (
     <section className="rounded-2xl border border-border bg-card p-5 shadow">
-      <h2 className="mb-4 font-semibold">{t("entra.title")}</h2>
+      <h2 className="mb-4 flex items-center gap-1.5 font-semibold">{t("entra.title")}<InfoHelpButton helpKey="storageModes" /></h2>
       <div className="grid gap-3 sm:grid-cols-2">
         <input className={cls} placeholder={t("entra.tenant")} value={profile.tenantId ?? ""} onChange={(e) => setProfile({ ...profile, tenantId: e.target.value })} />
         <input className={cls} placeholder={t("entra.client")} value={profile.clientId ?? ""} onChange={(e) => setProfile({ ...profile, clientId: e.target.value })} />

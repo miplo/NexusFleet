@@ -9,6 +9,7 @@ import { distinctFilterOptions, mergeFilterOptions } from "../lib/tableSort";
 import { FilterSelect, SortableColumnHeader, sortByKey, type SortState } from "./Sortable";
 import { nextSortState } from "../lib/tableSort";
 import SpecsDetail from "./SpecsDetail";
+import InfoHelpButton from "./InfoHelpButton";
 
 /** Page Parc vehicules (V0.4.1) : en-tête + boutons + filtres + tableau Specs uniquement (+ AJOUT VEHICULE).
  *  KPIs et graphiques : exclusivement sur le Tableau de bord (plus de doublon ici). */
@@ -42,7 +43,7 @@ export default function VehicleSpecsPage({ vehicles, specs, canWrite, onAdd, onI
   return (
     <section className="space-y-5">
       <div>
-        <h2 className="text-lg font-semibold">{t("fleet.specsTitle")}</h2>
+        <h2 className="flex items-center gap-1.5 text-lg font-semibold">{t("fleet.specsTitle")}<InfoHelpButton helpKey="specsVsCompteur" /></h2>
         <p className="text-sm text-muted">{t("fleet.specsHint")}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -92,15 +93,15 @@ function SpecsTable({ rows, byId, canWrite, onEdit, onDelete, onSelect, sort, on
       <table className="w-full text-left text-sm">
         <thead><tr className="border-b border-border text-muted">
           <SortableColumnHeader label={t("fleet.reference")} labelText={t("fleet.reference")} fieldKey="reference" sort={sort} onSort={onSort} className={th} />
-          <SortableColumnHeader label={t("fleet.state")} labelText={t("fleet.state")} fieldKey="__state" sort={sort} onSort={onSort} className={th} />
+          <SortableColumnHeader label={t("fleet.state")} labelText={t("fleet.state")} fieldKey="__state" sort={sort} onSort={onSort} className={th} helpKey="compliance" />
           <SortableColumnHeader label={t("explorer.colImmat")} labelText={t("explorer.colImmat")} fieldKey="immat" sort={sort} onSort={onSort} className={th} />
           <SortableColumnHeader label="Titre / ID" fieldKey="titre" sort={sort} onSort={onSort} className={th} />
           <SortableColumnHeader label={t("fleet.category")} labelText={t("filters.category")} fieldKey="categorie" sort={sort} onSort={onSort} className={th} />
           <SortableColumnHeader label={t("explorer.colBrand")} labelText={t("filters.brand")} fieldKey="marque" sort={sort} onSort={onSort} className={th} />
-          <SortableColumnHeader label={t("explorer.colStatus")} labelText={t("filters.status")} fieldKey="statut" sort={sort} onSort={onSort} className={th} />
-          <SortableColumnHeader label={t("fleet.energy")} labelText={t("filters.energy")} fieldKey="energie" sort={sort} onSort={onSort} className={th} />
-          <SortableColumnHeader label={t("fleet.type")} labelText={t("filters.vehicleType")} fieldKey="typeVehicule" sort={sort} onSort={onSort} className={th} />
-          <SortableColumnHeader label={t("fleet.valueHt")} labelText={t("fleet.valueHt")} fieldKey="valeurHt" sort={sort} onSort={onSort} className={th} align="right" />
+          <SortableColumnHeader label={t("explorer.colStatus")} labelText={t("filters.status")} fieldKey="statut" sort={sort} onSort={onSort} className={th} helpKey="vehicleStatus" />
+          <SortableColumnHeader label={t("fleet.energy")} labelText={t("filters.energy")} fieldKey="energie" sort={sort} onSort={onSort} className={th} helpKey="energy" />
+          <SortableColumnHeader label={t("fleet.type")} labelText={t("filters.vehicleType")} fieldKey="typeVehicule" sort={sort} onSort={onSort} className={th} helpKey="vehicleType" />
+          <SortableColumnHeader label={t("fleet.valueHt")} labelText={t("fleet.valueHt")} fieldKey="valeurHt" sort={sort} onSort={onSort} className={th} align="right" helpKey="valueHt" />
           <th className="px-3 py-2 text-right">{t("common.actions")}</th>
         </tr></thead>
         <tbody>

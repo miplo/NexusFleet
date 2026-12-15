@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.0.1] - 2026-12-15
+
+### Ajouté (Aide contextuelle « ? » généralisée — info-bulles pédagogiques sur tous les écrans)
+
+- **Bouton d'aide « ? »** (`src/components/InfoHelpButton.tsx`) : pastille ronde discrète placée à côté des titres, libellés, en-têtes de colonnes et réglages ; le clic (bloqué en propagation, sans effet sur le tri, la soumission ni l'ouverture d'un parent) ouvre une petite modale pédagogique centrée à fond flouté (`backdrop-blur-sm`), fermable au clic extérieur, via « Fermer »/✕ ou Échap (interceptée en capture : elle ne ferme que l'aide, jamais la modale parente) ; titre, explication et exemple concret viennent de `helpTopics.<helpKey>` des locales FR/EN — jamais de texte en dur, la langue suit celle de l'application.
+- **34 sujets documentés** (`availability`, `tco`, `compliance`, `consumptionKpi`, `specsVsCompteur`, `genre`, `vehicleType`, `energy`, `certificationCode`, `vin`, `revisionPeriodicity`, `acquisitionMode`, `vehicleStatus`, `valueHt`, `downtime`, `warranty`, `quoteVsActual`, `supplier`, `controlTypes`, `safetyEquipment`, `consumption`, `kmReading`, `claim`, `outlookConflicts`, `outlookAgenda`, `obdTelemetry`, `cnilOptOut`, `antiTheft`, `lomRenewal`, `escalationSteps`, `rbacRoles`, `storageModes`, `mailSettings`, `dryRun`) : fond métier/réglementaire (genre/certification sur la carte grise, périodicité de révision, TCO, coûts devis HT vs réel TTC, paliers d'escalade, quotas LOM, verrouillage CNIL, journal d'audit) + exemple concret chiffré par sujet, en FR et EN.
+- **Déploiement exhaustif** : `SortableColumnHeader` (nouvelle prop `helpKey`, clic sans effet sur le tri) et `CrudForm`+`schemas.ts` (prop `helpKey` par champ : specs VIN/énergie/genre/périodicité/OBD/CNIL/agenda Outlook, entretiens devis/garantie/immobilisation/prestataire, échéances types de contrôle, relevés km, carburant, sinistres, équipements de sécurité, conflits Outlook, fournisseurs) couvrent toutes les modales et tableaux génériques ; boutons posés aussi sur le Tableau de bord et les cartes KPI (`KpiCharts`), le Parc et sa colonne conformité, le Compteur, la fiche détail véhicule, la vue LOM vétusté, la télémétrie OBD et l'onglet Sécurité OBD (anti-vol/exception CNIL), Alertes & Escalade (paliers, types de contrôle, simulation dry-run, routage mail), Administration et le panneau d'escalade (rôles RBAC, réglages SMTP/Graph, dry-run), les en-têtes d'onglets du Workspace, et les trois écrans de connexion (modes de stockage Local/PostgreSQL/Entra ID).
+- Version portée de 1.0.0 à **1.0.1** (`package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, pied de page `App.tsx`, README) — uniquement additif, aucun comportement existant modifié.
+
 ## [1.0.0] - 2026-12-15
 
 ### Ajouté (Bloc 3 Final — alertes graduées J-60→Jour J, escalade e-mail hiérarchique, anti-vol OBD & verrouillage CNIL)

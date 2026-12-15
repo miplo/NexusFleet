@@ -20,6 +20,7 @@ import Administration from "./Administration";
 import AlertsView from "./AlertsView";
 import ProfilPage from "./ProfilPage";
 import ToastBanner from "./ToastBanner";
+import InfoHelpButton from "./InfoHelpButton";
 import { NavIcon } from "./NavIcons";
 import { btnAdd } from "./ui";
 import { bytesToBase64, toCsv, toPdf, toXlsx } from "../lib/exporters";
@@ -214,13 +215,20 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
     </div>
   );
 
+  // V1.0.1 — aide contextuelle de l'onglet courant dans les vues multi-listes.
+  const TAB_HELP: Partial<Record<FleetListKey, string>> = {
+    entretiens: "downtime", fournisseurs: "supplier", echeances: "controlTypes",
+    equipementsSec: "safetyEquipment", relevesKm: "kmReading", consommationsCarb: "consumption",
+    sinistres: "claim", conflitsOutlook: "outlookConflicts", cartesCarb: "supplier",
+  };
   const tabsFor = (keys: FleetListKey[], active: FleetListKey) => (
-    <div className="mb-4 flex flex-wrap gap-2">
+    <div className="mb-4 flex flex-wrap items-center gap-2">
       {keys.map((k) => (
         <button key={k} onClick={() => setTabs((p) => ({ ...p, [view]: k }))} className={`rounded-lg px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:ring-accent ${active === k ? "bg-accent text-white hover:bg-accent-dark" : "border border-border bg-card"}`}>
           {listDef(k).title}
         </button>
       ))}
+      {TAB_HELP[active] && <InfoHelpButton helpKey={TAB_HELP[active]} />}
     </div>
   );
   const openConflicts = (docs.conflitsOutlook ?? []).filter((c) => c.statutConflit !== "Résolu").length;
@@ -438,7 +446,7 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
       // Onglets pilules en haut, puis tableau unique de l'onglet actif (aucun tableau doublon au-dessus).
       return <>{tabsFor(["cartesCarb", "relevesKm", "sinistres", "consommationsCarb"], tab)}{renderList(tab)}</>;
     }
-    if (view === "conflits") return renderList("conflitsOutlook");
+    if (view === "conflits") return <><div className="mb-3 flex items-center gap-1.5"><InfoHelpButton helpKey="outlookConflicts" /></div>{renderList("conflitsOutlook")}</>;
     if (view === "alertes") return <AlertsView ctx={ctx} onChanged={changed} onNotify={(m) => setToast(m)} />;
     if (view === "telemetrie") return <TelemetryView ctx={ctx} vehicles={vehicles} records={[]} />;
     if (view === "lom") return <RenewalLom vehicles={vehicles} releves={docs.relevesKm ?? []} />;
