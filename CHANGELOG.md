@@ -1,5 +1,10 @@
 # Changelog
 
+## [Correctif post-0.4.1] - 2026-12-15
+
+### Corrigé (Crash Vite EBUSY au démarrage de `npm run tauri dev`)
+- **Fichiers de build Rust exclus du watcher Vite** (`vite.config.ts`) : `server.watch.ignored: ["**/src-tauri/**"]`. Cause racine — Vite surveillait `src-tauri/target/debug/build/.../nexus_fleet_lib.dll` pendant que Cargo la compilait/verrouillait, d'où `Error: EBUSY: resource busy or locked` puis l'arrêt du `beforeDevCommand`. Le frontend seul est surveillé (HMR inchangé), Tauri continue de recompiler le backend via son propre watcher. Vérifié : `npm run typecheck`/`npm run lint` verts et démarrage `npm run dev` validé (port 1420 en écoute, aucun EBUSY).
+
 ## [0.4.1] - 2026-12-15
 
 ### Corrigé (Stabilité Administration + icônes latérales transparentes + menu latéral fixe + Parc sans doublon)
