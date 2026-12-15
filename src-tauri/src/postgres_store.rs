@@ -89,6 +89,9 @@ impl PostgresStore {
         let ddl = FLEET_SCHEMA.split("CREATE TABLE IF NOT EXISTS fleet_items").next().unwrap_or(FLEET_SCHEMA);
         client.batch_execute(ddl).await.map_err(|e| AppError::Message(format!("pg fleet schema: {e}")))?;
         client.batch_execute("CREATE TABLE IF NOT EXISTS fleet_items (list_key TEXT NOT NULL, id TEXT NOT NULL, payload JSONB NOT NULL, PRIMARY KEY (list_key, id))").await.map_err(|e| AppError::Message(format!("pg fleet_items: {e}")))?;
+        // V0.3.7 : colonne Référence (schéma neuf dans FLEET_SCHEMA ; IF NOT EXISTS pour les bases existantes).
+        // Le payload JSONB de fleet_items porte déjà `reference` (zéro mapping colonne nécessaire).
+        client.batch_execute("ALTER TABLE specs ADD COLUMN IF NOT EXISTS reference TEXT").await.map_err(|e| AppError::Message(format!("pg specs.reference: {e}")))?;
         client.batch_execute("CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, display_name TEXT NOT NULL, email TEXT, role TEXT NOT NULL, is_active BOOLEAN NOT NULL DEFAULT true, password_hash TEXT, created_at TEXT NOT NULL, provider_id TEXT)").await.map_err(|e| AppError::Message(format!("pg users: {e}")))?;
         *self.client.lock().map_err(|_| AppError::Message("lock poisoned".into()))? = Some(client);
         Ok(())

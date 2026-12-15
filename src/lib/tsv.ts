@@ -75,8 +75,9 @@ export function parseFrNumber(raw: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-/** « JJ/MM/AAAA » / « JJ/MM/AAAA HH:MM » / « AAAA-MM-JJ » → ISO (AAAA-MM-JJ[THH:MM]). */
-export function parseFrDate(raw: string): string | null {
+/** « JJ/MM/AAAA » / « JJ/MM/AAAA HH:MM » / « AAAA-MM-JJ » / ISO complet
+ *  « 2006-09-21T22:00:00Z » → ISO (AAAA-MM-JJ[THH:MM]). */
+export function parseFrDate(raw: string, keepTime = false): string | null {
   const t = raw.trim();
   if (!t) return null;
   const m = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:[ T](\d{1,2}):(\d{2}))?/);
@@ -85,11 +86,32 @@ export function parseFrDate(raw: string): string | null {
     const day = Number(d), mon = Number(mo), yr = Number(y);
     if (mon < 1 || mon > 12 || day < 1 || day > 31) return null;
     const iso = `${yr}-${String(mon).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-    return h ? `${iso}T${String(Number(h)).padStart(2, "0")}:${mi}` : iso;
+    return keepTime && h ? `${iso}T${String(Number(h)).padStart(2, "0")}:${mi}` : iso;
   }
   const iso = t.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
-  if (iso) return iso[4] ? `${iso[1]}-${iso[2]}-${iso[3]}T${iso[4]}:${iso[5]}` : `${iso[1]}-${iso[2]}-${iso[3]}`;
+  if (iso) return keepTime && iso[4] ? `${iso[1]}-${iso[2]}-${iso[3]}T${iso[4]}:${iso[5]}` : `${iso[1]}-${iso[2]}-${iso[3]}`;
   return null;
+}
+
+/** Nettoyage texte SharePoint (V0.3.7) : balises `<br>`/`<br/>`/`<br />` → retour à la ligne. */
+export function cleanSharePointText(raw: string): string {
+  return raw.replace(/<br\s*\/?>/gi, "\n").trim();
+}
+
+/** Alias de choix SharePoint → valeur canonique (tolérance grille Lists). */
+const CHOICE_ALIASES: Record<string, string> = {
+  "hs / panne": "Hors Service/Panne",
+  "hs/panne": "Hors Service/Panne",
+  "hors service / panne": "Hors Service/Panne",
+  "en panne": "Hors Service/Panne",
+  "immobilise": "Immobilisé",
+  "aucune": "Autre",
+  "autre (gpl…)": "Autre (GPL…)",
+};
+
+export function canonicalChoice(value: string): string {
+  const hit = CHOICE_ALIASES[value.trim().toLowerCase()];
+  return hit ?? value.trim();
 }
 
 export function parseFrBool(raw: string): boolean | null {
@@ -113,7 +135,7 @@ function convertField(
     }
     case "date":
     case "datetime": {
-      const d = parseFrDate(t);
+      const d = parseFrDate(t, field.kind === "datetime");
       if (d === null) messages.push(`${field.label} : date illisible « ${t} »`);
       return d;
     }
@@ -123,10 +145,14 @@ function convertField(
       return b;
     }
     case "select": {
+      const canon = canonicalChoice(t);
       const opts = field.options ?? [];
-      const exact = opts.find((o) => o === t);
-      if (exact) return exact;
-      const ci = opts.find((o) => o.toLowerCase() === t.toLowerCase());
+      const exact = opts.find((o) => o === canon);
+      if (exact) {
+        if (canon !== t) messages.push(`${field.label} : alias SharePoint « ${t} » → « ${canon} »`);
+        return exact;
+      }
+      const ci = opts.find((o) => o.toLowerCase() === canon.toLowerCase());
       if (ci) { messages.push(`${field.label} : casse corrigée (« ${ci} »)`); return ci; }
       messages.push(`${field.label} : valeur hors liste « ${t} »`);
       return t;
@@ -141,7 +167,7 @@ function convertField(
       return id ?? t;
     }
     default:
-      return t;
+      return cleanSharePointText(t);
   }
 }
 
@@ -182,6 +208,11 @@ export function detectHeader(rows: string[][], list: ListDef): boolean {
   if (rows.length === 0) return false;
   const first = rows[0].map(norm);
   const labels = new Set(list.fields.flatMap((f) => [norm(f.key), norm(f.label), ...f.aliases.map(norm)]));
+  // Repères d'en-tête stricts : ne jamais confondre une ligne de données
+  // (ex. specs commençant par Référence/Titre/Immat.) avec un en-tête.
+  const strong = new Set(["reference", "immat", "immatriculation", "categorie", "marque", "version", "energie", "genre", "numserie", "n°deserie-amp-vin", "valeurht", "commentaire", "airedeliste"]);
+  const strongHits = first.filter((h) => strong.has(h)).length;
   const hits = first.filter((h) => labels.has(h)).length;
-  return hits >= Math.max(1, Math.floor(first.length / 3));
+  if (strongHits >= 2) return true;
+  return hits >= Math.max(2, Math.ceil(first.length / 2));
 }

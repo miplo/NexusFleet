@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseTsvGrid, parseFrDate, parseFrNumber, parseFrBool, autoMapColumns, buildImportRows, detectHeader, type LookupProvider } from "./tsv";
+import { parseTsvGrid, parseFrDate, parseFrNumber, parseFrBool, autoMapColumns, buildImportRows, detectHeader, cleanSharePointText, canonicalChoice, type LookupProvider } from "./tsv";
 import { listDef } from "./schemas";
 
 const lookups: LookupProvider = {
@@ -23,10 +23,13 @@ describe("parseTsvGrid", () => {
 });
 
 describe("conversions FR", () => {
-  it("dates JJ/MM/AAAA et ISO", () => {
+  it("dates JJ/MM/AAAA, AAAA-MM-JJ et ISO complet (jours)", () => {
     expect(parseFrDate("14/12/2026")).toBe("2026-12-14");
-    expect(parseFrDate("01/02/2026 09:30")).toBe("2026-02-01T09:30");
+    expect(parseFrDate("01/02/2026 09:30")).toBe("2026-02-01");
+    expect(parseFrDate("01/02/2026 09:30", true)).toBe("2026-02-01T09:30");
     expect(parseFrDate("2026-12-14")).toBe("2026-12-14");
+    expect(parseFrDate("2006-09-21T22:00:00Z")).toBe("2006-09-21");
+    expect(parseFrDate("2006-09-21T22:00:00Z", true)).toBe("2006-09-21T22:00");
     expect(parseFrDate("32/13/2026")).toBeNull();
     expect(parseFrDate("abc")).toBeNull();
   });
@@ -78,5 +81,38 @@ describe("mapping + import", () => {
     const rel = listDef("relevesKm");
     const map = autoMapColumns(rel, null, 3);
     expect(map).toEqual(["titre", "vehiculeSpecId", "date"]);
+  });
+  it("V0.3.7 — ordre SharePoint grille specs #1-#21, ligne sans en-tête", () => {
+    const specs = listDef("specs");
+    const line = ["REF-1", "Camion benne", "AB-123-CD", "Véhicule de plus de 3T5", "Renault", "Master", "Diesel", "Camion", "Camion benne", "21/09/2006", "315/70 R22", "VF1FD000123456", "1", "45000", "RAS<br/>graissé", "HS / Panne", "2020-01-15", "Achat comptant", "veh@mairie.fr", "20000", "12"];
+    const grid = [line];
+    expect(detectHeader(grid, specs)).toBe(false);
+    const map = autoMapColumns(specs, null, 21);
+    expect(map.slice(0, 3)).toEqual(["reference", "titre", "immat"]);
+    const rows = buildImportRows(specs, grid, map, lookups);
+    expect(rows[0].values.reference).toBe("REF-1");
+    expect(rows[0].values.titre).toBe("Camion benne");
+    expect(rows[0].values.immat).toBe("AB-123-CD");
+    expect(rows[0].values.miseEnCirc).toBe("2006-09-21");
+    expect(rows[0].values.valeurHt).toBe(45000);
+    expect(rows[0].values.commentaire).toBe("RAS\ngraissé");
+    expect(rows[0].values.statut).toBe("Hors Service/Panne");
+    expect(rows[0].values.dateAcquisition).toBe("2020-01-15");
+    expect(rows[0].values.periodRevKm).toBe(20000);
+    expect(rows[0].values.periodRevMois).toBe(12);
+    expect(rows[0].status).not.toBe("error");
+  });
+  it("V0.3.7 — en-tête SharePoint détectée, alias Aucune→Autre", () => {
+    const specs = listDef("specs");
+    const head = ["Référence", "Titre", "Immatriculation", "Catégorie", "Marque", "Version", "Énergie", "Genre", "Type de véhicule", "Mise en circulation", "Dimensions pneus", "N° de série", "Code certif.", "Valeur HT", "Commentaire", "Statut", "Date d'acquisition", "Mode d'acquisition", "Agenda Outlook", "Périodicité révision (km)", "Périodicité révision (mois)"];
+    expect(detectHeader([head], specs)).toBe(true);
+    const map = autoMapColumns(specs, head, head.length);
+    expect(map[0]).toBe("reference");
+    expect(map[2]).toBe("immat");
+    expect(map[14]).toBe("commentaire");
+    expect(map[15]).toBe("statut");
+    expect(canonicalChoice("Aucune")).toBe("Autre");
+    expect(canonicalChoice("HS / Panne")).toBe("Hors Service/Panne");
+    expect(cleanSharePointText("a<br/>b<br>c")).toBe("a\nb\nc");
   });
 });

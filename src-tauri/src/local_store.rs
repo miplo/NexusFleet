@@ -9,7 +9,7 @@ use std::sync::Mutex;
 pub struct LocalStore { path: PathBuf, conn: Mutex<Connection> }
 pub const FLEET_SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS compteur (id TEXT PRIMARY KEY, ref_id TEXT, vehicule_spec_id TEXT, site_rattachement TEXT, parking TEXT, assurance TEXT, photo_url TEXT, disponible INTEGER, service TEXT, budget TEXT, etag TEXT);
-CREATE TABLE IF NOT EXISTS specs (id TEXT PRIMARY KEY, titre TEXT, categorie TEXT, ref_vehicule_compteur_id TEXT, marque TEXT, version TEXT, energie TEXT, genre TEXT, type_vehicule TEXT, immat TEXT, mise_en_circ TEXT, dimensions_pneus TEXT, num_serie TEXT, code_certif_immat TEXT, valeur_ht REAL, statut TEXT, commentaire TEXT, date_acquisition TEXT, mode_acquisition TEXT, agenda_outlook TEXT, period_rev_km REAL, period_rev_mois REAL, obd_device_id TEXT, cnil_geo_enabled INTEGER, service_hours_start TEXT, service_hours_end TEXT, etag TEXT);
+CREATE TABLE IF NOT EXISTS specs (id TEXT PRIMARY KEY, reference TEXT, titre TEXT, categorie TEXT, ref_vehicule_compteur_id TEXT, marque TEXT, version TEXT, energie TEXT, genre TEXT, type_vehicule TEXT, immat TEXT, mise_en_circ TEXT, dimensions_pneus TEXT, num_serie TEXT, code_certif_immat TEXT, valeur_ht REAL, statut TEXT, commentaire TEXT, date_acquisition TEXT, mode_acquisition TEXT, agenda_outlook TEXT, period_rev_km REAL, period_rev_mois REAL, obd_device_id TEXT, cnil_geo_enabled INTEGER, service_hours_start TEXT, service_hours_end TEXT, etag TEXT);
 CREATE TABLE IF NOT EXISTS entretiens (id TEXT PRIMARY KEY, titre TEXT, vehicule_spec_id TEXT, date_interv TEXT, prestataire_id TEXT, facture_jointe INTEGER, immobilisation_reelle REAL, interv_couverte_garantie INTEGER, description TEXT, date_restit TEXT, montant_devis_ht REAL, cout_reel_ttc REAL, type_intervention TEXT, etag TEXT);
 CREATE TABLE IF NOT EXISTS echeances (id TEXT PRIMARY KEY, titre TEXT, vehicule_spec_id TEXT, type_controle TEXT, date_cont TEXT, date_ent TEXT, date_poll TEXT, prestataire_id TEXT, airbag INTEGER, etag TEXT);
 CREATE TABLE IF NOT EXISTS releves_km (id TEXT PRIMARY KEY, titre TEXT, vehicule_spec_id TEXT, date TEXT, kilometrage REAL, agent_id TEXT, source TEXT, etag TEXT);
@@ -34,6 +34,15 @@ impl LocalStore {
         let conn = Connection::open(&path).map_err(|e| AppError::Message(format!("sqlite open: {e}")))?;
         conn.execute_batch(SCHEMA).map_err(|e| AppError::Message(format!("sqlite schema: {e}")))?;
         conn.execute_batch(FLEET_SCHEMA).map_err(|e| AppError::Message(format!("sqlite fleet schema: {e}")))?;
+        // Migration: add 'reference' column to specs if missing
+        {
+            let mut stmt = conn.prepare("PRAGMA table_info(specs)").map_err(|e| AppError::Message(e.to_string()))?;
+            let rows = stmt.query_map([], |row| row.get::<_, String>(1)).map_err(|e| AppError::Message(e.to_string()))?;
+            let has_reference = rows.flatten().any(|c| c == "reference");
+            if !has_reference {
+                conn.execute("ALTER TABLE specs ADD COLUMN reference TEXT", []).map_err(|e| AppError::Message(format!("migration reference: {e}")))?;
+            }
+        }
         let s = LocalStore { path, conn: Mutex::new(conn) };
         let _ = s.persist_encrypted_snapshot();
         Ok(s)

@@ -342,6 +342,9 @@ PostgreSQL TLS Schannel, et Microsoft Graph API (Microsoft Lists).
 - `CarteCarb.types_carb` : Essence, Gasoil, GNR, GPL.
 - `SinistreVehicule.statut_dossier` : Ouvert, En cours, Clos.
 - `ConflitOutlook.origine` : Entretien programmé, Immobilisation / Panne, Prolongation garage ; `statut_conflit` : À traiter, Agent notifié, Résolu.
+- `SpecsVehicule.reference` (**V0.3.7, obligatoire**) : colonne n°1 de la grille SharePoint `SPÉCIFICATIONS VÉHICULE`. L'ordre d'import presse-papier (mapping positionnel sans en-tête) est aligné exactement sur la grille Lists : #1 Référence → #2 Titre → #3 Immat. → #4 Catégorie → #5 Marque → #6 Version → #7 Énergie → #8 Genre → #9 Type → #10 Mise en circulation → #11 Pneus → #12 VIN → #13 Code certif. → #14 Valeur HT → #15 Commentaire → #16 Statut → #17 Date acquisition → #18 Mode acquisition → #19 Agenda Outlook → #20 Périodicité km → #21 Périodicité mois ; extensions OBD/CNIL ensuite. Rétrocompatibilité des payloads sans référence : `#[serde(default)]` (Rust), migration SQLite idempotente (`PRAGMA table_info` + `ALTER TABLE`), PostgreSQL `ADD COLUMN IF NOT EXISTS`, mapping Graph `Reference` → `reference`. Le sélecteur Véhicule de la modale Compteur affiche « Référence — Titre (Immat.) ».
+- Tolérances d'import TSV (V0.3.7) : cellules quotées multi-lignes (RFC 4180) ; `<br>`/`<br/>`/`<br />` → saut de ligne dans les textes (ex. `commentaire`) ; alias de choix SharePoint `HS / Panne` → `Hors Service/Panne`, `Aucune` → `Autre` ; dates `JJ/MM/AAAA`, `AAAA-MM-JJ` et ISO complet (`2006-09-21T22:00:00Z` → `2006-09-21` pour les champs `date` jour) ; détection d'en-tête stricte (repères `reference`/`immat`/…), jamais de confusion avec une ligne de données commençant par Référence/Titre/Immat.
+
 
 Toute valeur `Choix` inconnue est désérialisée en `Unknown` (serde `#[serde(other)]`) pour ne jamais bloquer la lecture d'une liste réelle.
 
