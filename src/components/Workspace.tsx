@@ -228,9 +228,10 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
   const closeToast = useCallback(() => { setInfo(""); setInfoFilePath(null); }, []);
 
   return (
-    <div className="flex w-full min-w-0 flex-1">
-      <aside className="no-print flex w-64 shrink-0 flex-col bg-sidebar text-white">
-        <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+    <div className="flex h-full min-h-0 w-full min-w-0 flex-1 overflow-hidden">
+      <aside className="no-print flex h-full w-64 shrink-0 flex-col overflow-y-auto bg-sidebar text-white">
+        <div className="flex min-h-full flex-col">
+        <nav className="flex-1 space-y-5 px-3 py-4">
           {["navFleet", "navOps", "navTech", "navManage"].map((sec) => (
             <div key={sec}>
               <p className="border-b border-white/20 px-2 pb-1 text-[11px] font-semibold uppercase tracking-widest text-white/80">{t(`nav.${sec}`)}</p>
@@ -275,14 +276,15 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
               onClick={onLogout}
               className="mt-1 flex w-full items-center gap-2 rounded-lg border-l-4 border-transparent px-3 py-2 text-left text-sm text-white hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white"
             >
-              <span aria-hidden className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/95 text-base font-bold text-red-600 shadow-sm">↩</span>
+              <span aria-hidden className="inline-flex h-7 w-7 shrink-0 items-center justify-center bg-transparent"><svg viewBox="0 0 24 24" width="20" height="20" focusable="false"><path d="M10 5 4 11l6 6M4 11h9a5 5 0 0 1 5 5" fill="none" stroke="#ffffff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
               <span className="truncate">{t("common.logout")}</span>
             </button>
           )}
         </div>
+        </div>
       </aside>
 
-      <main className="min-w-0 flex-1 overflow-y-auto p-6">
+      <main className="h-full min-w-0 flex-1 overflow-y-auto p-6">
         {error && (
           <div className="mb-4 flex items-start gap-3 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200" role="alert">
             <span className="min-w-0 flex-1">{error}</span>
@@ -355,9 +357,6 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
         <VehicleSpecsPage
           vehicles={vehicles}
           specs={docs.specs ?? []}
-          releves={docs.relevesKm ?? []}
-          consommations={docs.consommationsCarb ?? []}
-          echeances={docs.echeances ?? []}
           canWrite={canWriteFor("specs")}
           onAdd={() => setSpecsCreate(true)}
           onImport={() => setImportList("specs")}

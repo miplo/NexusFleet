@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.1] - 2026-12-15
+
+### Corrigé (Stabilité Administration + icônes latérales transparentes + menu latéral fixe + Parc sans doublon)
+- **Clignotement de la liste des utilisateurs supprimé** (`src/components/Administration.tsx`, `src/App.tsx`) : cause racine — l'objet `ctx` était recréé à chaque rendu d'`App` et servait de dépendance à `useCallback([ctx])`, relançant `adminListUsers` en boucle (tableau ↔ `loading`). Correctif : `ctx` mémoïsé dans `App` (`useMemo` sur `session`/`mode`/`profile`) et `load` stabilisé sur les **primitives de session uniquement** (`mode`, `profile`, `userId`, `role`, `username`) — chargement à l'ouverture de l'onglet Administration, puis rafraîchissements silencieux après chaque mutation CRUD (création, édition, mot de passe, suppression). Le tableau n'est plus jamais remplacé par l'état `loading` pendant un rafraîchissement : les lignes restent affichées (`refreshing` + `aria-busy`, bouton Actualiser désactivé le temps du refresh).
+- **Icônes de la barre latérale gauche sur fond transparent** (`src/components/NavIcons.tsx`, `src/components/Workspace.tsx`) : suppression de tout fond blanc / pastille opaque (`bg-white/95`, champ `badgeClass` retiré) derrière les icônes du menu ; chaque glyphe SVG est désormais dessiné en blanc pur `#ffffff` / pastel très clair (détails en `#62a6a7` en « découpe ») directement sur `bg-transparent`, net et lisible sur le fond `#62a6a7`. Même traitement pour le bouton **Se déconnecter** en pied de sidebar (pastille blanche retirée, flèche SVG blanche).
+- **Menu latéral gauche fixe lors du défilement** (shell Flexbox `src/App.tsx` / `src/components/Workspace.tsx`) : conteneur racine `h-screen flex flex-col overflow-hidden`, barre supérieure `shrink-0 z-30` (retrait du `sticky`, devenu inutile), zone principale `flex-1 flex min-h-0 overflow-hidden`, colonne latérale `#62a6a7` `w-64 shrink-0 h-full flex flex-col overflow-y-auto` (bloc Administration / Profil / Se déconnecter ancré en bas via `mt-auto`), zone centrale `<main>` `flex-1 min-w-0 h-full overflow-y-auto` — seule cette zone défile verticalement ; l'écran de connexion défile dans son propre conteneur.
+- **KPIs et graphiques doublons retirés du Parc véhicules** (`src/components/VehicleSpecsPage.tsx`) : les 4 cartes KPI (Total véhicules, KM moyens / véhicule, Disponibilité globale, Consommation moyenne) et les 3 graphiques de répartition ne s'affichent plus en tête de la page Parc — ils restent exclusivement sur le **Tableau de bord** (`Dashboard.tsx` + `KpiCharts.tsx` inchangés). La page Parc démarre directement sur son en-tête de section, ses boutons (`+ AJOUT VÉHICULE`, `Importer (coller)`), sa barre de filtres et le tableau triable des **Spécifications véhicule** ; les props `releves`/`consommations`/`echeances` devenues inutiles sont retirées de `VehicleSpecsPage` et de son appel dans `Workspace.tsx`.
+- Version portée de 0.4.0 à 0.4.1 (`package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, pied de page, README, CDC §2.1/§5.4 — `package-lock.json` inchangé).
+
+### Tests
+- `npm run typecheck`, `npm run lint`, `cargo check --manifest-path src-tauri/Cargo.toml` au vert (voir § Développement du README).
+
 ## [0.4.0] - 2026-12-15
 
 ### Ajouté (Icônes SVG colorées + toasts fermables + centre de notifications + page Profil persistée)

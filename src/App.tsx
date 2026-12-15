@@ -41,7 +41,12 @@ export default function App() {
   }, [session?.userId]);
 
   const modes: { id: Mode; icon: string }[] = [{ id: "local", icon: "🔒" }, { id: "postgres", icon: "🗄️" }, { id: "entra", icon: "☁️" }];
-  const ctx: StoreCtx = { mode: session?.mode ?? mode, profile: session && session.mode !== "local" ? profile : null, session };
+  // V0.4.1 : ctx mémoïsé sur les primitives (session/mode/profile) — identité stable entre rendus,
+  // afin d'éviter les rechargements en boucle des vues (ex. liste Administration).
+  const ctx = useMemo<StoreCtx>(
+    () => ({ mode: session?.mode ?? mode, profile: session && session.mode !== "local" ? profile : null, session }),
+    [session, mode, profile],
+  );
 
   const handleNotifications = useCallback((items: FleetNotification[]) => setNotifications(items), []);
   const markAllRead = useCallback(() => {
@@ -66,7 +71,7 @@ export default function App() {
 
   return (
     <div className="flex h-screen w-full flex-col overflow-hidden">
-      <header className="sticky top-0 z-30 flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-white/20 bg-accent px-4 py-2.5 text-white shadow-sm">
+      <header className="z-30 flex w-full shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-white/20 bg-accent px-4 py-2.5 text-white shadow-sm">
         <div className="flex min-w-0 items-center gap-3">
           <Logo size={40} />
           <div className="min-w-0">
@@ -103,9 +108,9 @@ export default function App() {
         </div>
       </header>
       {showHelp && <ReadmeModal onClose={() => setShowHelp(false)} />}
-      <main className="w-full min-w-0 flex-1 overflow-y-auto">
+      <main className="flex min-h-0 w-full flex-1 overflow-hidden">
         {session ? (
-          <div className="flex h-full w-full min-w-0 flex-col">
+          <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col">
             <Workspace
               key={profileRevision}
               ctx={ctx}
@@ -117,7 +122,7 @@ export default function App() {
             />
           </div>
         ) : (
-          <div className="mx-auto w-full max-w-5xl px-6 py-8">
+          <div className="mx-auto w-full max-w-5xl flex-1 overflow-y-auto px-6 py-8">
             <div className="mb-6 grid gap-4 md:grid-cols-3">
               {modes.map((m) => (
                 <button key={m.id} onClick={() => { setMode(m.id); setProfile({ ...profile, kind: m.id }); setError(""); }} className={`rounded-2xl border p-5 text-left shadow ${mode === m.id ? "border-accent bg-card ring-2 ring-accent" : "border-border bg-card"}`}>
@@ -133,8 +138,8 @@ export default function App() {
           </div>
         )}
       </main>
-      <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border px-6 py-2 text-sm text-muted">
-        <span>{t("app.name")} v0.4.0 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</span>
+      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border px-6 py-2 text-sm text-muted">
+        <span>{t("app.name")} v0.4.1 · {t("status.modeActive")}: <strong className="text-fg">{session ? session.mode : mode}</strong> · {session ? t("status.connected") : mode === "local" ? t("status.offline") : t("status.ready")}</span>
         {footerBadges}
       </footer>
     </div>

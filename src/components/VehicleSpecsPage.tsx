@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { UnifiedVehicle } from "../types/fleet";
 import { CATEGORIES, ENERGIES, STATUTS_VEHICULE, TYPES_VEHICULE } from "../lib/schemas";
-import { ChartsSection, KpiCards } from "./KpiCharts";
 import type { Row } from "./CrudTable";
 import { btnAdd, btnGhost, dot, strVal } from "./ui";
 import { vehicleColor } from "../lib/business";
@@ -11,9 +10,10 @@ import { FilterSelect, SortableColumnHeader, sortByKey, type SortState } from ".
 import { nextSortState } from "../lib/tableSort";
 import SpecsDetail from "./SpecsDetail";
 
-/** Page Parc vehicules : KPIs/graphiques + specs uniquement (+ AJOUT VEHICULE). */
-export default function VehicleSpecsPage({ vehicles, specs, releves, consommations, echeances, canWrite, onAdd, onImport, onEdit, onDelete }: {
-  vehicles: UnifiedVehicle[]; specs: Row[]; releves: Row[]; consommations: Row[]; echeances: Row[];
+/** Page Parc vehicules (V0.4.1) : en-tête + boutons + filtres + tableau Specs uniquement (+ AJOUT VEHICULE).
+ *  KPIs et graphiques : exclusivement sur le Tableau de bord (plus de doublon ici). */
+export default function VehicleSpecsPage({ vehicles, specs, canWrite, onAdd, onImport, onEdit, onDelete }: {
+  vehicles: UnifiedVehicle[]; specs: Row[];
   canWrite: boolean; onAdd: () => void; onImport: () => void; onEdit: (r: Row) => void; onDelete: (r: Row) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -41,8 +41,10 @@ export default function VehicleSpecsPage({ vehicles, specs, releves, consommatio
   const byId = new Map(vehicles.map((v) => [String(v.specs?.id ?? ""), v]));
   return (
     <section className="space-y-5">
-      <KpiCards vehicles={vehicles} releves={releves} consommations={consommations} />
-      <ChartsSection vehicles={vehicles} releves={releves} echeances={echeances} />
+      <div>
+        <h2 className="text-lg font-semibold">{t("fleet.specsTitle")}</h2>
+        <p className="text-sm text-muted">{t("fleet.specsHint")}</p>
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <input className="w-72 rounded-lg border border-border bg-card px-3 py-2 text-sm" placeholder={t("filters.search")} value={search} onChange={(e) => setSearch(e.target.value)} aria-label={t("common.search")} />
         <FilterSelect label={t("filters.category")} value={cat} onChange={setCat} options={mergeFilterOptions([...CATEGORIES], distinctFilterOptions(specs, "categorie"))} allLabel={`${t("filters.all")} — ${t("filters.category")}`} />
