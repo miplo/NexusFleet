@@ -30,3 +30,77 @@ export interface DepotCheckinRecord { id: string; etag?: string | null; vehicule
 export interface ListSyncStatus { listKey: string; title: string; count: number; loaded: boolean; message?: string | null }
 export interface UnifiedVehicle { compteur: CompteurVehicule | null; specs: SpecsVehicule | null }
 export type FleetListKey = "compteur" | "specs" | "entretiens" | "echeances" | "relevesKm" | "consommationsCarb" | "cartesCarb" | "sinistres" | "equipementsSec" | "conflitsOutlook" | "agents" | "fournisseurs";
+/** Bloc 3 v1.0.0 — alerte réglementaire graduée ou anti-vol OBD (miroir camelCase du Rust `AlertRecord`). */
+export interface AlertRecord {
+  id: string;
+  dedupKey: string;
+  vehiculeSpecId: string;
+  vehicleLabel: string;
+  immat?: string | null;
+  service?: string | null;
+  /** "reglementaire" | "anti_vol_obd" */
+  kind: string;
+  /** "J-60" | "J-30" | "J-15" | "J-7" | "JourJ" */
+  level: string;
+  checkType: string;
+  dueDate?: string | null;
+  daysLeft?: number | null;
+  kmLeft?: number | null;
+  currentKm?: number | null;
+  recipients: string[];
+  status: string;
+  generatedAt: string;
+  acknowledgedAt?: string | null;
+  acknowledgedBy?: string | null;
+  justification?: string | null;
+  message: string;
+}
+/** Bloc 3 v1.0.0 — entrée du journal d'audit CNIL (miroir Rust `CnilAuditEntry`). */
+export interface CnilAuditEntry {
+  id: string;
+  at: string;
+  vehiculeSpecId: string;
+  vehicleLabel: string;
+  actor: string;
+  reason: string;
+  confidential: boolean;
+}
+/** Bloc 3 v1.0.0 — réglages d'escalade e-mail (miroir Rust `EscalationSettings`, mot de passe jamais renvoyé). */
+export interface EscalationSettings {
+  emailGestionnaire: string;
+  emailDst: string;
+  emailDgs: string;
+  emailAstreinte: string;
+  smtpHost: string;
+  smtpPort: number;
+  smtpTls: string;
+  smtpUsername: string;
+  smtpFrom: string;
+  mailProvider: string;
+  dryRun: boolean;
+  notificationsEnabled: boolean;
+}
+export const emptyEscalationSettings = (): EscalationSettings => ({
+  emailGestionnaire: "", emailDst: "", emailDgs: "", emailAstreinte: "",
+  smtpHost: "", smtpPort: 587, smtpTls: "starttls", smtpUsername: "", smtpFrom: "",
+  mailProvider: "dryrun", dryRun: true, notificationsEnabled: true,
+});
+/** Bloc 3 v1.0.0 — aperçu d'e-mail d'escalade (miroir Rust `EmailPreview`). */
+export interface EmailPreview {
+  to: string[];
+  cc: string[];
+  subject: string;
+  textBody: string;
+  htmlBody: string;
+  mailtoUrl: string;
+  provider: string;
+  dryRun: boolean;
+}
+export interface CycleResult {
+  generated: number;
+  sent: number;
+  dryRun: boolean;
+  notifications: { id: string; title: string; body: string; level: string; kind: string; critical: boolean }[];
+  alerts: AlertRecord[];
+  cnilEntries: number;
+}

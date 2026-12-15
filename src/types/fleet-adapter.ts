@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { AuthSession, ConnectionProfile, Role } from "../lib/api";
-import type { FleetListKey, ListSyncStatus, UnifiedVehicle } from "./fleet";
+import type { AlertRecord, CnilAuditEntry, CycleResult, EmailPreview, EscalationSettings, FleetListKey, ListSyncStatus, UnifiedVehicle } from "./fleet";
 export type { ListSyncStatus, UnifiedVehicle };
 export const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -69,4 +69,50 @@ export function adminCtx(ctx: StoreCtx): { mode: string; profile: ConnectionProf
 }
 export function isAdminSession(ctx: StoreCtx): boolean {
   return normalizeRole(ctx.session?.role) === "Admin";
+}
+
+// ===== Bloc 3 v1.0.0 : alertes graduées, escalade e-mail, anti-vol OBD & journal CNIL =====
+/** Bloc 3 v1.0.0 — clé BDD « alertHistory », cohérente avec le RBAC Rust (`require_write`). */
+export const BLOC3_LIST_KEY = "alertHistory";
+/** `true` si l'utilisateur peut écrire (cycles, acquittements, réglages, simulations). */
+export function bloc3CanWrite(ctx: StoreCtx): boolean {
+  return roleCanWrite(ctx.session?.role, BLOC3_LIST_KEY);
+}
+/** Arguments communs des commandes Bloc 3 (identité résolue côté Rust, jamais de confiance au rôle du payload). */
+function bloc3Base(ctx: StoreCtx) {
+  return {
+    mode: ctx.mode, profile: ctx.profile,
+    actorId: ctx.session?.userId ?? null,
+    actorRole: normalizeRole(ctx.session?.role) ?? ctx.session?.role ?? null,
+  };
+}
+export function bloc3ListAlerts(ctx: StoreCtx): Promise<AlertRecord[]> {
+  return invoke<AlertRecord[]>("bloc3_list_alerts", { mode: ctx.mode, profile: ctx.profile });
+}
+export function bloc3RunCycle(ctx: StoreCtx): Promise<CycleResult> {
+  return invoke<CycleResult>("bloc3_run_cycle", bloc3Base(ctx));
+}
+export function bloc3Acknowledge(ctx: StoreCtx, alertId: string, actor: string, justification?: string | null): Promise<AlertRecord> {
+  return invoke<AlertRecord>("bloc3_acknowledge", { ...bloc3Base(ctx), alertId, actor, justification: justification ?? null });
+}
+export function bloc3PreviewEmails(ctx: StoreCtx): Promise<EmailPreview[]> {
+  return invoke<EmailPreview[]>("bloc3_preview_emails", { mode: ctx.mode, profile: ctx.profile });
+}
+export function bloc3GetSettings(ctx: StoreCtx): Promise<EscalationSettings> {
+  return invoke<EscalationSettings>("bloc3_get_settings", { mode: ctx.mode, profile: ctx.profile });
+}
+export function bloc3SaveSettings(ctx: StoreCtx, settings: EscalationSettings, smtpPassword?: string): Promise<EscalationSettings> {
+  return invoke<EscalationSettings>("bloc3_save_settings", { ...bloc3Base(ctx), settings, smtpPassword: smtpPassword || null });
+}
+export function bloc3TestEmail(ctx: StoreCtx): Promise<string> {
+  return invoke<string>("bloc3_test_email", bloc3Base(ctx));
+}
+export function bloc3SimulateObd(ctx: StoreCtx, vehiculeSpecId: string, eventType: string, at: string): Promise<AlertRecord[]> {
+  return invoke<AlertRecord[]>("bloc3_simulate_obd", { ...bloc3Base(ctx), vehiculeSpecId, eventType, at });
+}
+export function bloc3ListCnil(ctx: StoreCtx): Promise<CnilAuditEntry[]> {
+  return invoke<CnilAuditEntry[]>("bloc3_list_cnil", { mode: ctx.mode, profile: ctx.profile });
+}
+export function bloc3GpsException(ctx: StoreCtx, vehiculeSpecId: string, actor: string, reason: string): Promise<CnilAuditEntry> {
+  return invoke<CnilAuditEntry>("bloc3_gps_exception", { ...bloc3Base(ctx), vehiculeSpecId, actor, reason });
 }

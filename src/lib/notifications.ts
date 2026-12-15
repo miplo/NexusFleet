@@ -1,8 +1,8 @@
 // Centre de notifications (V0.4.0) : agrège critiques, échéances à venir et conflits Outlook ouverts.
-import type { EcheanceControle, ReleveKm, UnifiedVehicle } from "../types/fleet";
+import type { AlertRecord, EcheanceControle, ReleveKm, UnifiedVehicle } from "../types/fleet";
 import { vehicleColor, daysUntil, nextDeadlineFor, lastKmFor, toDate } from "./business";
 
-export type NotificationKind = "critical" | "upcoming" | "conflict";
+export type NotificationKind = "critical" | "upcoming" | "conflict" | "alert";
 
 export interface FleetNotification {
   id: string;
@@ -26,6 +26,34 @@ export interface VehiclesLookup {
   periodRevKm?: number | null;
 }
 
+/** Bloc 3 v1.0.0 — critère de notification bureau prioritaire : J-7, Jour J ou anti-vol OBD. */
+export function isCriticalAlert(a: Pick<AlertRecord, "level" | "kind">): boolean {
+  return a.level === "J-7" || a.level === "JourJ" || a.kind === "anti_vol_obd";
+}
+
+/** Alertes Bloc 3 actives (non acquittées) → entrées cloche, dédupliquées contre les critiques existantes. */
+export function alertNotifications(alerts: AlertRecord[], existing: FleetNotification[]): FleetNotification[] {
+  const seenVehicles = new Set(existing.filter((n) => n.kind === "critical").map((n) => n.vehicleId ?? ""));
+  const out: FleetNotification[] = [];
+  for (const a of alerts) {
+    if (a.status === "acknowledged") continue;
+    const crit = isCriticalAlert(a);
+    if (!crit && seenVehicles.has(a.vehiculeSpecId)) continue;
+    out.push({
+      id: `bloc3-${a.id}`,
+      kind: crit ? "critical" : "alert",
+      title: a.vehicleLabel,
+      detail: a.message,
+      view: "alertes",
+      vehicleId: a.vehiculeSpecId || undefined,
+      dueDate: a.dueDate ?? undefined,
+      daysUntilDue: a.daysLeft ?? undefined,
+      kmRemaining: a.kmLeft ?? undefined,
+    });
+  }
+  return out;
+}
+
 export function buildNotifications(args: {
   vehicles: UnifiedVehicle[];
   echeances: EcheanceControle[];
@@ -33,6 +61,7 @@ export function buildNotifications(args: {
   conflits: Record<string, unknown>[];
   specLabel: (v: UnifiedVehicle) => string;
   today?: Date;
+  bloc3Alerts?: AlertRecord[];
 }): FleetNotification[] {
   const today = args.today ?? new Date();
   const out: FleetNotification[] = [];
@@ -112,7 +141,9 @@ export function buildNotifications(args: {
     });
   }
 
-  const kindRank: Record<NotificationKind, number> = { critical: 0, upcoming: 1, conflict: 2 };
+  if (args.bloc3Alerts) out.push(...alertNotifications(args.bloc3Alerts, out));
+
+  const kindRank: Record<NotificationKind, number> = { critical: 0, alert: 1, upcoming: 2, conflict: 3 };
   out.sort((a, b) => {
     const r = kindRank[a.kind] - kindRank[b.kind];
     if (r !== 0) return r;

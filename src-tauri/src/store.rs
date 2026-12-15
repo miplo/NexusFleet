@@ -64,6 +64,15 @@ pub trait FleetDataStore: Send + Sync {
             Ok(out)
         })
     }
+    // --- Bloc 3 v1.0.0 : alertes réglementaires, anti-vol OBD, journal CNIL, réglages d'escalade ---
+    // Par défaut : persistance via fleet_items (SQLite chiffré / PostgreSQL JSONB).
+    // Le store Graph (Entra) surcharge avec un cache mémoire de session.
+    fn bloc3_list<'a>(&'a self, key: &'a str) -> BoxFuture<'a, AppResult<Vec<serde_json::Value>>> {
+        self.fleet_list(key)
+    }
+    fn bloc3_upsert<'a>(&'a self, key: &'a str, value: serde_json::Value) -> BoxFuture<'a, AppResult<serde_json::Value>> {
+        self.fleet_upsert(key, value)
+    }
     fn unified_vehicles<'a>(&'a self) -> BoxFuture<'a, AppResult<Vec<UnifiedVehicle>>> {
         Box::pin(async move {
             let compteurs: Vec<CompteurVehicule> = serde_json::from_value(serde_json::Value::Array(self.fleet_list("compteur").await?)).map_err(|e| AppError::Message(format!("compteur decode: {e}")))?;

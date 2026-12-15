@@ -7,7 +7,9 @@ import { compareCellValues, nextSortState } from "../lib/tableSort";
 import type { Row } from "./CrudTable";
 import { btnGhost, btnPrimary, fmtEur, loadOrg, strVal, type OrgProfile } from "./ui";
 import { CnilPanel } from "./VehicleFleet";
-import { errMsg, fleetUpsert, roleCanWrite, type StoreCtx } from "../types/fleet-adapter";
+import { bloc3CanWrite, bloc3GpsException, bloc3ListCnil, bloc3SimulateObd, errMsg, fleetUpsert, roleCanWrite, type StoreCtx } from "../types/fleet-adapter";
+import type { CnilAuditEntry } from "../types/fleet";
+import { useEffect } from "react";
 
 export function RenewalLom({ vehicles, releves }: { vehicles: UnifiedVehicle[]; releves: Row[] }) {
   const { t } = useTranslation();
@@ -82,6 +84,35 @@ export function RenewalLom({ vehicles, releves }: { vehicles: UnifiedVehicle[]; 
 export function TelemetryView({ ctx, vehicles, records }: { ctx: StoreCtx; vehicles: UnifiedVehicle[]; records: Row[] }) {
   const { t } = useTranslation();
   const [specId, setSpecId] = useState(vehicles.find((v) => v.specs)?.specs?.id ?? "");
+  const [obdTab, setObdTab] = useState<"telemetry" | "security">("telemetry");
+  const [cnilEntries, setCnilEntries] = useState<CnilAuditEntry[]>([]);
+  const [evtType, setEvtType] = useState("mouvement");
+  const [evtAt, setEvtAt] = useState(() => new Date().toISOString().slice(0, 16));
+  const [evtReason, setEvtReason] = useState("");
+  const [evtResult, setEvtResult] = useState("");
+  const [evtBusy, setEvtBusy] = useState(false);
+  const obdCanWrite = bloc3CanWrite(ctx);
+  const loadCnil = () => { bloc3ListCnil(ctx).then(setCnilEntries).catch(() => undefined); };
+  useEffect(() => { if (obdTab === "security") loadCnil(); }, [obdTab, ctx]); // eslint-disable-line react-hooks/exhaustive-deps
+  const simulate = async () => {
+    if (!specId) return;
+    setEvtBusy(true); setEvtResult("");
+    try {
+      const at = evtAt.includes("T") ? `${evtAt}:00` : new Date().toISOString();
+      const alerts = await bloc3SimulateObd(ctx, specId, evtType, at);
+      setEvtResult(t("obdsec.simDone", { n: alerts.length }));
+      loadCnil();
+    } catch (e) { setEvtResult(errMsg(e)); } finally { setEvtBusy(false); }
+  };
+  const gpsException = async () => {
+    if (!specId || !evtReason.trim()) return;
+    setEvtBusy(true); setEvtResult("");
+    try {
+      await bloc3GpsException(ctx, specId, ctx.session?.username ?? ctx.session?.userId ?? "", evtReason.trim());
+      setEvtReason(""); setEvtResult(t("obdsec.exceptionDone"));
+      loadCnil();
+    } catch (e) { setEvtResult(errMsg(e)); } finally { setEvtBusy(false); }
+  };
   const [enabled, setEnabled] = useState(false);
   const [depot, setDepot] = useState("");
   const [msg, setMsg] = useState("");
@@ -109,6 +140,69 @@ export function TelemetryView({ ctx, vehicles, records }: { ctx: StoreCtx; vehic
 
   return (
     <section className="space-y-4">
+      <div role="tablist" aria-label={t("telemetry.title")} className="flex flex-wrap gap-2">
+        <button type="button" role="tab" aria-selected={obdTab === "telemetry"} onClick={() => setObdTab("telemetry")}
+          className={`rounded-lg px-3 py-1.5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-accent ${obdTab === "telemetry" ? "bg-accent text-white hover:bg-accent-dark" : "border border-border bg-card"}`}>
+          📡 {t("obdsec.tabTelemetry")}
+        </button>
+        <button type="button" role="tab" aria-selected={obdTab === "security"} onClick={() => setObdTab("security")}
+          className={`rounded-lg px-3 py-1.5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-accent ${obdTab === "security" ? "bg-accent text-white hover:bg-accent-dark" : "border border-border bg-card"}`}>
+          🛡️ {t("obdsec.tabSecurity")}
+        </button>
+      </div>
+      {obdTab === "security" ? (
+        <div className="space-y-4">
+          <p className="text-sm text-muted">{t("obdsec.hint")}</p>
+          <div className="rounded-2xl border border-border bg-card p-4 shadow-sm space-y-3">
+            <h3 className="font-semibold">{t("obdsec.simTitle")}</h3>
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="text-sm">{t("telemetry.noVehicle")}
+                <select className="ml-2 rounded-lg border border-border bg-card px-2 py-1.5" value={specId} onChange={(e) => setSpecId(e.target.value)}>
+                  <option value="">{t("telemetry.noVehicle")}</option>
+                  {vehicles.filter((v) => v.specs).map((v) => <option key={v.specs!.id} value={v.specs!.id}>{v.specs!.immat ?? v.specs!.titre}</option>)}
+                </select>
+              </label>
+              <label className="text-sm">{t("obdsec.eventType")}
+                <select className="ml-2 rounded-lg border border-border bg-card px-2 py-1.5" value={evtType} onChange={(e) => setEvtType(e.target.value)}>
+                  <option value="mouvement">{t("obdsec.evt.movement")}</option>
+                  <option value="debranchement">{t("obdsec.evt.disconnect")}</option>
+                  <option value="perte_signal">{t("obdsec.evt.signal")}</option>
+                  <option value="baisse_carburant">{t("obdsec.evt.fuel")}</option>
+                </select>
+              </label>
+              <label className="text-sm">{t("obdsec.at")}
+                <input type="datetime-local" className="ml-2 rounded-lg border border-border bg-card px-2 py-1.5" value={evtAt} onChange={(e) => setEvtAt(e.target.value)} />
+              </label>
+              <button className={btnGhost} disabled={evtBusy || !obdCanWrite || !specId} onClick={() => void simulate()}>▶ {t("obdsec.simulate")}</button>
+            </div>
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="flex-1 text-sm">{t("obdsec.reason")}
+                <input className="mt-1 w-full rounded-lg border border-border bg-transparent px-3 py-2" value={evtReason} placeholder={t("obdsec.reasonPlaceholder")} onChange={(e) => setEvtReason(e.target.value)} />
+              </label>
+              <button className={btnPrimary} disabled={evtBusy || !obdCanWrite || !specId || !evtReason.trim()} onClick={() => void gpsException()}>🔓 {t("obdsec.exception")}</button>
+            </div>
+            {evtResult && <p className="rounded-lg border border-border bg-surface px-3 py-2 text-sm" role="status">{evtResult}</p>}
+          </div>
+          <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow">
+            <table className="w-full text-left text-sm">
+              <thead><tr className="border-b border-border text-muted">
+                <th className="px-3 py-2">{t("obdsec.colAt")}</th><th className="px-3 py-2">{t("alerts.colVehicle")}</th>
+                <th className="px-3 py-2">{t("obdsec.colActor")}</th><th className="px-3 py-2">{t("obdsec.reason")}</th>
+              </tr></thead>
+              <tbody>
+                {cnilEntries.map((e) => (
+                  <tr key={e.id} className="border-t border-border hover:bg-surface">
+                    <td className="whitespace-nowrap px-3 py-2">{e.at}</td><td className="px-3 py-2">{e.vehicleLabel}</td>
+                    <td className="px-3 py-2">{e.actor}</td><td className="px-3 py-2">{e.reason}</td>
+                  </tr>
+                ))}
+                {cnilEntries.length === 0 && <tr><td colSpan={4} className="px-3 py-6 text-center text-muted">{t("obdsec.logEmpty")}</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+      <>
       <div className="flex flex-wrap items-center gap-2">
         <select className="rounded-lg border border-border bg-card px-3 py-2 text-sm" value={specId} onChange={(e) => setSpecId(e.target.value)}>
           <option value="">{t("telemetry.noVehicle")}</option>
@@ -138,6 +232,8 @@ export function TelemetryView({ ctx, vehicles, records }: { ctx: StoreCtx; vehic
           <p className="text-sm text-muted">{t("depot.hint")}</p>
         </div>
       </div>
+      </>
+      )}
     </section>
   );
 }

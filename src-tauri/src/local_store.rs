@@ -22,9 +22,12 @@ CREATE TABLE IF NOT EXISTS agents (id TEXT PRIMARY KEY, titre TEXT, reference_ag
 CREATE TABLE IF NOT EXISTS fournisseurs (id TEXT PRIMARY KEY, titre TEXT, nom_fournis TEXT, type_fournis TEXT, contact_princ TEXT, tel TEXT, adresse TEXT, site_web TEXT, num_contrat_marche TEXT, date_deb_contrat TEXT, date_fin_contrat TEXT, actif INTEGER, commentaire TEXT, etag TEXT);
 CREATE TABLE IF NOT EXISTS telemetrie_obd (id TEXT PRIMARY KEY, vehicule_spec_id TEXT, obd_device_id TEXT, recorded_at TEXT, latitude REAL, longitude REAL, speed_kmh REAL, fuel_level_pct REAL, fuel_used_litres REAL, odometer_km REAL, event_type TEXT, cnil_suppressed INTEGER, etag TEXT);
 CREATE TABLE IF NOT EXISTS pointage_depot (id TEXT PRIMARY KEY, vehicule_spec_id TEXT, agent_id TEXT, depot TEXT, checked_at TEXT, method TEXT, direction TEXT, etag TEXT);
+CREATE TABLE IF NOT EXISTS alert_history (id TEXT PRIMARY KEY, dedup_key TEXT, vehicule_spec_id TEXT, vehicle_label TEXT, immat TEXT, service TEXT, kind TEXT, level TEXT, check_type TEXT, due_date TEXT, days_left INTEGER, km_left REAL, current_km REAL, recipients TEXT, status TEXT, generated_at TEXT, acknowledged_at TEXT, acknowledged_by TEXT, justification TEXT, message TEXT, etag TEXT);
+CREATE TABLE IF NOT EXISTS cnil_audit_log (id TEXT PRIMARY KEY, at TEXT, vehicule_spec_id TEXT, vehicle_label TEXT, actor TEXT, reason TEXT, confidential INTEGER, etag TEXT);
+CREATE TABLE IF NOT EXISTS app_settings (id TEXT PRIMARY KEY, payload TEXT, etag TEXT);
 CREATE TABLE IF NOT EXISTS fleet_items (list_key TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY (list_key, id));
 "#;
-pub const FLEET_TABLES: &[(&str, &str)] = &[("compteur","compteur"),("specs","specs"),("entretiens","entretiens"),("echeances","echeances"),("relevesKm","releves_km"),("consommationsCarb","consommations_carb"),("cartesCarb","cartes_carb"),("sinistres","sinistres"),("equipementsSec","equipements_sec"),("conflitsOutlook","conflits_outlook"),("agents","agents"),("fournisseurs","fournisseurs"),("telemetrieObd","telemetrie_obd"),("pointageDepot","pointage_depot")];
+pub const FLEET_TABLES: &[(&str, &str)] = &[("compteur","compteur"),("specs","specs"),("entretiens","entretiens"),("echeances","echeances"),("relevesKm","releves_km"),("consommationsCarb","consommations_carb"),("cartesCarb","cartes_carb"),("sinistres","sinistres"),("equipementsSec","equipements_sec"),("conflitsOutlook","conflits_outlook"),("agents","agents"),("fournisseurs","fournisseurs"),("telemetrieObd","telemetrie_obd"),("pointageDepot","pointage_depot"),("alertHistory","alert_history"),("cnilAuditLog","cnil_audit_log"),("appSettings","app_settings")];
 fn fleet_table(key: &str) -> AppResult<&'static str> { FLEET_TABLES.iter().find(|(k,_)| *k == key).map(|(_,t)| *t).ok_or_else(|| AppError::Message(format!("unknown FLEET list key: {key}"))) }
 const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL, display_name TEXT NOT NULL, email TEXT, role TEXT NOT NULL, is_active INTEGER NOT NULL DEFAULT 1, password_hash TEXT, created_at TEXT NOT NULL, provider_id TEXT, first_name TEXT, last_name TEXT, phone TEXT, service_unit TEXT, site TEXT, job_title TEXT, signature_notes TEXT);";
 const PROFILE_COLS: &[&str] = &["first_name", "last_name", "phone", "service_unit", "site", "job_title", "signature_notes"];
@@ -134,7 +137,7 @@ impl FleetDataStore for LocalStore {
         if password.is_empty() { return Err(AppError::Message("password required".into())); }
         let users = self.list_users()?;
         if !users.iter().any(|u| u.id == target_id) { return Err(AppError::Message("user not found".into())); }
-        // Acteur résolu depuis la BDD : rôle vérifié strictement.
+        // Acteur rÃ©solu depuis la BDD : rÃ´le vÃ©rifiÃ© strictement.
         let stored_actor = users.iter().find(|u| u.id == actor.id).cloned()
             .ok_or_else(|| AppError::Message("actor not found".into()))?;
         crate::store::require_admin(&stored_actor)?;
@@ -224,7 +227,7 @@ mod tests {
 
     fn tmp_store() -> LocalStore {
         let path = std::env::temp_dir().join(format!("nexusfleet-test-{}.db", uuid::Uuid::new_v4()));
-        // Évite le snapshot chiffré (keyring) dans les tests : le store est temporaire.
+        // Ã‰vite le snapshot chiffrÃ© (keyring) dans les tests : le store est temporaire.
         LocalStore::open(path).expect("open temp store")
     }
 
@@ -235,19 +238,19 @@ mod tests {
         let admin1 = store.create_user(&bootstrap, &new_user("admin1", "Admin Un", crate::models::Role::Admin, None), Some("pw-admin-1")).unwrap();
         let agent = store.create_user(&admin1, &new_user("agent1", "Agent Un", crate::models::Role::FieldAgent, None), Some("pw-agent-1")).unwrap();
 
-        // Mise à jour libre d'un non-admin.
+        // Mise Ã  jour libre d'un non-admin.
         let mut upd = agent.clone();
-        upd.display_name = "Agent Modifié".into();
+        upd.display_name = "Agent ModifiÃ©".into();
         upd.role = crate::models::Role::FleetManager;
         let updated = store.update_user(&admin1, &upd).unwrap();
-        assert_eq!(updated.display_name, "Agent Modifié");
+        assert_eq!(updated.display_name, "Agent ModifiÃ©");
         assert_eq!(updated.role, crate::models::Role::FleetManager);
 
-        // Réinitialisation de mot de passe par l'admin, refus pour un non-admin.
+        // RÃ©initialisation de mot de passe par l'admin, refus pour un non-admin.
         store.reset_user_password(&admin1, &agent.id, "nouveau-pw").unwrap();
         assert!(store.reset_user_password(&updated, &admin1.id, "x").is_err());
 
-        // Protection du dernier administrateur actif : déclassement, désactivation, suppression refusés.
+        // Protection du dernier administrateur actif : dÃ©classement, dÃ©sactivation, suppression refusÃ©s.
         assert_eq!(count_active_admins(&store.list_users().unwrap()), 1);
         let mut demote = admin1.clone();
         demote.role = crate::models::Role::Direction;
@@ -271,14 +274,14 @@ mod tests {
         let bootstrap = User { id: "bootstrap".into(), username: String::new(), display_name: String::new(), email: None, role: crate::models::Role::Admin, is_active: true, password_hash: None, created_at: crate::store::now_iso(), provider_id: None, first_name: None, last_name: None, phone: None, service_unit: None, site: None, job_title: None, signature_notes: None };
         let agent = store.create_user(&bootstrap, &new_user("agent2", "Agent Deux", crate::models::Role::FieldAgent, None), Some("pw-agent-2")).unwrap();
 
-        // Mise à jour self-service : rôle/statut/email/username forcés dans le payload ne doivent pas fuiter.
+        // Mise Ã  jour self-service : rÃ´le/statut/email/username forcÃ©s dans le payload ne doivent pas fuiter.
         let mut upd = agent.clone();
         upd.display_name = "Agent Deuxnel".into();
         upd.first_name = Some("Agent".into());
         upd.last_name = Some("Deuxnel".into());
         upd.phone = Some("0102030405".into());
         upd.service_unit = Some("Voirie".into());
-        upd.site = Some("Dépôt central".into());
+        upd.site = Some("DÃ©pÃ´t central".into());
         upd.job_title = Some("Chauffeur".into());
         upd.signature_notes = Some("Permis B".into());
         upd.role = crate::models::Role::Admin;
@@ -297,9 +300,9 @@ mod tests {
         assert_eq!(saved.email, None);
 
         let fetched = store.get_profile_personal(&agent.id).unwrap();
-        assert_eq!(fetched.site.as_deref(), Some("Dépôt central"));
+        assert_eq!(fetched.site.as_deref(), Some("DÃ©pÃ´t central"));
 
-        // Changement de mot de passe : ancien incorrect refusé, correct accepté (Argon2id).
+        // Changement de mot de passe : ancien incorrect refusÃ©, correct acceptÃ© (Argon2id).
         assert!(store.change_password_personal(&agent.id, "mauvais", "nouveau-pw-2").is_err());
         store.change_password_personal(&agent.id, "pw-agent-2", "nouveau-pw-2").unwrap();
         let session = store.authenticate_local("agent2", "nouveau-pw-2").unwrap();

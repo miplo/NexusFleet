@@ -1,9 +1,13 @@
 #![allow(dead_code)] // v0.2.0: modÃƒÆ’Ã‚Â¨les FLEET consommÃƒÆ’Ã‚Â©s par les ÃƒÆ’Ã‚Â©crans Bloc 2 (tests de sÃƒÆ’Ã‚Â©rialisation actifs)
+mod alerts_engine;
+mod bloc3;
 mod business;
 mod entra;
 mod graph_lists_store;
 mod local_store;
 mod models;
+mod notifier;
+mod obd_security;
 mod postgres_store;
 mod security;
 mod store;
@@ -405,6 +409,132 @@ fn save_export_file(file_name: String, content_base64: String) -> AppResult<Stri
     Ok(path.to_string_lossy().to_string())
 }
 
+// ===== Bloc 3 v1.0.0 : alertes graduées, escalade e-mail, anti-vol OBD & journal CNIL =====
+// Lectures ouvertes à tout utilisateur connecté ; écritures (cycle, acquittement,
+// réglages, simulation, exception GPS) réservées Admin/Gestionnaire via
+// `business::require_write` (liste clé « alertHistory », cohérent avec le miroir TS).
+
+fn bloc3_write_guard(mode: &str, actor_id: Option<String>, actor_role: Option<String>) -> AppResult<()> {
+    let role = resolve_role(actor_role, actor_id, mode)?;
+    business::require_write(&role, bloc3::KEY_ALERTS)
+}
+
+#[tauri::command]
+async fn bloc3_list_alerts(mode: String, profile: Option<ConnectionProfile>) -> AppResult<Vec<alerts_engine::AlertRecord>> {
+    let store = open_store(&mode, profile).await?;
+    bloc3::list_alerts_cmd(store.as_ref()).await
+}
+
+#[tauri::command]
+async fn bloc3_run_cycle(
+    mode: String,
+    profile: Option<ConnectionProfile>,
+    actor_id: Option<String>,
+    actor_role: Option<String>,
+) -> AppResult<bloc3::CycleResult> {
+    bloc3_write_guard(&mode, actor_id, actor_role)?;
+    let store = open_store(&mode, profile).await?;
+    bloc3::run_cycle_cmd(store.as_ref()).await
+}
+
+#[tauri::command]
+async fn bloc3_acknowledge(
+    mode: String,
+    profile: Option<ConnectionProfile>,
+    actor_id: Option<String>,
+    actor_role: Option<String>,
+    alert_id: String,
+    actor: String,
+    justification: Option<String>,
+) -> AppResult<alerts_engine::AlertRecord> {
+    bloc3_write_guard(&mode, actor_id, actor_role)?;
+    let store = open_store(&mode, profile).await?;
+    bloc3::acknowledge_cmd(store.as_ref(), alert_id, actor, justification).await
+}
+
+#[tauri::command]
+async fn bloc3_preview_emails(
+    mode: String,
+    profile: Option<ConnectionProfile>,
+) -> AppResult<Vec<notifier::EmailPreview>> {
+    let store = open_store(&mode, profile).await?;
+    bloc3::preview_emails_cmd(store.as_ref()).await
+}
+
+#[tauri::command]
+async fn bloc3_get_settings(
+    mode: String,
+    profile: Option<ConnectionProfile>,
+) -> AppResult<notifier::EscalationSettings> {
+    let store = open_store(&mode, profile).await?;
+    bloc3::get_settings_cmd(store.as_ref()).await
+}
+
+#[tauri::command]
+async fn bloc3_save_settings(
+    mode: String,
+    profile: Option<ConnectionProfile>,
+    actor_id: Option<String>,
+    actor_role: Option<String>,
+    settings: notifier::EscalationSettings,
+    smtp_password: Option<String>,
+) -> AppResult<notifier::EscalationSettings> {
+    bloc3_write_guard(&mode, actor_id, actor_role)?;
+    let store = open_store(&mode, profile).await?;
+    bloc3::save_settings_cmd(store.as_ref(), settings, smtp_password).await
+}
+
+#[tauri::command]
+async fn bloc3_test_email(
+    mode: String,
+    profile: Option<ConnectionProfile>,
+    actor_id: Option<String>,
+    actor_role: Option<String>,
+) -> AppResult<String> {
+    bloc3_write_guard(&mode, actor_id, actor_role)?;
+    let store = open_store(&mode, profile).await?;
+    bloc3::test_email_cmd(store.as_ref()).await
+}
+
+#[tauri::command]
+async fn bloc3_simulate_obd(
+    mode: String,
+    profile: Option<ConnectionProfile>,
+    actor_id: Option<String>,
+    actor_role: Option<String>,
+    vehicule_spec_id: String,
+    event_type: String,
+    at: String,
+) -> AppResult<Vec<alerts_engine::AlertRecord>> {
+    bloc3_write_guard(&mode, actor_id, actor_role)?;
+    let store = open_store(&mode, profile).await?;
+    bloc3::simulate_obd_cmd(store.as_ref(), vehicule_spec_id, event_type, at).await
+}
+
+#[tauri::command]
+async fn bloc3_list_cnil(
+    mode: String,
+    profile: Option<ConnectionProfile>,
+) -> AppResult<Vec<obd_security::CnilAuditEntry>> {
+    let store = open_store(&mode, profile).await?;
+    bloc3::list_cnil_cmd(store.as_ref()).await
+}
+
+#[tauri::command]
+async fn bloc3_gps_exception(
+    mode: String,
+    profile: Option<ConnectionProfile>,
+    actor_id: Option<String>,
+    actor_role: Option<String>,
+    vehicule_spec_id: String,
+    actor: String,
+    reason: String,
+) -> AppResult<obd_security::CnilAuditEntry> {
+    bloc3_write_guard(&mode, actor_id, actor_role)?;
+    let store = open_store(&mode, profile).await?;
+    bloc3::gps_exception_cmd(store.as_ref(), vehicule_spec_id, actor, reason).await
+}
+
 #[tauri::command]
 async fn entra_exchange(profile: ConnectionProfile, code: String) -> AppResult<serde_json::Value> {
     let verifier = security::load_secret("entra-pkce-verifier")?.unwrap_or_default();
@@ -423,7 +553,10 @@ pub fn run() {
             set_user_active, test_postgres, save_postgres_password, entra_authorize, entra_exchange, fleet_sync_status, unified_vehicles_cmd,
             fleet_list_cmd, fleet_upsert_cmd, fleet_delete_cmd, fleet_import_cmd, save_export_file,
             admin_list_users, admin_create_user, admin_update_user, admin_reset_user_password, admin_delete_user,
-            get_my_profile, update_my_profile, change_my_password
+            get_my_profile, update_my_profile, change_my_password,
+            bloc3_list_alerts, bloc3_run_cycle, bloc3_acknowledge, bloc3_preview_emails,
+            bloc3_get_settings, bloc3_save_settings, bloc3_test_email, bloc3_simulate_obd,
+            bloc3_list_cnil, bloc3_gps_exception
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

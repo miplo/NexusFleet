@@ -7,6 +7,7 @@ import { btnAdd, btnGhost } from "./ui";
 import { SortableColumnHeader, sortByKey, type SortState } from "./Sortable";
 import { nextSortState } from "../lib/tableSort";
 import { OrganizationView } from "./ExtraViews";
+import EscalationSettingsPanel from "./EscalationSettingsPanel";
 
 const ROLES: Role[] = ["Admin", "FleetManager", "Direction", "FieldAgent"];
 const cls = "w-full rounded-lg border border-border bg-card px-3 py-2 text-sm";
@@ -209,7 +210,10 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
         </button>
       </div>
       {adminTab === "organisation" ? (
-        <OrganizationView />
+        <div className="space-y-4">
+          <OrganizationView />
+          <EscalationSettingsPanel ctx={ctx} />
+        </div>
       ) : (
       <>
       <div className="flex flex-wrap items-center justify-between gap-3">

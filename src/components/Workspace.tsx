@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FleetListKey, UnifiedVehicle } from "../types/fleet";
 import { LIST_DEFS, listDef, type FieldDef } from "../lib/schemas";
@@ -17,15 +17,17 @@ import ModalDialog from "./ModalDialog";
 import { CrudForm } from "./CrudForm";
 import { DeleteConfirmModal } from "./DeleteConfirmModal";
 import Administration from "./Administration";
+import AlertsView from "./AlertsView";
 import ProfilPage from "./ProfilPage";
 import ToastBanner from "./ToastBanner";
 import { NavIcon } from "./NavIcons";
 import { btnAdd } from "./ui";
 import { bytesToBase64, toCsv, toPdf, toXlsx } from "../lib/exporters";
-import { isAdminSession, roleCanWrite } from "../types/fleet-adapter";
-import { buildNotifications, type FleetNotification } from "../lib/notifications";
+import { bloc3GetSettings, bloc3ListAlerts, isAdminSession, roleCanWrite } from "../types/fleet-adapter";
+import { buildNotifications, isCriticalAlert, type FleetNotification } from "../lib/notifications";
+import type { AlertRecord } from "../types/fleet";
 
-export type ViewKey = "dashboard" | "parc" | "compteur" | "entretiens" | "echeances" | "carburant" | "conflits" | "telemetrie" | "lom" | "referentiels" | "administration" | "profil";
+export type ViewKey = "dashboard" | "parc" | "compteur" | "entretiens" | "echeances" | "carburant" | "conflits" | "alertes" | "telemetrie" | "lom" | "referentiels" | "administration" | "profil";
 
 const NAV: { key: ViewKey; section: string }[] = [
   { key: "dashboard", section: "navFleet" },
@@ -35,6 +37,7 @@ const NAV: { key: ViewKey; section: string }[] = [
   { key: "echeances", section: "navOps" },
   { key: "carburant", section: "navOps" },
   { key: "conflits", section: "navOps" },
+  { key: "alertes", section: "navOps" },
   { key: "telemetrie", section: "navTech" },
   { key: "lom", section: "navTech" },
   { key: "referentiels", section: "navManage" },
@@ -80,6 +83,12 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
   const [infoFilePath, setInfoFilePath] = useState<string | null>(null);
   const [sync, setSync] = useState<{ listKey: string; title: string; count: number; loaded: boolean; message?: string | null }[]>([]);
   const [tick, setTick] = useState(0);
+  // Bloc 3 v1.0.0 : alertes persistées (cloche + toasts bureau critiques J-7/Jour J/OBD).
+  const [bloc3Alerts, setBloc3Alerts] = useState<AlertRecord[]>([]);
+  const [bloc3Cycle, setBloc3Cycle] = useState(0);
+  const notifiedRef = useRef<Set<string>>(new Set());
+  // Bloc 3 v1.0.0 : interrupteur « Notifications bureau » (réglages d'escalade) branché sur les toasts critiques.
+  const bloc3NotifRef = useRef<boolean | null>(null);
 
   const reload = useCallback(async () => {
     try {
@@ -169,7 +178,7 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
     } catch (e) { setError(errMsg(e)); }
   };
 
-  const changed = useCallback(() => setTick((n) => n + 1), []);
+  const changed = useCallback(() => { setTick((n) => n + 1); setBloc3Cycle((n) => n + 1); }, []);
   const canWriteFor = (key: FleetListKey) => roleCanWrite(ctx.session?.role, key);
   const setToast = (msg: string, filePath: string | null = null) => { setInfo(msg); setInfoFilePath(filePath); };
   const saved = () => { setToast(t("common.saved")); changed(); };
@@ -216,6 +225,15 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
   );
   const openConflicts = (docs.conflitsOutlook ?? []).filter((c) => c.statutConflit !== "Résolu").length;
 
+  // Bloc 3 v1.0.0 : chargement des alertes persistées (échec silencieux → cloche inchangée).
+  useEffect(() => {
+    let cancelled = false;
+    bloc3ListAlerts(ctx).then((a) => { if (!cancelled) setBloc3Alerts(a); }).catch(() => undefined);
+    // Réglages d'escalade : seul l'interrupteur « Notifications bureau » est lu ici (échec silencieux → toasts inchangés).
+    bloc3GetSettings(ctx).then((s) => { if (!cancelled) bloc3NotifRef.current = s.notificationsEnabled; }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [ctx, bloc3Cycle, tick, refreshNonce]);
+
   // V0.4.0 : notifications temps réel remontées à App (cloche) + navigation pilotée par la cloche.
   const notifications = useMemo(
     () => buildNotifications({
@@ -224,9 +242,20 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
       releves: (docs.relevesKm ?? []) as never,
       conflits: docs.conflitsOutlook ?? [],
       specLabel: (v) => v.specs?.reference || v.specs?.immat || v.specs?.titre || v.compteur?.refId || "—",
+      bloc3Alerts,
     }),
-    [vehicles, docs.echeances, docs.relevesKm, docs.conflitsOutlook],
+    [vehicles, docs.echeances, docs.relevesKm, docs.conflitsOutlook, bloc3Alerts],
   );
+  // Bloc 3 v1.0.0 : toasts bureau immédiats pour les alertes critiques nouvellement actives.
+  useEffect(() => {
+    const fresh = bloc3Alerts.filter((a) => a.status !== "acknowledged" && isCriticalAlert(a) && !notifiedRef.current.has(a.id));
+    if (fresh.length === 0) return;
+    fresh.forEach((a) => notifiedRef.current.add(a.id));
+    // Interrupteur « Notifications bureau » désactivé → pas de toast (les entrées de la cloche restent visibles).
+    if (bloc3NotifRef.current === false) return;
+    setToast(t("alerts.desktopToast", { label: fresh[0].vehicleLabel, count: fresh.length }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bloc3Alerts]);
   useEffect(() => { onNotifications?.(notifications); }, [notifications, onNotifications]);
   useEffect(() => {
     if (onNavigateRequest) setView(onNavigateRequest.view as ViewKey);
@@ -410,6 +439,7 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
       return <>{tabsFor(["cartesCarb", "relevesKm", "sinistres", "consommationsCarb"], tab)}{renderList(tab)}</>;
     }
     if (view === "conflits") return renderList("conflitsOutlook");
+    if (view === "alertes") return <AlertsView ctx={ctx} onChanged={changed} onNotify={(m) => setToast(m)} />;
     if (view === "telemetrie") return <TelemetryView ctx={ctx} vehicles={vehicles} records={[]} />;
     if (view === "lom") return <RenewalLom vehicles={vehicles} releves={docs.relevesKm ?? []} />;
     if (view === "referentiels") return <>{tabsFor(["agents", "fournisseurs"], tab)}{renderList(tab === "agents" || tab === "fournisseurs" ? tab : "agents")}</>;
