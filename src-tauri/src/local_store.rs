@@ -159,6 +159,7 @@ impl FleetDataStore for LocalStore {
         Box::pin(async move {
             let table = fleet_table(key)?;
             let mut v = value;
+            crate::store::strip_nulls(&mut v);
             if v["id"].as_str().unwrap_or("").is_empty() { v["id"] = serde_json::Value::String(uuid::Uuid::new_v4().to_string()); }
             let id = v["id"].as_str().unwrap_or_default().to_owned();
             let payload = serde_json::to_string(&v).map_err(|e| AppError::Message(e.to_string()))?;
@@ -176,7 +177,12 @@ impl FleetDataStore for LocalStore {
             let mut stmt = conn.prepare("SELECT payload FROM fleet_items WHERE list_key=?1 ORDER BY id").map_err(|e| AppError::Message(e.to_string()))?;
             let rows = stmt.query_map(params![key], |row| row.get::<_, String>(0)).map_err(|e| AppError::Message(e.to_string()))?;
             let mut out = Vec::new();
-            for r in rows { let s = r.map_err(|e| AppError::Message(e.to_string()))?; out.push(serde_json::from_str(&s).map_err(|e| AppError::Message(e.to_string()))?); }
+            for r in rows {
+                let s = r.map_err(|e| AppError::Message(e.to_string()))?;
+                let mut v: serde_json::Value = serde_json::from_str(&s).map_err(|e| AppError::Message(e.to_string()))?;
+                crate::store::strip_nulls(&mut v);
+                out.push(v);
+            }
             Ok(out)
         })
     }
