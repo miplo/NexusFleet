@@ -355,9 +355,9 @@ async fn fleet_list_cmd(
 /// via `bloc3_list` (en mode Entra/Graph : repli mémoire de session, pas de liste SharePoint).
 async fn org_config(storeapp: &dyn FleetDataStore) -> references::OrganizationConfig {
     match storeapp.bloc3_list("appSettings").await {
-        Ok(rows) => rows.iter()
+        Ok(rows) => rows.into_iter()
             .find(|r| r.get("id").and_then(|v| v.as_str()) == Some(references::ORG_CONFIG_ID))
-            .and_then(|r| serde_json::from_value::<references::OrganizationConfig>(r.clone()).ok())
+            .and_then(|r| store::from_json_tolerant::<references::OrganizationConfig>(r).ok())
             .unwrap_or_default().normalized(),
         Err(_) => references::OrganizationConfig::default(),
     }

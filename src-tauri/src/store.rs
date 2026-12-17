@@ -5,6 +5,30 @@ use std::path::PathBuf;
 use std::pin::Pin;
 use uuid::Uuid;
 
+/// Supprime récursivement les clés `null` pour que `#[serde(default)]` s'applique.
+/// Évite les erreurs "invalid type: null, expected ..." sur les imports CSV (cellules vides).
+pub fn strip_nulls(value: &mut serde_json::Value) {
+    match value {
+        serde_json::Value::Object(map) => {
+            map.retain(|_, v| !v.is_null());
+            for v in map.values_mut() {
+                strip_nulls(v);
+            }
+        }
+        serde_json::Value::Array(arr) => {
+            for v in arr.iter_mut() {
+                strip_nulls(v);
+            }
+        }
+        _ => {}
+    }
+}
+
+pub fn from_json_tolerant<T: serde::de::DeserializeOwned>(mut value: serde_json::Value) -> Result<T, serde_json::Error> {
+    strip_nulls(&mut value);
+    serde_json::from_value(value)
+}
+
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// Unified trait (CDC §2.2). Async methods are implemented via native async fns.
@@ -75,8 +99,18 @@ pub trait FleetDataStore: Send + Sync {
     }
     fn unified_vehicles<'a>(&'a self) -> BoxFuture<'a, AppResult<Vec<UnifiedVehicle>>> {
         Box::pin(async move {
-            let compteurs: Vec<CompteurVehicule> = serde_json::from_value(serde_json::Value::Array(self.fleet_list("compteur").await?)).map_err(|e| AppError::Message(format!("compteur decode: {e}")))?;
-            let specs: Vec<SpecsVehicule> = serde_json::from_value(serde_json::Value::Array(self.fleet_list("specs").await?)).map_err(|e| AppError::Message(format!("specs decode: {e}")))?;
+            // V1.1.1 — décodage tolérant : on skippe les lignes invalides et on nettoie les `null`
+            // (ex: cellules CSV vides) pour laisser `#[serde(default)]` s'appliquer.
+            let compteurs_raw = self.fleet_list("compteur").await.unwrap_or_default();
+            let compteurs: Vec<CompteurVehicule> = compteurs_raw
+                .into_iter()
+                .filter_map(|v| from_json_tolerant(v).ok())
+                .collect();
+            let specs_raw = self.fleet_list("specs").await.unwrap_or_default();
+            let specs: Vec<SpecsVehicule> = specs_raw
+                .into_iter()
+                .filter_map(|v| from_json_tolerant(v).ok())
+                .collect();
             Ok(unify_vehicles(compteurs, specs))
         })
     }

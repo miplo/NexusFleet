@@ -241,12 +241,17 @@ impl FleetDataStore for PostgresStore {
         Box::pin(async move {
             let client = connect_client(&self.profile, self.password.as_deref()).await?;
             let rows = client.query("SELECT payload FROM fleet_items WHERE list_key=$1 ORDER BY id", &[&key]).await.map_err(|e| AppError::Message(format!("pg fleet_list: {e}")))?;
-            Ok(rows.iter().map(|r| r.get::<_, serde_json::Value>(0)).collect())
+            Ok(rows.into_iter().map(|r| {
+                let mut v = r.get::<_, serde_json::Value>(0);
+                crate::store::strip_nulls(&mut v);
+                v
+            }).collect())
         })
     }
     fn fleet_upsert<'a>(&'a self, key: &'a str, value: serde_json::Value) -> BoxFuture<'a, AppResult<serde_json::Value>> {
         Box::pin(async move {
             let mut v = value;
+            crate::store::strip_nulls(&mut v);
             if v["id"].as_str().unwrap_or("").is_empty() { v["id"] = serde_json::Value::String(uuid::Uuid::new_v4().to_string()); }
             let id = v["id"].as_str().unwrap_or_default().to_owned();
             let client = connect_client(&self.profile, self.password.as_deref()).await?;
