@@ -56,3 +56,60 @@ Application desktop native Windows (`.exe`), sans abonnement, compilée avec **T
 Nexus Fleet s'appuie sur un trait Rust unifié (`FleetDataStore`) offrant trois backends interchangeables :
 
 | Mode | Authentification | Stockage des données | Cas d'usage |
+| :--- | :--- | :--- | :--- |
+| **1. Local (Offline)** | Compte local (Argon2id) ; assistant 1ᵉʳ Admin au lancement | SQLite (`rusqlite`) dans un coffre chiffré **AES-256-GCM** (`nexusfleet.nxdb`) | Mono-poste, autonomie totale sans serveur |
+| **2. PostgreSQL (Online)** | Compte applicatif (Argon2id) ; profils sans mot de passe sur disque | PostgreSQL via TLS natif Windows (**Schannel**) ; table `users` créée automatiquement | Déploiement multi-postes souverain |
+| **3. Microsoft 365 / Entra ID** | OAuth 2.0 + PKCE (Public Client, `http://localhost`) | **Microsoft Lists** via Microsoft Graph (`User.Read`, `Sites.Selected`), gestion ETag / `If-Match` | Intégration dans un tenant M365 existant |
+
+> **Réserve en mode Entra ID / Graph :** les documents `appSettings` (configuration organisation et réglages d'escalade) ainsi que l'historique Bloc 3 sont conservés en **mémoire de session** uniquement (aucune liste SharePoint supplémentaire créée). En modes Local et PostgreSQL, la persistance est durable.
+
+---
+
+## Modèle de données (12 listes FLEET)
+
+Aligné 1:1 sur les listes SharePoint (voir `CDC.md §5`, `src-tauri/src/models.rs` et `src/types/fleet.ts`) :
+
+| Code réf. | Liste / Entité | Rôle |
+| :---: | :--- | :--- |
+| `SV` | **SPÉCIFICATIONS VÉHICULE** (`specs`) | Fiche technique du parc (référence, immat., VIN, énergie, acquisition…) |
+| `CV` | **COMPTEUR VÉHICULES** (`compteur`) | Affectation, site, service, budget (défaut *Budget général*), disponibilité |
+| `EV` | **ENTRETIENS VÉHICULES** | Interventions, immobilisations, garanties, devis HT / coût réel TTC |
+| `CR` | **ÉCHÉANCES ET CONTRÔLES** | CT, Mines, VGP, pollution, rappels |
+| `ES` | **ÉQUIPEMENTS SÉCURITÉ** | Extincteurs, trousses, gilets, dates de péremption |
+| `KM` | **RELEVÉS KM** | Historique kilométrique |
+| `CC` | **CARTES CARBURANT** | Cartes actives et affectations |
+| `CO` | **CONSOMMATIONS CARBURANT** | Pleins, litrages et montants |
+| `SN` | **SINISTRES VÉHICULES** | Constats, coûts et suivi |
+| `CF` | **CONFLITS OUTLOOK** | Chevauchements d'agendas véhicules |
+| `AG` | **AGENTS** *(alias COMPTEUR AGENTS)* | Référentiel des conducteurs |
+| `FR` | **FOURNISSEURS** *(alias PRESTATAIRES)* | Garages, centres de contrôle, prestataires |
+
+Tables techniques associées : `telemetrie_obd`, `pointage_depot` (CNIL), `alert_history`, `cnil_audit_log`, `app_settings`.
+
+---
+
+## Sécurité, RBAC et conformité CNIL
+
+* **Aucun secret en clair sur disque :** clés maîtres 256 bits, mots de passe PostgreSQL/SMTP et jetons OAuth sont stockés exclusivement dans le **Gestionnaire d'identifiants Windows (`keyring`)**.
+* **Chiffrement & hachage :** coffre local chiffré **AES-256-GCM**, mots de passe hachés en **Argon2id**.
+* **Contrôle d'accès (RBAC) vérifié côté Rust :**
+  * `Admin` (DSI) : accès complet, gestion des utilisateurs, des droits, des backends et de l'organisation.
+  * `FleetManager` (Gestionnaire de flotte) : création, modification, import et suppression métier.
+  * `Direction` : lecture seule sur le tableau de bord et destinataire des escalades critiques.
+  * `FieldAgent` (Agent terrain) : accès restreint.
+* **Protections Administration :** un administrateur ne peut ni se supprimer, ni se retirer son propre rôle, ni se désactiver ; le dernier administrateur actif est protégé.
+
+---
+
+## Mises à jour automatiques & signature
+
+Nexus Fleet intègre `tauri-plugin-updater` avec signature cryptographique **Minisign** via GitHub Releases (`latest.json`).
+
+* **Fonctionnement :** vérification silencieuse au démarrage et manuelle depuis **Administration → À propos & Mises à jour**. Avant toute installation en mode Local, le coffre `%APPDATA%/Nexus Fleet/nexusfleet.nxdb` est copié atomiquement vers `nexusfleet.nxdb.pre-update.bak` ; en cas d'échec de sauvegarde, la mise à jour est annulée.
+* **Workflow CI/CD :** `.github/workflows/release.yml` compile et publie automatiquement l'installeur `-setup.exe`, sa signature `.sig` et `latest.json` à chaque push de tag `v*`.
+
+### Initialiser la signature Minisign (une seule fois)
+
+```bash
+# 1) Générer la paire de clés Minisign
+npm run tauri signer generate -w ~/.tauri/nexusfleet.key
