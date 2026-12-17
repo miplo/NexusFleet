@@ -110,6 +110,58 @@ Nexus Fleet intègre `tauri-plugin-updater` avec signature cryptographique **Min
 
 ### Initialiser la signature Minisign (une seule fois)
 
-```bash
 # 1) Générer la paire de clés Minisign
 npm run tauri signer generate -w ~/.tauri/nexusfleet.key
+
+# 2) Copier la clé publique générée dans src-tauri/tauri.conf.json → plugins.updater.pubkey (en UTF-8 sans BOM).
+
+# 3) Déclarer les deux secrets dans GitHub → Settings → Secrets and variables → Actions :
+TAURI_SIGNING_PRIVATE_KEY : contenu complet de ~/.tauri/nexusfleet.key
+TAURI_SIGNING_PRIVATE_KEY_PASSWORD : mot de passe défini à la génération
+
+---
+
+## Développement & tests
+Prérequis : Node.js 20+, Rust stable, WebView2 (Windows).
+
+npm install
+
+# Lancement
+npm run dev          # Frontend seul (navigateur)
+npm run tauri dev    # Application desktop Tauri complète
+
+# Vérifications frontend
+npm run typecheck
+npm run lint
+npm test             # Vitest
+
+# Vérifications backend Rust
+cargo check --manifest-path src-tauri/Cargo.toml
+cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+cargo test --manifest-path src-tauri/Cargo.toml
+
+---
+
+## Structure du projet & identifiants
+
+# Identifiants techniques
+Nom / identifiant Tauri : Nexus Fleet / com.synir.nexusfleet
+
+# Paquets : nexus-fleet (package.json, src-tauri/Cargo.toml) · crate Rust nexus_fleet_lib
+
+# Coffre local : %APPDATA%/Nexus Fleet/nexusfleet.nxdb
+
+# Service keyring Windows : nexus-fleet
+
+# Base PostgreSQL par défaut : nexusfleet
+
+---
+
+## Arborescence principale :
+src/ — React 19, TypeScript strict, Tailwind CSS v4, i18next (src/locales/fr.json par défaut, en.json).
+
+src/components/ — écrans métier (VehicleSpecsPage, Administration, Workspace, CsvImportModal, BulkSelection, ModalDialog, InfoHelpButton, NotificationCenter, ProfilPage, ThemeSwitch, ToastBanner…).
+
+src/lib/ — csv.ts, references.ts, tableSort.ts, notifications.ts, updater.ts.
+
+src-tauri/src/ — lib.rs (commandes IPC), models.rs, security.rs, references.rs, store.rs (trait FleetDataStore), local_store.rs, postgres_store.rs, graph_lists_store.rs, entra.rs, et modules Bloc 3 (alerts_engine.rs, notifier.rs, obd_security.rs, bloc3.rs).
