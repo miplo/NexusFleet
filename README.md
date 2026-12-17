@@ -126,16 +126,16 @@ Prérequis : Node.js 20+, Rust stable, WebView2 (Windows).
 
 npm install
 
-# Lancement
+* Lancement
 npm run dev          # Frontend seul (navigateur)
 npm run tauri dev    # Application desktop Tauri complète
 
-# Vérifications frontend
+* Vérifications frontend
 npm run typecheck
 npm run lint
 npm test             # Vitest
 
-# Vérifications backend Rust
+* Vérifications backend Rust
 cargo check --manifest-path src-tauri/Cargo.toml
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml
@@ -144,16 +144,16 @@ cargo test --manifest-path src-tauri/Cargo.toml
 
 ## Structure du projet & identifiants
 
-# Identifiants techniques
+* Identifiants techniques
 Nom / identifiant Tauri : Nexus Fleet / com.synir.nexusfleet
 
-# Paquets : nexus-fleet (package.json, src-tauri/Cargo.toml) · crate Rust nexus_fleet_lib
+* Paquets : nexus-fleet (package.json, src-tauri/Cargo.toml) · crate Rust nexus_fleet_lib
 
-# Coffre local : %APPDATA%/Nexus Fleet/nexusfleet.nxdb
+* Coffre local : %APPDATA%/Nexus Fleet/nexusfleet.nxdb
 
-# Service keyring Windows : nexus-fleet
+* Service keyring Windows : nexus-fleet
 
-# Base PostgreSQL par défaut : nexusfleet
+* Base PostgreSQL par défaut : nexusfleet
 
 ---
 
