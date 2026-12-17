@@ -110,12 +110,12 @@ Nexus Fleet intègre `tauri-plugin-updater` avec signature cryptographique **Min
 
 ### Initialiser la signature Minisign (une seule fois)
 
-# 1) Générer la paire de clés Minisign
+* 1) Générer la paire de clés Minisign
 npm run tauri signer generate -w ~/.tauri/nexusfleet.key
 
-# 2) Copier la clé publique générée dans src-tauri/tauri.conf.json → plugins.updater.pubkey (en UTF-8 sans BOM).
+* 2) Copier la clé publique générée dans src-tauri/tauri.conf.json → plugins.updater.pubkey (en UTF-8 sans BOM).
 
-# 3) Déclarer les deux secrets dans GitHub → Settings → Secrets and variables → Actions :
+* 3) Déclarer les deux secrets dans GitHub → Settings → Secrets and variables → Actions :
 TAURI_SIGNING_PRIVATE_KEY : contenu complet de ~/.tauri/nexusfleet.key
 TAURI_SIGNING_PRIVATE_KEY_PASSWORD : mot de passe défini à la génération
 
