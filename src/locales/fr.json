@@ -251,12 +251,12 @@
     "chartCategory": "Répartition par catégorie",
     "chartSiteKm": "Kilométrage cumulé par site",
     "export": {
-      "csv": "CSV",
-      "xlsx": "Excel",
-      "pdf": "PDF"
+      "csv": "Exporter CSV",
+      "xlsx": "Exporter Excel",
+      "pdf": "Exporter PDF"
     },
     "fuel": {
-      "title": "Carburant"
+      "title": "Carburant & relevés"
     }
   },
   "fleet": {
