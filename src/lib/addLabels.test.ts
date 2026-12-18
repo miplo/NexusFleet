@@ -25,7 +25,7 @@ describe("libellés « + AJOUT … » (CDC V0.3.3)", () => {
     expect(ADD_LABELS_FR.compteur).toBe("+ AJOUT COMPTEUR");
     expect(ADD_LABELS_FR.specs).toBe("+ AJOUT VÉHICULE");
     expect(ADD_LABELS_FR.entretiens).toBe("+ AJOUT ENTRETIEN");
-    expect(ADD_LABELS_FR.fournisseurs).toBe("+ AJOUT FOURNISSEUR");
+    expect(ADD_LABELS_FR.fournisseurs).toBe("+ AJOUT PRESTATAIRE");
     expect(ADD_LABELS_FR.echeances).toBe("+ AJOUT CONTRÔLE");
     expect(ADD_LABELS_FR.equipementsSec).toBe("+ AJOUT ÉQUIPEMENT SÉCURITÉ");
     expect(ADD_LABELS_FR.relevesKm).toBe("+ AJOUT RELEVÉ KM");
@@ -47,7 +47,7 @@ describe("libellés « + AJOUT … » (CDC V0.3.3)", () => {
       expect(String(get(fr, "help", h) ?? "").length).toBeGreaterThan(1);
       expect(String(get(en, "help", h) ?? "").length).toBeGreaterThan(1);
     }
-    expect(String(get(fr, "nav", "compteur") ?? "")).toBe("Compteur véhicules");
+    expect(String(get(fr, "nav", "compteur") ?? "")).toBe("Compteurs de véhicules");
     expect(String(get(fr, "fleet", "specsTitle") ?? "")).toContain("Spécifications");
     expect(String(get(en, "fleet", "compteurTitle") ?? "")).toBeTruthy();
     for (const c of ["actions", "confirmDeleteTitle", "confirmDeleteBody", "confirmDeleteBtn", "saved", "deleted"] as const) {

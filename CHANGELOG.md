@@ -5,6 +5,13 @@
 - Traductions FR/EN complètes, kilométrage, onglet Prestataires et référentiels Agents configurables.
 - Version portée à `1.1.5` dans `package.json`, `src‑tauri/Cargo.toml`, `src‑tauri/tauri.conf.json`.
 
+## [1.1.6] - 2026-12-18
+### Nouveautés
+- Traductions FR/EN restantes (alertes, filtres, explorer, compteurs).
+- Renommage onglet FOURNISSEURS → PRESTATAIRES sur page Maintenance.
+- Audit automatique des clés `t("filters.*")` et `t("...")` manquantes.
+- Version portée à `1.1.6` dans `package.json`, `src‑tauri/Cargo.toml`, `src‑tauri/tauri.conf.json`.
+
 ---
 ## [1.1.4] - 2026-12-18
 ### Nouveautés
