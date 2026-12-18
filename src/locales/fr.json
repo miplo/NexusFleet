@@ -458,6 +458,41 @@
       "title": "Conflits Outlook",
       "body": "Gestion des conflits de calendrier ou de réservation détectés avec l'agenda Outlook.",
       "example": "Ex: conflit résolu en modifiant l'heure de la réunion"
+    },
+    "rbacRoles": {
+      "title": "Rôles et droits d'accès (RBAC)",
+      "body": "Définit le niveau d'autorisation de chaque utilisateur dans l'application (lecture, création, modification, suppression et accès à l'administration).",
+      "example": "Admin (tout accès), Gestionnaire de flotte (écriture métier), Lecteur (consultation seule)."
+    },
+    "kmReading": {
+      "title": "Relevé kilométrique",
+      "body": "Saisie périodique du kilométrage affiché au compteur du véhicule pour suivre l'usage réel et déclencher les échéances d'entretien.",
+      "example": "124 580 km relevés le 15/06/2026."
+    },
+    "availability": {
+      "title": "Taux de disponibilité",
+      "body": "Pourcentage de véhicules du parc actuellement opérationnels et non immobilisés pour panne, entretien ou sinistre.",
+      "example": "84,2 % signifie que 32 véhicules sur 38 sont disponibles."
+    },
+    "consumptionKpi": {
+      "title": "Consommation moyenne (L/100 km)",
+      "body": "Moyenne de carburant consommé pour 100 km parcourus, calculée à partir des pleins enregistrés et des relevés kilométriques.",
+      "example": "7,4 L/100 km sur les 12 derniers mois."
+    },
+    "compliance": {
+      "title": "Conformité réglementaire",
+      "body": "Indique si le véhicule est à jour de l'ensemble de ses contrôles obligatoires, entretiens et équipements de sécurité.",
+      "example": "19 conformes, 17 critiques (échéance dépassée)."
+    },
+    "escalationSteps": {
+      "title": "Paliers d'escalade des alertes",
+      "body": "Chaîne de notification progressive envoyée selon l'urgence d'une échéance dépassée ou imminente (gestionnaire, astreinte, DST, DGS).",
+      "example": "J-30 gestionnaire → J-7 astreinte → Jour J DST/DGS."
+    },
+    "tco": {
+      "title": "Coût total de possession (TCO)",
+      "body": "Cumul de l'ensemble des dépenses liées au véhicule sur sa durée d'utilisation : acquisition, carburant, entretiens, assurances et sinistres.",
+      "example": "28 450 € sur 5 ans (soit 474 €/mois)."
     }
   },
   "alerts": {
