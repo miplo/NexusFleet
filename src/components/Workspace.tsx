@@ -214,15 +214,18 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
     if (field.lookupList === "agents") { const s = agentById.get(id); return s ? String(s.agentNom ?? s.titre ?? id) : id; }
     return id;
   };
+  const localeOpts = (options: { id: string; label: string }[]) =>
+    options.slice().sort((a, b) => a.label.localeCompare(b.label, "fr", { sensitivity: "base" }));
+
   const lookupOptions = (field: FieldDef): { id: string; label: string }[] => {
     const list = field.lookupList as string | undefined;
-    if (list === "specsByImmat" || list === "specs") return [...specById.values()].map((s) => ({ id: String(s.id), label: specLabel(s) }));
-    if (list === "compteurByRef" || list === "compteur") return [...compteurById.values()].map((s) => {
+    if (list === "specsByImmat" || list === "specs") return localeOpts([...specById.values()].map((s) => ({ id: String(s.id), label: specLabel(s) })));
+    if (list === "compteurByRef" || list === "compteur") return localeOpts([...compteurById.values()].map((s) => {
       const spec = specById.get(String(s.vehiculeSpecId ?? ""));
       return { id: String(s.id), label: spec ? vehicleOptionLabel(spec) : vehicleOptionLabel(s) };
-    });
-    if (list === "fournisseurs") return [...fournisseurById.values()].map((s) => ({ id: String(s.id), label: String(s.nomFournis ?? s.titre ?? s.id) }));
-    if (list === "agents") return [...agentById.values()].map((s) => ({ id: String(s.id), label: String(s.agentNom ?? s.titre ?? s.id) }));
+    }));
+    if (list === "fournisseurs") return localeOpts([...fournisseurById.values()].map((s) => ({ id: String(s.id), label: String(s.nomFournis ?? s.titre ?? s.id) })));
+    if (list === "agents") return localeOpts([...agentById.values()].map((s) => ({ id: String(s.id), label: String(s.agentNom ?? s.titre ?? s.id) })));
     return [];
   };
 

@@ -16,6 +16,9 @@ export interface AppReferentials {
   services: string[];
   budgets: string[];
   typesCarburant: string[];
+  typesControle: string[];
+  statutsDossier: string[];
+  typesCarteCarburant: string[];
 }
 export type StatutDossierSinistre = "Ouvert" | "En cours" | "Clos";
 export type OrigineConflit = "Entretien programmé" | "Immobilisation / Panne" | "Prolongation garage";

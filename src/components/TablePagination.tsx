@@ -54,9 +54,9 @@ export default function TablePagination({
       <div className="flex items-center gap-1">
         <button type="button" className="rounded-lg border border-border px-2 py-1 disabled:opacity-40" disabled={firstDisabled} onClick={() => onPageChange(1)}>{t("pagination.first")}</button>
         <button type="button" className="rounded-lg border border-border px-2 py-1 disabled:opacity-40" disabled={firstDisabled} onClick={() => onPageChange(current - 1)}>{t("pagination.previous")}</button>
-        <span className="px-2 font-medium" role="status">{t("pagination.page", { page: current, pages })}</span>
         <button type="button" className="rounded-lg border border-border px-2 py-1 disabled:opacity-40" disabled={lastDisabled} onClick={() => onPageChange(current + 1)}>{t("pagination.next")}</button>
         <button type="button" className="rounded-lg border border-border px-2 py-1 disabled:opacity-40" disabled={lastDisabled} onClick={() => onPageChange(pages)}>{t("pagination.last")}</button>
+        <span className="px-2 font-medium" role="status">{t("pagination.page", { page: current, totalPages: pages })}</span>
       </div>
     </div>
   );

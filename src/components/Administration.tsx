@@ -85,13 +85,16 @@ function AboutUpdatesPanel({ ctx }: { ctx: StoreCtx }) {
 }
 
 type ReferentialKey = keyof AppReferentials;
-const REFERENTIAL_KEYS: ReferentialKey[] = ["sitesRattachement", "parkings", "services", "budgets", "typesCarburant"];
+const REFERENTIAL_KEYS: ReferentialKey[] = ["sitesRattachement", "parkings", "services", "budgets", "typesCarburant", "typesControle", "statutsDossier", "typesCarteCarburant"];
 const referentialText = (refs: AppReferentials): Record<ReferentialKey, string> => ({
   sitesRattachement: refs.sitesRattachement.join("\n"),
   parkings: refs.parkings.join("\n"),
   services: refs.services.join("\n"),
   budgets: refs.budgets.join("\n"),
   typesCarburant: refs.typesCarburant.join("\n"),
+  typesControle: refs.typesControle.join("\n"),
+  statutsDossier: refs.statutsDossier.join("\n"),
+  typesCarteCarburant: refs.typesCarteCarburant.join("\n"),
 });
 const referentialLines = (text: string): string[] => text.split(/\r?\n/).map((v) => v.trim()).filter(Boolean);
 
@@ -123,6 +126,9 @@ function ReferentialsPanel({ ctx }: { ctx: StoreCtx }) {
         services: referentialLines(drafts.services),
         budgets: referentialLines(drafts.budgets),
         typesCarburant: referentialLines(drafts.typesCarburant),
+        typesControle: referentialLines(drafts.typesControle),
+        statutsDossier: referentialLines(drafts.statutsDossier),
+        typesCarteCarburant: referentialLines(drafts.typesCarteCarburant),
       };
       const saved = await saveAppReferentials(ctx, next);
       setRefs(saved); setDrafts(referentialText(saved)); setNotice(t("referentials.saved"));

@@ -70,6 +70,9 @@ export const DEFAULT_APP_REFERENTIALS: AppReferentials = {
   services: [...SERVICES],
   budgets: [...BUDGETS],
   typesCarburant: [...TYPES_CARB],
+  typesControle: [...TYPES_CONTROLE],
+  statutsDossier: [...STATUTS_DOSSIER],
+  typesCarteCarburant: [...TYPES_CARB],
 };
 
 export function vehicleOptionLabel(row: Record<string, unknown>): string {
@@ -303,6 +306,9 @@ function applyReferentials(def: ListDef, refs: AppReferentials): ListDef {
     if (key === "parking") return refs.parkings;
     if (key === "service") return refs.services;
     if (key === "budget") return refs.budgets;
+    if (key === "typeControle") return refs.typesControle;
+    if (key === "statutDossier") return refs.statutsDossier;
+    if (key === "typeCarteCarburant") return refs.typesCarteCarburant;
     if (key === "typesCarb") return refs.typesCarburant;
     return null;
   };
@@ -311,7 +317,7 @@ function applyReferentials(def: ListDef, refs: AppReferentials): ListDef {
     fields: def.fields.map((f) => {
       const options = optionsFor(f.key);
       if (options === null) return f;
-      return { ...f, kind: f.key === "typesCarb" ? "multi" : "datalist", options };
+      return { ...f, kind: f.key === "typesCarb" ? "multi" : f.key === "typeControle" || f.key === "statutDossier" || f.key === "typeCarteCarburant" ? "datalist" : f.kind, options };
     }),
   };
 }

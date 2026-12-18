@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { parseMultiValue, type FieldDef, type ListDef } from "../lib/schemas";
 import type { Row } from "./CrudTable";
@@ -29,6 +29,20 @@ export function CrudForm({ def, initial, onCancel, onSave, busy, lookupOptions, 
   const [value, setValue] = useState<Row>(seeded);
   const [error, setError] = useState("");
   const set = (k: string, v: unknown) => { const next = { ...value, [k]: v }; setValue(next); onChange?.(next); };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Enter") return;
+      const target = e.target as HTMLElement;
+      const tagName = target.tagName.toLowerCase();
+      if (tagName === "textarea") return;
+      if (tagName === "select") return;
+      if (target.className && target.className.includes("btnGhost") && (target.textContent?.includes("Annuler") || target.textContent?.includes("Close") || target.textContent?.includes("Cancel"))) return;
+      const form = (e.target as HTMLElement)?.closest("form");
+      if (form) form.requestSubmit?.();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   return (
     <form
       onSubmit={(e) => {
