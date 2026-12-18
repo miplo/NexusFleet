@@ -18,6 +18,8 @@ export interface FilterOption {
   label: string;
 }
 export type DeadlineState = "overdue" | "soon" | "ok" | "none";
+export const DEFAULT_REFERENCE_SORT: SortState = { key: "reference", direction: "asc" };
+export const DEFAULT_COMPTEUR_SORT: SortState = { key: "refId", direction: "asc" };
 
 /** Cycle de tri d'une colonne : (rien) → asc → desc → (rien = ordre par défaut). */
 export function nextSortState(current: SortState | null, key: string): SortState | null {
@@ -123,9 +125,12 @@ export function distinctFilterOptions<T>(
   const map = new Map<string, string>();
   for (const r of rows) {
     const raw = (r as Record<string, unknown>)[key];
-    if (raw == null || String(raw).trim() === "") continue;
-    const v = String(raw);
-    if (!map.has(v)) map.set(v, labelOf ? labelOf(r) : v);
+    const values = Array.isArray(raw) ? raw : [raw];
+    for (const item of values) {
+      if (item == null || String(item).trim() === "") continue;
+      const v = String(item);
+      if (!map.has(v)) map.set(v, labelOf ? labelOf(r) : v);
+    }
   }
   return [...map.entries()]
     .map(([value, label]) => ({ value, label }))

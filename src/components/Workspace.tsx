@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { FleetListKey, UnifiedVehicle } from "../types/fleet";
-import { LIST_DEFS, listDef, type FieldDef } from "../lib/schemas";
-import { errMsg, fleetDelete, fleetDeleteBatch, fleetList, fleetSyncStatus, fleetUpsert, getOrgConfig, saveExportFile, unifiedVehicles, type StoreCtx } from "../types/fleet-adapter";
+import type { AppReferentials, FleetListKey, UnifiedVehicle } from "../types/fleet";
+import { DEFAULT_APP_REFERENTIALS, LIST_DEFS, listDef, vehicleOptionLabel, type FieldDef } from "../lib/schemas";
+import { errMsg, fleetDelete, fleetDeleteBatch, fleetList, fleetSyncStatus, fleetUpsert, getAppReferentials, getOrgConfig, saveExportFile, unifiedVehicles, type StoreCtx } from "../types/fleet-adapter";
 import { ADD_LABEL_KEYS } from "../lib/addLabels";
 import type { LookupProvider } from "../lib/tsv";
 import CrudTable, { type Row } from "./CrudTable";
@@ -22,13 +22,15 @@ import ProfilPage from "./ProfilPage";
 import ToastBanner from "./ToastBanner";
 import InfoHelpButton from "./InfoHelpButton";
 import { NavIcon } from "./NavIcons";
+import TablePagination, { loadPageSize, type PageSize } from "./TablePagination";
 import { btnAdd, loadOrg } from "./ui";
 import { bytesToBase64, toCsv, toPdf, toXlsx } from "../lib/exporters";
 import { bloc3GetSettings, bloc3ListAlerts, isAdminSession, roleCanWrite } from "../types/fleet-adapter";
 import { buildNotifications, isCriticalAlert, type FleetNotification } from "../lib/notifications";
 import type { AlertRecord } from "../types/fleet";
+import { computeDataIssues, type DataIssue } from "../lib/business";
 
-export type ViewKey = "dashboard" | "parc" | "compteur" | "entretiens" | "echeances" | "carburant" | "conflits" | "alertes" | "telemetrie" | "lom" | "referentiels" | "administration" | "profil";
+export type ViewKey = "dashboard" | "parc" | "compteur" | "entretiens" | "echeances" | "carburant" | "conflits" | "alertes" | "telemetrie" | "lom" | "referentiels" | "qualite" | "administration" | "profil";
 
 const NAV: { key: ViewKey; section: string }[] = [
   { key: "dashboard", section: "navFleet" },
@@ -42,10 +44,52 @@ const NAV: { key: ViewKey; section: string }[] = [
   { key: "telemetrie", section: "navTech" },
   { key: "lom", section: "navTech" },
   { key: "referentiels", section: "navManage" },
+  { key: "qualite", section: "navManage" },
 ];
 // V0.4.2 : état replié de la barre latérale mémorisé dans localStorage (valeur "1" = replié).
 const SIDEBAR_KEY = "nexus-fleet-sidebar-collapsed";
 const ALL_KEYS: FleetListKey[] = ["entretiens", "echeances", "relevesKm", "consommationsCarb", "cartesCarb", "sinistres", "equipementsSec", "conflitsOutlook", "agents", "fournisseurs", "compteur", "specs"];
+
+function DataQualityView({ issues, onEdit }: { issues: DataIssue[]; onEdit: (issue: DataIssue) => void }) {
+  const { t } = useTranslation();
+  const storageKey = "data-quality";
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<PageSize>(() => loadPageSize(storageKey));
+  const onPageSizeChange = useCallback((size: PageSize) => { setPageSize(size); setPage(1); }, []);
+  const pageRows = issues.slice((page - 1) * pageSize, page * pageSize);
+  return (
+    <section className="space-y-4">
+      <div>
+        <h2 className="text-lg font-semibold">{t("quality.title")}</h2>
+        <p className="text-sm text-muted">{t("quality.hint", { count: issues.length })}</p>
+      </div>
+      <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow">
+        <table className="w-full text-left text-sm">
+          <thead><tr className="border-b border-border text-muted">
+            <th className="px-3 py-2">{t("fleet.reference")}</th>
+            <th className="px-3 py-2">{t("quality.name")}</th>
+            <th className="px-3 py-2">{t("quality.missing")}</th>
+            <th className="px-3 py-2 text-right">{t("common.actions")}</th>
+          </tr></thead>
+          <tbody>
+            {pageRows.map((issue) => (
+              <tr key={issue.id} className="border-t border-border hover:bg-surface">
+                <td className="px-3 py-2 font-medium">{issue.reference || "—"}</td>
+                <td className="px-3 py-2">{issue.name}</td>
+                <td className="px-3 py-2">{issue.missing.map((key) => t(`quality.field.${key}`, key)).join(", ")}</td>
+                <td className="whitespace-nowrap px-3 py-2 text-right">
+                  <button type="button" className="rounded-lg border border-border px-3 py-1.5 text-sm hover:bg-surface" onClick={() => onEdit(issue)}>{t("quality.fill")}</button>
+                </td>
+              </tr>
+            ))}
+            {issues.length === 0 && <tr><td colSpan={4} className="px-3 py-6 text-center text-muted">{t("quality.complete")}</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      <TablePagination storageKey={storageKey} total={issues.length} page={page} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={onPageSizeChange} />
+    </section>
+  );
+}
 
 export default function Workspace({ ctx, onNotifications, onNavigateRequest, onProfileSaved, refreshNonce }: {
   ctx: StoreCtx;
@@ -55,6 +99,7 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
   refreshNonce?: number;
 }) {
   const { t } = useTranslation();
+  const navLabel = (key: ViewKey) => key === "qualite" ? t("quality.nav") : t(`nav.${key}`);
   const [view, setView] = useState<ViewKey>("dashboard");
   // V0.4.2 : menu latéral repliable — état restauré au montage, mémorisé à chaque bascule.
   const [collapsed, setCollapsed] = useState<boolean>(() => {
@@ -70,6 +115,7 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
   const tab = tabs[view] ?? "agents";
   const [vehicles, setVehicles] = useState<UnifiedVehicle[]>([]);
   const [docs, setDocs] = useState<Record<string, Row[]>>({});
+  const [refs, setRefs] = useState<AppReferentials>(DEFAULT_APP_REFERENTIALS);
   const [importList, setImportList] = useState<FleetListKey | null>(null);
   const [specsEdit, setSpecsEdit] = useState<Row | null>(null);
   const [specsCreate, setSpecsCreate] = useState(false);
@@ -117,19 +163,15 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
         localStorage.setItem("nexus-fleet-org", JSON.stringify({ ...cur, referencePrefix: c.referencePrefix, referenceDigits: c.referenceDigits }));
       } catch { /* stockage indisponible */ }
     }).catch(() => undefined);
+    getAppReferentials(ctx).then((c) => {
+      if (!cancelled) setRefs(c);
+    }).catch(() => undefined);
     return () => { cancelled = true; };
   }, [ctx]);
 
+  const appDef = (key: FleetListKey) => listDef(key, refs);
   const specById = useMemo(() => new Map((docs.specs ?? []).map((s) => [String(s.id), s])), [docs.specs]);
-  // Libellé véhicule « Référence — Titre (Immat.) » (V0.3.7, modale Compteur + tableaux).
-  const specLabel = (s: Row): string => {
-    const ref = String(s.reference ?? "").trim();
-    const titre = String(s.titre ?? "").trim();
-    const immat = String(s.immat ?? "").trim();
-    if (ref && titre && immat) return `${ref} — ${titre} (${immat})`;
-    if (ref && titre) return `${ref} — ${titre}`;
-    return ref || titre || immat || String(s.id ?? "—");
-  };
+  const specLabel = (s: Row): string => vehicleOptionLabel(s);
   const fournisseurById = useMemo(() => new Map((docs.fournisseurs ?? []).map((s) => [String(s.id), s])), [docs.fournisseurs]);
   const agentById = useMemo(() => new Map((docs.agents ?? []).map((s) => [String(s.id), s])), [docs.agents]);
   const compteurById = useMemo(() => new Map((docs.compteur ?? []).map((s) => [String(s.id), s])), [docs.compteur]);
@@ -162,7 +204,12 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
     if (value == null || value === "") return "—";
     const id = String(value);
     if (field.lookupList === "specsByImmat" || field.lookupList === "specs") { const s = specById.get(id); return s ? specLabel(s) : id; }
-    if (field.lookupList === "compteurByRef" || field.lookupList === "compteur") { const s = compteurById.get(id); return s ? String(s.refId ?? s.id) : id; }
+    if (field.lookupList === "compteurByRef" || field.lookupList === "compteur") {
+      const s = compteurById.get(id);
+      if (!s) return id;
+      const spec = specById.get(String(s.vehiculeSpecId ?? ""));
+      return spec ? vehicleOptionLabel(spec) : vehicleOptionLabel(s);
+    }
     if (field.lookupList === "fournisseurs") { const s = fournisseurById.get(id); return s ? String(s.nomFournis ?? s.titre ?? id) : id; }
     if (field.lookupList === "agents") { const s = agentById.get(id); return s ? String(s.agentNom ?? s.titre ?? id) : id; }
     return id;
@@ -170,10 +217,23 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
   const lookupOptions = (field: FieldDef): { id: string; label: string }[] => {
     const list = field.lookupList as string | undefined;
     if (list === "specsByImmat" || list === "specs") return [...specById.values()].map((s) => ({ id: String(s.id), label: specLabel(s) }));
-    if (list === "compteurByRef" || list === "compteur") return [...compteurById.values()].map((s) => ({ id: String(s.id), label: String(s.refId ?? s.id) }));
+    if (list === "compteurByRef" || list === "compteur") return [...compteurById.values()].map((s) => {
+      const spec = specById.get(String(s.vehiculeSpecId ?? ""));
+      return { id: String(s.id), label: spec ? vehicleOptionLabel(spec) : vehicleOptionLabel(s) };
+    });
     if (list === "fournisseurs") return [...fournisseurById.values()].map((s) => ({ id: String(s.id), label: String(s.nomFournis ?? s.titre ?? s.id) }));
     if (list === "agents") return [...agentById.values()].map((s) => ({ id: String(s.id), label: String(s.agentNom ?? s.titre ?? s.id) }));
     return [];
+  };
+
+  const compteurVehicleLabel = (row: Row) => {
+    const spec = specById.get(String(row.vehiculeSpecId ?? ""));
+    return spec ? vehicleOptionLabel(spec) : vehicleOptionLabel(row);
+  };
+  const issues = useMemo(() => computeDataIssues(vehicles), [vehicles]);
+  const openIssue = (issue: DataIssue) => {
+    if (issue.listKey === "specs") setSpecsEdit(issue.row);
+    else setCompteurEdit(issue.row);
   };
 
   const exportKind = async (kind: "csv" | "xlsx" | "pdf") => {
@@ -240,7 +300,7 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
   const renderList = (key: FleetListKey) => (
     <div className="space-y-3">
       {listToolbar(key)}
-      <CrudTable ctx={ctx} def={listDef(key)} lookupLabel={lookupLabel} lookupOptions={lookupOptions} onChanged={changed} externalAdd />
+      <CrudTable ctx={ctx} def={appDef(key)} lookupLabel={lookupLabel} lookupOptions={lookupOptions} onChanged={changed} externalAdd />
     </div>
   );
 
@@ -254,7 +314,7 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
     <div className="mb-4 flex flex-wrap items-center gap-2">
       {keys.map((k) => (
         <button key={k} onClick={() => setTabs((p) => ({ ...p, [view]: k }))} className={`rounded-lg px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:ring-accent ${active === k ? "bg-accent text-white hover:bg-accent-dark" : "border border-border bg-card"}`}>
-          {listDef(k).title}
+          {appDef(k).title}
         </button>
       ))}
       {TAB_HELP[active] && <InfoHelpButton helpKey={TAB_HELP[active]} />}
@@ -327,12 +387,12 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
                 <button
                   key={n.key}
                   onClick={() => setView(n.key)}
-                  title={collapsed ? t(`nav.${n.key}`) : undefined}
-                  aria-label={collapsed ? t(`nav.${n.key}`) : undefined}
+                  title={collapsed ? navLabel(n.key) : undefined}
+                  aria-label={collapsed ? navLabel(n.key) : undefined}
                   className={`relative mt-1 flex w-full items-center rounded-lg border-l-4 text-sm text-white focus-visible:ring-2 focus-visible:ring-white ${collapsed ? "justify-center px-2 py-2" : "gap-2 px-3 py-2 text-left"} ${view === n.key ? "border-white bg-slate-900/25 font-semibold" : "border-transparent hover:bg-white/20"}`}
                 >
                   <NavIcon name={n.key} />
-                  {!collapsed && <span className="truncate">{t(`nav.${n.key}`)}</span>}
+                  {!collapsed && <span className="truncate">{navLabel(n.key)}</span>}
                   {n.key === "conflits" && openConflicts > 0 && (
                     collapsed ? (
                       <span className="absolute right-1 top-1 rounded-full bg-red-500 px-1.5 py-px text-[10px] font-bold leading-tight text-white">{openConflicts}</span>
@@ -393,21 +453,21 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
         )}
         {renderView()}
         {importList && (
-          <CsvImportModal ctx={ctx} listKey={importList} lookups={lookups} existingRefs={refsOf(importList)} onClose={() => setImportList(null)} onDone={changed} />
+          <CsvImportModal ctx={ctx} listKey={importList} refs={refs} lookups={lookups} existingRefs={refsOf(importList)} onClose={() => setImportList(null)} onDone={changed} />
         )}
         {(specsCreate || specsEdit) && (
-          <VehicleSpecsModal ctx={ctx} specs={specsEdit} lookupOptions={lookupOptions} existingRefs={refsOf("specs")}
+          <VehicleSpecsModal ctx={ctx} specs={specsEdit} refs={refs} lookupOptions={lookupOptions} existingRefs={refsOf("specs")}
             onClose={() => { setSpecsCreate(false); setSpecsEdit(null); }} onSaved={saved} />
         )}
         {(compteurCreate || compteurEdit) && (
-          <CompteurModal ctx={ctx} compteur={compteurEdit} lookupOptions={lookupOptions} existingRefs={refsOf("compteur")}
+          <CompteurModal ctx={ctx} compteur={compteurEdit} refs={refs} lookupOptions={lookupOptions} existingRefs={refsOf("compteur")}
             onClose={() => { setCompteurCreate(false); setCompteurEdit(null); }} onSaved={saved} />
         )}
         {genericCreate && (
-          <ModalDialog wide onClose={() => setGenericCreate(null)} title={`${t(ADD_LABEL_KEYS[genericCreate])} — ${listDef(genericCreate).title}`}>
+          <ModalDialog wide onClose={() => setGenericCreate(null)} title={`${t(ADD_LABEL_KEYS[genericCreate])} — ${appDef(genericCreate).title}`}>
             <CrudForm
               embedded
-              def={listDef(genericCreate)}
+              def={appDef(genericCreate)}
               initial={{}}
               lookupOptions={lookupOptions}
               existingRefs={refsOf(genericCreate)}
@@ -463,6 +523,8 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
       return (
         <CompteurPage
           rows={docs.compteur ?? []}
+          refs={refs}
+          vehicleLabel={compteurVehicleLabel}
           canWrite={canWriteFor("compteur")}
           onAdd={() => setCompteurCreate(true)}
           onImport={() => setImportList("compteur")}
@@ -483,6 +545,7 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
     if (view === "telemetrie") return <TelemetryView ctx={ctx} vehicles={vehicles} records={[]} />;
     if (view === "lom") return <RenewalLom vehicles={vehicles} releves={docs.relevesKm ?? []} />;
     if (view === "referentiels") return <>{tabsFor(["agents", "fournisseurs"], tab)}{renderList(tab === "agents" || tab === "fournisseurs" ? tab : "agents")}</>;
+    if (view === "qualite") return <DataQualityView issues={issues} onEdit={openIssue} />;
     // V0.4.2 : « organisation » (ancien lien sidebar) reste reconnue en rétro-compatibilité et ouvre Administration sur l'onglet Organisation & Identité.
     if ((view as string) === "organisation") return isAdminSession(ctx) ? <Administration ctx={ctx} initialTab="organisation" /> : <p className="text-sm text-muted">{t("admin.adminRequired")}</p>;
     if (view === "administration") return isAdminSession(ctx) ? <Administration ctx={ctx} /> : <p className="text-sm text-muted">{t("admin.adminRequired")}</p>;

@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { AuthSession, ConnectionProfile, Role } from "../lib/api";
-import type { AlertRecord, CnilAuditEntry, CycleResult, EmailPreview, EscalationSettings, FleetListKey, ListSyncStatus, UnifiedVehicle } from "./fleet";
+import type { AlertRecord, AppReferentials, CnilAuditEntry, CycleResult, EmailPreview, EscalationSettings, FleetListKey, ListSyncStatus, UnifiedVehicle } from "./fleet";
 export type { ListSyncStatus, UnifiedVehicle };
 export const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -56,6 +56,18 @@ export function getOrgConfig(ctx: StoreCtx): Promise<OrgConfig> {
 }
 export function saveOrgConfig(ctx: StoreCtx, config: OrgConfig): Promise<OrgConfig> {
   return invoke<OrgConfig>("save_org_config_cmd", {
+    mode: ctx.mode, profile: ctx.profile,
+    actorId: ctx.session?.userId ?? null, actorRole: normalizeRole(ctx.session?.role) ?? ctx.session?.role ?? null,
+    config,
+  });
+}
+
+export function getAppReferentials(ctx: StoreCtx): Promise<AppReferentials> {
+  return invoke<AppReferentials>("get_app_referentials_cmd", { mode: ctx.mode, profile: ctx.profile });
+}
+
+export function saveAppReferentials(ctx: StoreCtx, config: AppReferentials): Promise<AppReferentials> {
+  return invoke<AppReferentials>("save_app_referentials_cmd", {
     mode: ctx.mode, profile: ctx.profile,
     actorId: ctx.session?.userId ?? null, actorRole: normalizeRole(ctx.session?.role) ?? ctx.session?.role ?? null,
     config,

@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.1.3] - 2026-12-18
+### Nouveautés
+- Référentiels Administration (onglet « Référentiels ») : éditable en UI, persistance via `saveAppReferentials`, préservation des valeurs existantes même supprimées de la liste.
+- Menus Véhicule normalisés : format `nom (immatriculation) — référence`, tri alphabétique par défaut.
+- Carburants multi‑valeurs : sélection multiple de carburants dans le formulaire et dans l’import CSV (`["Diesel","Essence"]`).
+- Pagination globale et tri par défaut `Référence` ascendant sur tous les tableaux (`CrudTable`, `VehicleSpecsPage`, `CompteurPage`, `Administration`, `AlertsView`, `DataExplorer`, `ExtraViews`).
+- Diagnostic INCOMPLET : encart sur le Tableau de bord ouvrant la vue récapitulative `DataQualityView` avec liste des champs manquants et bouton « Renseigner ».
+- Clés i18n ajoutées : `pagination.*`, `referentials.*`, `quality.*`, `quality.field.*`, `filters.parking`, `csvImport.multiHint`, `dashboard.blue` → `INCOMPLET`, `nav.qualite` (via `navLabel`).
+- Administration : nouvel onglet « Référentiels » avec textes éditables et sauvegarde `saveAppReferentials`.
+- Version : passage de `1.1.2` à `1.1.3` dans `package.json`, `src‑tauri/Cargo.toml`, `src‑tauri/tauri.conf.json`.
+
+---
 ## [1.1.1] - 2026-12-15
 
 ### Ajouté / Modifié (références immuables, import CSV fichier, suppression multiple)

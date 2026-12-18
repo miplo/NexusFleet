@@ -7,6 +7,7 @@ import { FilterSelect, SortableColumnHeader, type SortState } from "./Sortable";
 import ModalDialog from "./ModalDialog";
 import { btnGhost, btnPrimary } from "./ui";
 import InfoHelpButton from "./InfoHelpButton";
+import TablePagination, { loadPageSize, type PageSize } from "./TablePagination";
 
 const LEVELS = ["J-60", "J-30", "J-15", "J-7", "JourJ"];
 const LEVEL_RANK: Record<string, number> = { "J-60": 0, "J-30": 1, "J-15": 2, "J-7": 3, JourJ: 4 };
@@ -38,6 +39,9 @@ export default function AlertsView({ ctx, onChanged, onNotify }: {
   const [statusFilter, setStatusFilter] = useState("");
   const [serviceFilter, setServiceFilter] = useState("");
   const [sort, setSort] = useState<SortState | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<PageSize>(() => loadPageSize("alerts"));
+  const onPageSizeChange = useCallback((size: PageSize) => { setPageSize(size); setPage(1); }, []);
   const onSort = (key: string) => setSort((cur) => nextSortState(cur, key));
   const [ackTarget, setAckTarget] = useState<AlertRecord | null>(null);
   const [justification, setJustification] = useState("");
@@ -63,6 +67,8 @@ export default function AlertsView({ ctx, onChanged, onNotify }: {
     }).map((a) => ({ ...a, levelRank: LEVEL_RANK[a.level] ?? -1 }));
     return sortRows(filtered, (r, k) => r[k as keyof Row], sort);
   }, [alerts, search, levelFilter, kindFilter, statusFilter, serviceFilter, sort]);
+  const pageRows = rows.slice((page - 1) * pageSize, page * pageSize);
+  useEffect(() => { setPage(1); }, [search, levelFilter, kindFilter, statusFilter, serviceFilter, sort]);
 
   const runCycle = async () => {
     setBusy(true); setError("");
@@ -135,7 +141,7 @@ export default function AlertsView({ ctx, onChanged, onNotify }: {
               <th className="px-3 py-2 text-right">{t("common.actions")}</th>
             </tr></thead>
             <tbody>
-              {rows.map((a) => (
+              {pageRows.map((a) => (
                 <tr key={a.id} className="border-t border-border hover:bg-surface">
                   <td className="px-3 py-2"><span className={`rounded-full px-2.5 py-1 text-xs font-bold ${LEVEL_BADGE[a.level] ?? LEVEL_BADGE["J-60"]}`}>{t(`alerts.level${a.level}`)}</span></td>
                   <td className="px-3 py-2 font-medium" title={a.message}>{a.vehicleLabel}{a.immat ? <span className="text-muted"> · {a.immat}</span> : null}</td>
@@ -158,6 +164,7 @@ export default function AlertsView({ ctx, onChanged, onNotify }: {
           </table>
         </div>
       )}
+      <TablePagination storageKey="alerts" total={rows.length} page={page} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={onPageSizeChange} />
       <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted">{t("alerts.routingHint")}<InfoHelpButton helpKey="mailSettings" /></p>
 
       {ackTarget && (

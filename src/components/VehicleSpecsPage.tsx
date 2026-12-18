@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { UnifiedVehicle } from "../types/fleet";
 import { CATEGORIES, ENERGIES, STATUTS_VEHICULE, TYPES_VEHICULE } from "../lib/schemas";
 import type { Row } from "./CrudTable";
 import { btnAdd, btnGhost, dot, selectedRowClass, strVal } from "./ui";
 import { vehicleColor } from "../lib/business";
-import { distinctFilterOptions, mergeFilterOptions } from "../lib/tableSort";
+import { DEFAULT_REFERENCE_SORT, distinctFilterOptions, mergeFilterOptions } from "../lib/tableSort";
+import TablePagination, { loadPageSize, type PageSize } from "./TablePagination";
 import { FilterSelect, SortableColumnHeader, sortByKey, type SortState } from "./Sortable";
 import { nextSortState } from "../lib/tableSort";
 import SpecsDetail from "./SpecsDetail";
@@ -28,8 +29,12 @@ export default function VehicleSpecsPage({ vehicles, specs, canWrite, onAdd, onI
   const [typeVeh, setTypeVeh] = useState("");
   const [statut, setStatut] = useState("");
   const [brand, setBrand] = useState("");
-  const [sort, setSort] = useState<SortState | null>(null);
+  const [sort, setSort] = useState<SortState | null>({ ...DEFAULT_REFERENCE_SORT });
   const onSort = (key: string) => setSort((cur) => nextSortState(cur, key));
+  const storageKey = "vehicle-specs";
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<PageSize>(() => loadPageSize(storageKey));
+  const onPageSizeChange = useCallback((size: PageSize) => { setPageSize(size); setPage(1); }, []);
   const [selected, setSelected] = useState<Row | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkOpen, setBulkOpen] = useState(false);
@@ -43,10 +48,12 @@ export default function VehicleSpecsPage({ vehicles, specs, canWrite, onAdd, onI
     );
     return sortByKey(rows, sort, i18n.language);
   }, [specs, cat, energy, typeVeh, statut, brand, q, sort, i18n.language]);
+  const pageRows = useMemo(() => filtered.slice((page - 1) * pageSize, page * pageSize), [filtered, page, pageSize]);
+  useEffect(() => { setPage(1); }, [cat, energy, typeVeh, statut, brand, search, sort]);
   const hasActiveFilter = search.trim() !== "" || cat !== "" || energy !== "" || typeVeh !== "" || statut !== "" || brand !== "";
   const resetFilters = () => { setSearch(""); setCat(""); setEnergy(""); setTypeVeh(""); setStatut(""); setBrand(""); };
   // V1.1.1 — sélection multiple (réinitialisée à chaque changement de vue/filtre).
-  const visibleIds = filtered.map((r) => String(r.id ?? ""));
+  const visibleIds = pageRows.map((r) => String(r.id ?? ""));
   const allSel = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
   const someSel = visibleIds.some((id) => selectedIds.has(id));
   const toggleAll = (checked: boolean) => setSelectedIds((p) => { const n = new Set(p); for (const id of visibleIds) { if (checked) n.add(id); else n.delete(id); } return n; });
@@ -77,8 +84,9 @@ export default function VehicleSpecsPage({ vehicles, specs, canWrite, onAdd, onI
       </div>
       {canWrite && <BulkDeleteBar count={selectedIds.size} onClear={() => setSelectedIds(new Set())} onDelete={() => setBulkOpen(true)} />}
       {bulkOpen && <BulkDeleteConfirmModal labels={specs.filter((r) => selectedIds.has(String(r.id ?? ""))).map(rowLabel)} onCancel={() => setBulkOpen(false)} onConfirm={() => { setBulkOpen(false); setSelectedIds(new Set()); onBulkDelete?.(specs.filter((r) => selectedIds.has(String(r.id ?? "")))); }} />}
-      <SpecsTable rows={filtered} byId={byId} canWrite={canWrite} onEdit={onEdit} onDelete={onDelete} onSelect={setSelected} sort={sort} onSort={onSort}
+      <SpecsTable rows={pageRows} byId={byId} canWrite={canWrite} onEdit={onEdit} onDelete={onDelete} onSelect={setSelected} sort={sort} onSort={onSort}
         selectedIds={selectedIds} allSelected={allSel} someSelected={someSel} onToggleAll={toggleAll} onToggleOne={toggleOne} />
+      <TablePagination storageKey={storageKey} total={filtered.length} page={page} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={onPageSizeChange} />
       {selected && <SpecsDetail row={selected} onClose={() => setSelected(null)} />}
     </section>
   );

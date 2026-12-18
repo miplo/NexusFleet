@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { FleetListKey } from "../types/fleet";
 import type { FieldDef, ListDef } from "../lib/schemas";
@@ -11,7 +11,8 @@ import ModalDialog from "./ModalDialog";
 import { DeleteConfirmModal } from "./DeleteConfirmModal";
 import { btnAdd, btnGhost, rowLabel, selectedRowClass, strVal } from "./ui";
 import { FilterSelect, SortableColumnHeader, type SortState } from "./Sortable";
-import { deadlineState, distinctFilterOptions, mergeFilterOptions, nextSortState, sortRows } from "../lib/tableSort";
+import { DEFAULT_REFERENCE_SORT, deadlineState, distinctFilterOptions, mergeFilterOptions, nextSortState, sortRows } from "../lib/tableSort";
+import TablePagination, { loadPageSize, type PageSize } from "./TablePagination";
 
 export type Row = Record<string, unknown>;
 export type LookupResolver = (field: FieldDef, value: unknown) => string;
@@ -37,10 +38,13 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  // V0.3.9 — tri chevrons + filtres enrichis en tête de tableau.
-  const [sort, setSort] = useState<SortState | null>(null);
+  const [sort, setSort] = useState<SortState | null>({ ...DEFAULT_REFERENCE_SORT });
   const [filters, setFilters] = useState<Record<string, string>>({});
+  const storageKey = `crud-${def.key}`;
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<PageSize>(() => loadPageSize(`crud-${def.key}`));
   const onSort = (key: string) => setSort((cur) => nextSortState(cur, key));
+  const onPageSizeChange = useCallback((size: PageSize) => { setPageSize(size); setPage(1); }, []);
   const [editing, setEditing] = useState<Row | null>(null);
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -60,8 +64,9 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
     } catch (e) { setError(errMsg(e)); } finally { setLoading(false); }
   };
   useEffect(() => { void load(); }, [def.key]); // eslint-disable-line react-hooks/exhaustive-deps
-  // V1.1.1 — la sélection est réinitialisée à chaque changement de liste/vue.
   useEffect(() => { setSelectedIds(new Set()); setBulkConfirmOpen(false); }, [def.key]);
+  useEffect(() => { setPageSize(loadPageSize(storageKey)); setPage(1); }, [storageKey]);
+  useEffect(() => { setPage(1); }, [search, filters, sort, def.key]);
 
   // V0.3.9 — affichage d'une cellule (lookup résolu, entier booléen toléré).
   const cellText = (r: Row, f: FieldDef): string => {
@@ -172,6 +177,8 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
           if ((r[key] === true) !== want) return false;
         } else if (key === "prestataireId") {
           if (String(r[key] ?? "") !== val) return false;
+        } else if (Array.isArray(r[key])) {
+          if (!r[key].some((v) => String(v) === val)) return false;
         } else if (String(r[key] ?? "") !== val) return false;
       }
       return true;
@@ -186,6 +193,8 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, search, filters, def.fields, sort, i18n.language]);
 
+  const pageRows = useMemo(() => visible.slice((page - 1) * pageSize, page * pageSize), [visible, page, pageSize]);
+
   const save = async (value: Row) => {
     setBusy(true);
     try {
@@ -199,7 +208,7 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
   const toggleSelect = (id: string, checked: boolean) => {
     setSelectedIds((prev) => { const next = new Set(prev); if (checked) next.add(id); else next.delete(id); return next; });
   };
-  const visibleIds = visible.map((r) => String(r.id ?? ""));
+  const visibleIds = pageRows.map((r) => String(r.id ?? ""));
   const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
   const someVisibleSelected = visibleIds.some((id) => selectedIds.has(id));
   const toggleSelectAll = (checked: boolean) => {
@@ -286,7 +295,7 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
               </tr>
             </thead>
             <tbody>
-              {visible.map((r, i) => (
+              {pageRows.map((r, i) => (
                 <tr key={String(r.id ?? i)} className={`border-t border-border hover:bg-surface ${selectedRowClass(selectedIds.has(String(r.id ?? "")))}`}>
                   <td className="w-10 px-3 py-2"><RowCheckbox checked={selectedIds.has(String(r.id ?? ""))} label={rowLabel(r)} onChange={(v) => toggleSelect(String(r.id ?? ""), v)} /></td>
                   {def.fields.slice(0, 8).map((f) => (
@@ -306,6 +315,7 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
           </table>
         </div>
       )}
+      <TablePagination storageKey={storageKey} total={visible.length} page={page} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={onPageSizeChange} />
       {canWrite && !externalAdd && (
         <div>
           <button className={btnAdd} disabled={!canWrite} onClick={() => setCreating(true)}>{t(ADD_LABEL_KEYS[def.key as FleetListKey])}</button>

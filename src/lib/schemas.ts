@@ -1,11 +1,11 @@
 import type {
-  Budget, CategorieVehicule, Energie, GenreVehicule, FleetListKey,
+  AppReferentials, Budget, CategorieVehicule, Energie, GenreVehicule, FleetListKey,
   ModeAcquisition, OrigineConflit, Service, SourceReleve,
   StatutConflit, StatutDossierSinistre, StatutVehicule,
-  TypeControle, TypeIntervention, TypeVehicule, TypesCarb,
+  TypeControle, TypeIntervention, TypeVehicule,
 } from "../types/fleet";
 
-export type FieldKind = "text" | "date" | "datetime" | "number" | "money" | "bool" | "select" | "lookup" | "textarea" | "datalist" | "reference";
+export type FieldKind = "text" | "date" | "datetime" | "number" | "money" | "bool" | "select" | "lookup" | "textarea" | "datalist" | "multi" | "reference";
 export interface FieldDef {
   key: string;
   label: string;
@@ -37,13 +37,48 @@ export const MODES_ACQUISITION: ModeAcquisition[] = ["Achat comptant", "Leasing"
 export const TYPES_INTERVENTION: TypeIntervention[] = ["Préventif", "Curatif"];
 export const TYPES_CONTROLE: TypeControle[] = ["CT", "Mines", "VGP", "Hayon", "Tachygraphe"];
 export const SOURCES_RELEVE: SourceReleve[] = ["Manuelle", "Réservation", "Entretien", "Carburant"];
-export const TYPES_CARB: TypesCarb[] = ["Essence", "Gasoil", "GNR", "GPL"];
+export const TYPES_CARB: string[] = ["Essence", "Gasoil", "GNR", "GPL"];
 export const STATUTS_DOSSIER: StatutDossierSinistre[] = ["Ouvert", "En cours", "Clos"];
 export const ORIGINES_CONFLIT: OrigineConflit[] = ["Entretien programmé", "Immobilisation / Panne", "Prolongation garage"];
 export const STATUTS_CONFLIT: StatutConflit[] = ["À traiter", "Agent notifié", "Résolu"];
 
 const F = (key: string, label: string, kind: FieldKind, aliases: string[], extra?: Partial<FieldDef>): FieldDef =>
   ({ key, label, kind, aliases, ...extra });
+
+function normalizeValues(values: string[]): string[] {
+  const out: string[] = [];
+  for (const raw of values) {
+    const v = String(raw ?? "").trim();
+    if (!v || out.some((e) => e.toLowerCase() === v.toLowerCase())) continue;
+    out.push(v);
+  }
+  return out;
+}
+
+export function parseMultiValue(value: unknown): string[] {
+  if (Array.isArray(value)) return normalizeValues(value.flatMap((v) => parseMultiValue(v)));
+  if (value == null) return [];
+  let s = String(value).trim();
+  if (!s) return [];
+  if (s.startsWith("[") && s.endsWith("]")) s = s.slice(1, -1);
+  return normalizeValues(s.split(/[|;,]/).map((v) => v.trim().replace(/^["']|["']$/g, "").trim()).filter(Boolean));
+}
+
+export const DEFAULT_APP_REFERENTIALS: AppReferentials = {
+  sitesRattachement: [],
+  parkings: [],
+  services: [...SERVICES],
+  budgets: [...BUDGETS],
+  typesCarburant: [...TYPES_CARB],
+};
+
+export function vehicleOptionLabel(row: Record<string, unknown>): string {
+  const name = String(row.titre ?? "").trim() || [row.marque, row.version].map((v) => String(v ?? "").trim()).filter(Boolean).join(" ");
+  const immat = String(row.immat ?? "").trim();
+  const ref = String(row.reference ?? row.refId ?? "").trim();
+  const label = name && immat ? `${name} (${immat})` : name || immat;
+  return [label, ref].filter(Boolean).join(" — ") || String(row.id ?? "—");
+}
 
 export const LIST_DEFS: ListDef[] = [
   {
@@ -164,7 +199,7 @@ export const LIST_DEFS: ListDef[] = [
       F("dateValidite", "Date de validité", "date", ["DateValidite", "Date de validité", "Validité"]),
       F("commentaires", "Commentaires", "textarea", ["Commentaires", "Commentaire"]),
       F("code", "Code", "text", ["Code"]),
-      F("typesCarb", "Type de carburant", "select", ["TypesCarb", "Type de carburant", "Carburant"], { options: TYPES_CARB }),
+      F("typesCarb", "Types de carburant (multi)", "multi", ["TypesCarb", "Type de carburant", "Carburant", "Carburants"], { options: TYPES_CARB }),
     ],
     requiredFields: ["refCarte"],
   },
@@ -262,6 +297,28 @@ export const LIST_DEFS: ListDef[] = [
   },
 ];
 
-export const listDef = (key: FleetListKey): ListDef => LIST_DEFS.find((l) => l.key === key) ?? LIST_DEFS[0];
-export const fieldDef = (key: FleetListKey, fieldKey: string): FieldDef | undefined =>
-  listDef(key).fields.find((f) => f.key === fieldKey);
+function applyReferentials(def: ListDef, refs: AppReferentials): ListDef {
+  const optionsFor = (key: string): string[] | null => {
+    if (key === "siteRattachement") return refs.sitesRattachement;
+    if (key === "parking") return refs.parkings;
+    if (key === "service") return refs.services;
+    if (key === "budget") return refs.budgets;
+    if (key === "typesCarb") return refs.typesCarburant;
+    return null;
+  };
+  return {
+    ...def,
+    fields: def.fields.map((f) => {
+      const options = optionsFor(f.key);
+      if (options === null) return f;
+      return { ...f, kind: f.key === "typesCarb" ? "multi" : "datalist", options };
+    }),
+  };
+}
+
+export const listDef = (key: FleetListKey, refs?: AppReferentials): ListDef => {
+  const def = LIST_DEFS.find((l) => l.key === key) ?? LIST_DEFS[0];
+  return refs ? applyReferentials(def, refs) : def;
+};
+export const fieldDef = (key: FleetListKey, fieldKey: string, refs?: AppReferentials): FieldDef | undefined =>
+  listDef(key, refs).fields.find((f) => f.key === fieldKey);

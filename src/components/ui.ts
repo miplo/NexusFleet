@@ -21,6 +21,7 @@ export const fmtEur = (n: number) => n.toLocaleString("fr-FR", { style: "currenc
 export function strVal(v: unknown): string {
   if (v === null || v === undefined || v === "") return "—";
   if (typeof v === "boolean") return v ? "Oui" : "Non";
+  if (Array.isArray(v)) return v.length ? v.map((x) => String(x ?? "").trim()).filter(Boolean).join(", ") : "—";
   return String(v);
 }
 

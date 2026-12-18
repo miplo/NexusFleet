@@ -1,8 +1,18 @@
 import type {
   ConsommationCarb, EcheanceControle, EntretienVehicule,
-  ReleveKm, SinistreVehicule, SpecsVehicule, UnifiedVehicle,
+  FleetListKey, ReleveKm, SinistreVehicule, SpecsVehicule, UnifiedVehicle,
 } from "../types/fleet";
 import { parseFrDate } from "./tsv";
+import { vehicleOptionLabel } from "./schemas";
+
+export interface DataIssue {
+  id: string;
+  listKey: FleetListKey;
+  reference: string;
+  name: string;
+  missing: string[];
+  row: Record<string, unknown>;
+}
 
 export type VehicleColor = "green" | "orange" | "red" | "blue";
 export const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -134,4 +144,64 @@ export function budgetByService(vehicles: UnifiedVehicle[]): { service: string; 
     m.set(s, (m.get(s) ?? 0) + 1);
   }
   return [...m.entries()].map(([service, count]) => ({ service, count })).sort((a, b) => b.count - a.count);
+}
+
+const hasValue = (v: unknown) => v != null && String(v).trim() !== "";
+
+export function computeDataIssues(vehicles: UnifiedVehicle[]): DataIssue[] {
+  const issues: DataIssue[] = [];
+  const specFields = ["reference", "titre", "immat", "categorie", "energie", "genre", "typeVehicule", "statut"] as const;
+  const compteurFields = ["service", "budget", "siteRattachement", "parking"] as const;
+  vehicles.forEach((v, index) => {
+    const specs = v.specs;
+    const compteur = v.compteur;
+    if (!specs) {
+      if (!compteur) return;
+      issues.push({
+        id: `compteur:${compteur.id ?? index}`,
+        listKey: "compteur",
+        reference: String(compteur.reference ?? compteur.refId ?? compteur.id ?? "").trim(),
+        name: vehicleOptionLabel(compteur as unknown as Record<string, unknown>),
+        missing: ["specs"],
+        row: compteur as unknown as Record<string, unknown>,
+      });
+      return;
+    }
+    const specRow = specs as unknown as Record<string, unknown>;
+    const specMissing = specFields.filter((key) => !hasValue(specRow[key]));
+    if (specMissing.length) {
+      issues.push({
+        id: `specs:${specs.id ?? index}`,
+        listKey: "specs",
+        reference: String(specs.reference ?? "").trim(),
+        name: vehicleOptionLabel(specRow),
+        missing: [...specMissing],
+        row: specRow,
+      });
+    }
+    if (!compteur) {
+      issues.push({
+        id: `compteur-missing:${specs.id ?? index}`,
+        listKey: "compteur",
+        reference: String(specs.reference ?? "").trim(),
+        name: vehicleOptionLabel(specRow),
+        missing: ["compteur"],
+        row: { vehiculeSpecId: specs.id, reference: specs.reference, service: "", budget: "" },
+      });
+      return;
+    }
+    const compteurRow = compteur as unknown as Record<string, unknown>;
+    const compteurMissing = compteurFields.filter((key) => !hasValue(compteurRow[key]));
+    if (compteurMissing.length) {
+      issues.push({
+        id: `compteur:${compteur.id ?? index}`,
+        listKey: "compteur",
+        reference: String(compteur.reference ?? compteur.refId ?? compteur.id ?? "").trim(),
+        name: vehicleOptionLabel(specRow),
+        missing: [...compteurMissing],
+        row: compteurRow,
+      });
+    }
+  });
+  return issues.sort((a, b) => a.reference.localeCompare(b.reference, "fr", { numeric: true, sensitivity: "base" }));
 }

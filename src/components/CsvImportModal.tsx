@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { FleetListKey } from "../types/fleet";
+import type { AppReferentials, FleetListKey } from "../types/fleet";
 import { listDef } from "../lib/schemas";
-import { buildCsvTemplate, cleanCsvCell, downloadCsvTemplate, matchCsvHeaders, parseCsv } from "../lib/csv";
+import { buildCsvTemplate, cleanCsvCell, downloadCsvTemplate, matchCsvHeaders, parseCsv, parseCsvMultiCell } from "../lib/csv";
 import { errMsg, fleetImport, type StoreCtx } from "../types/fleet-adapter";
 import ModalDialog from "./ModalDialog";
 import { btnGhost, btnPrimary, loadOrg } from "./ui";
@@ -15,12 +15,12 @@ const SENTINELS = [";", "-", "N/C", "NON", "Inconnu", "N/A"];
 type Lookups = { specsByImmat: (l: string) => string | null; compteurByRef: (l: string) => string | null; byList: (list: FleetListKey, l: string) => string | null };
 
 /** V1.1.1 — import CSV fichier (remplace le presse-papiers). Référence vide auto-générée, fournie unique conservée. */
-export default function CsvImportModal({ ctx, listKey, lookups, existingRefs, onClose, onDone }: {
-  ctx: StoreCtx; listKey: FleetListKey; lookups?: Lookups;
+export default function CsvImportModal({ ctx, listKey, refs, lookups, existingRefs, onClose, onDone }: {
+  ctx: StoreCtx; listKey: FleetListKey; refs?: AppReferentials; lookups?: Lookups;
   existingRefs?: string[]; onClose: () => void; onDone?: () => void;
 }) {
   const { t } = useTranslation();
-  const def = listDef(listKey);
+  const def = listDef(listKey, refs);
   const [busy, setBusy] = useState(false);
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState<PreviewRow[]>([]);
@@ -32,13 +32,13 @@ export default function CsvImportModal({ ctx, listKey, lookups, existingRefs, on
   const validCount = rows.filter((r) => r.errors.length === 0).length;
   return (
     <ModalDialog wide onClose={onClose} title={`📥 ${t("import.title")} — ${def.title}`}>
-      <Body {...{ def, listKey, lookups, existingRefs, busy, setBusy, fileName, setFileName, rows, setRows, notice, setNotice, error, setError, drag, setDrag, inputRef, validCount, onClose, onDone, ctx, importState, setImportState }} />
+      <Body {...{ def, listKey, refs, lookups, existingRefs, busy, setBusy, fileName, setFileName, rows, setRows, notice, setNotice, error, setError, drag, setDrag, inputRef, validCount, onClose, onDone, ctx, importState, setImportState }} />
     </ModalDialog>
   );
 }
 
 function Body(p: {
-  def: ReturnType<typeof listDef>; listKey: FleetListKey; lookups?: Lookups; existingRefs?: string[];
+  def: ReturnType<typeof listDef>; listKey: FleetListKey; refs?: AppReferentials; lookups?: Lookups; existingRefs?: string[];
   busy: boolean; setBusy: (v: boolean) => void; fileName: string; setFileName: (v: string) => void;
   rows: PreviewRow[]; setRows: (v: PreviewRow[]) => void; notice: string; setNotice: (v: string) => void;
   error: string; setError: (v: string) => void; drag: boolean; setDrag: (v: boolean) => void;
@@ -57,7 +57,7 @@ function Body(p: {
       const code = REFERENCE_CONTEXTS[listKey];
       const seen = [...(p.existingRefs ?? [])];
       // V1.1.1 — mapping par en-tête si la 1re ligne y ressemble (sinon positionnel sur toutes les lignes).
-      const mapping = matchCsvHeaders(grid[0], listKey);
+      const mapping = matchCsvHeaders(grid[0], listKey, p.refs);
       const byHeader = mapping.usedHeader;
       p.setImportState({ headerMode: byHeader });
       const start = byHeader ? 1 : 0;
@@ -74,6 +74,7 @@ function Body(p: {
             return;
           }
           if (raw === "" || SENTINELS.includes(raw)) { data[f.key] = null; return; }
+          if (f.kind === "multi") { data[f.key] = parseCsvMultiCell(raw); return; }
           if (f.kind === "number" || f.kind === "money") {
             const n = Number(raw.replace(/\s/g, "").replace(",", "."));
             if (Number.isNaN(n)) errors.push(f.label); else data[f.key] = n;
@@ -128,9 +129,10 @@ function Body(p: {
         <p className="mb-1 font-semibold">{t("csvImport.expectedColumns")}</p>
         <p className="break-words">{def.fields.map((f) => `${f.label}${f.required || def.requiredFields.includes(f.key) ? " *" : ""}`).join(" ; ")}</p>
         <p className="mt-1 text-xs text-muted">{t("csvImport.referenceRule")}</p>
+        <p className="mt-1 text-xs text-muted">{t("csvImport.multiHint")}</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" className={btnGhost} onClick={() => void downloadCsvTemplate(listKey)}>📥 {t("csvImport.downloadTemplate")}</button>
+        <button type="button" className={btnGhost} onClick={() => void downloadCsvTemplate(listKey, p.refs)}>📥 {t("csvImport.downloadTemplate")}</button>
         <button type="button" className={btnGhost} onClick={() => p.inputRef.current?.click()}>📄 {p.fileName || t("csvImport.chooseFile")}</button>
         <input ref={p.inputRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleFile(f); }} />
       </div>
@@ -157,7 +159,7 @@ function Body(p: {
         </div>
       )}
       <details className="text-xs text-muted"><summary>{t("csvImport.templatePreview")}</summary>
-        <pre className="mt-2 overflow-auto rounded-lg bg-surface p-3">{buildCsvTemplate(listKey).replace(/^\uFEFF/, "")}</pre></details>
+        <pre className="mt-2 overflow-auto rounded-lg bg-surface p-3">{buildCsvTemplate(listKey, p.refs).replace(/^\uFEFF/, "")}</pre></details>
     </div>
   );
 }

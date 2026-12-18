@@ -133,6 +133,7 @@ export const NAV_ICONS: Record<string, NavIconDef> = {
   conflits: { path: alertTriangle },
   telemetrie: { path: radar },
   alertes: { path: alertTriangle },
+  qualite: { path: alertTriangle },
   lom: { path: refresh },
   referentiels: { path: users },
   organisation: { path: building },

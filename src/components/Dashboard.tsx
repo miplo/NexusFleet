@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { UnifiedVehicle } from "../types/fleet";
-import { budgetByService, colorCounts, daysUntil, nextDeadlineFor, tcoForVehicle, vehicleColor, type VehicleColor } from "../lib/business";
+import { budgetByService, colorCounts, computeDataIssues, daysUntil, nextDeadlineFor, tcoForVehicle, vehicleColor, type VehicleColor } from "../lib/business";
 import { btnGhost, dot, fmtEur, strVal } from "./ui";
 import { ChartsSection, KpiCards } from "./KpiCharts";
 import InfoHelpButton from "./InfoHelpButton";
@@ -25,6 +25,7 @@ export default function Dashboard({ data, onExport, onNavigate }: {
   const { t } = useTranslation();
   const ech = data.echeances as never; const rel = data.releves as never;
   const counts = colorCounts(data.vehicles, ech, rel);
+  const incomplete = computeDataIssues(data.vehicles).length;
   const colors: VehicleColor[] = ["green", "orange", "red", "blue"];
   const openConflicts = data.conflits.filter((c) => c.statutConflit !== "Résolu");
   const urgent = data.vehicles
@@ -72,6 +73,17 @@ export default function Dashboard({ data, onExport, onNavigate }: {
           </div>
         ))}
       </div>
+      <button type="button" onClick={() => onNavigate("qualite")}
+        className="flex w-full items-center justify-between rounded-2xl border border-border bg-card p-4 text-left shadow-sm hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+        <span>
+          <span className="flex items-center gap-2 text-xs font-semibold tracking-wide text-muted">
+            <span className={`h-2.5 w-2.5 rounded-full ${dot.blue}`} />INCOMPLET
+          </span>
+          <span className="mt-1 block text-3xl font-extrabold text-slate-500">{incomplete}</span>
+          <span className="block text-xs text-muted">{t("quality.cardHint")}</span>
+        </span>
+        <span className="text-sm font-medium text-accent-dark">{t("quality.open")} →</span>
+      </button>
       <div className="grid gap-4 xl:grid-cols-3">
         <div className="rounded-2xl border border-border bg-card p-4 shadow-sm xl:col-span-2">
           <h3 className="mb-2 flex items-center gap-1.5 font-semibold">{t("dashboard.urgentDeadlines")}<InfoHelpButton helpKey="escalationSteps" /></h3>
