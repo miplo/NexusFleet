@@ -376,6 +376,86 @@
   },
   "helpTopics": {
     "exampleLabel": "Example: ",
+    "claim": {
+      "title": "Claim",
+      "body": "Records an accident, damage or theft involving a fleet vehicle, with its tracking status and supporting documents.",
+      "example": "Parking collision on 12/05, insurance report filed."
+    },
+    "consumption": {
+      "title": "Fuel consumption",
+      "body": "Tracking fills and energy expenses for a vehicle to calculate cost and average consumption (L/100 km or kWh/100 km).",
+      "example": "48.5 L of Diesel on 14/06 at 87.30 € TTC on fuel card."
+    },
+    "controlTypes": {
+      "title": "Control types",
+      "body": "Categories of regulatory or periodic checks applicable to the vehicle (configurable in Administration > Referencebooks).",
+      "example": "CT, Mines, VGP, Tail lift, Tachograph."
+    },
+    "cnilOptOut": {
+      "title": "Privacy respect (CNIL)",
+      "body": "Indicates privacy settings and masking of geolocation or telemetry data outside service hours.",
+      "example": "Geolocation disabled outside 08:00–18:00."
+    },
+    "downtime": {
+      "title": "Actual downtime (days)",
+      "body": "Number of calendar days a vehicle was unavailable due to intervention or a claim.",
+      "example": "3 days (dropped off Monday morning, picked up Thursday morning)."
+    },
+    "energy": {
+      "title": "Energy / Fuel",
+      "body": "Primary energy source used by the vehicle for propulsion.",
+      "example": "Diesel, Petrol, Electric, Hybrid, LPG, GNR."
+    },
+    "outlookAgenda": {
+      "title": "Outlook agenda",
+      "body": "Name or identifier of the shared Microsoft Outlook / Exchange calendar associated with the vehicle for booking.",
+      "example": "Parc-Vehicule-WW-251-FK@hautesterres.fr"
+    },
+    "revisionPeriodicity": {
+      "title": "Revision periodicity",
+      "body": "Recommended frequency (in months or kilometers) between two revisions or preventive maintenance.",
+      "example": "Every 12 months or 20,000 km."
+    },
+    "specsVsCompteur": {
+      "title": "Vehicle specs vs Counter",
+      "body": "Vehicle Specifications contain fixed technical data (registration, VIN, brand). The Counter manages assignment, site, parking and mileage.",
+      "example": "One Specifications sheet linked to a single Counter tracking."
+    },
+    "safetyEquipment": {
+      "title": "Safety equipment",
+      "body": "Mandatory or regulatory equipment on board the vehicle subject to inspection or renewal.",
+      "example": "Extinguisher, first aid kit, triangle, high-visibility vest."
+    },
+    "supplier": {
+      "title": "Supplier",
+      "body": "External company, garage or supplier interveneing for maintenance, repair or fuel supply.",
+      "example": "Garage Dolly, Auto Centre, Fuel station."
+    },
+    "vehicleStatus": {
+      "title": "Vehicle status",
+      "body": "Current operational state of the vehicle in the fleet (configurable in Administration > Referencebooks).",
+      "example": "In service, Out of service/Fault, Under repair, Scrapped."
+    },
+    "vehicleType": {
+      "title": "Vehicle type",
+      "body": "Sub-category or bodywork allowing to filter and analyze the fleet composition.",
+      "example": "Car, Van, 4x4, Truck, Tractor, Trailer."
+    },
+    "vin": {
+      "title": "VIN number",
+      "body": "Unique 17-character vehicle identification number found in field E of the registration document.",
+      "example": "VF3XXXXXXXXXXXXXX"
+    },
+    "warranty": {
+      "title": "Under warranty",
+      "body": "Indicates whether the intervention or parts are covered by manufacturer warranty or extended warranty.",
+      "example": "Yes — manufacturer warranty 24 months."
+    },
+    "valueHt": {
+      "title": "Net value (excl. VAT)",
+      "body": "Acquisition value or net book value excl. VAT of the vehicle, used for LOM renewal calculation.",
+      "example": "25,000 €"
+    },
     "outlookConflicts": {
       "title": "Outlook Conflicts",
       "body": "Management of calendar or reservation conflicts detected with the Outlook calendar.",

@@ -374,6 +374,86 @@
   },
   "helpTopics": {
     "exampleLabel": "Exemple : ",
+    "claim": {
+      "title": "Sinistre",
+      "body": "Enregistre un accident, une dégradation ou un vol impliquant un véhicule du parc, avec son statut de suivi et ses pièces justificatives.",
+      "example": "Accrochage sur le parking municipal le 12/05, constat transmis à l'assurance."
+    },
+    "consumption": {
+      "title": "Consommation carburant",
+      "body": "Suivi des pleins et dépenses énergétiques liés à un véhicule afin de calculer le coût et la consommation moyenne (L/100 km ou kWh/100 km).",
+      "example": "48,5 L de Diesel le 14/06 à 87,30 € TTC sur la carte carburant."
+    },
+    "controlTypes": {
+      "title": "Types de contrôle",
+      "body": "Catégories de vérifications réglementaires ou périodiques applicables au véhicule (paramétrables dans Administration > Référentiels).",
+      "example": "CT, Mines, VGP, Hayon, Tachygraphe."
+    },
+    "cnilOptOut": {
+      "title": "Respect de la vie privée (CNIL)",
+      "body": "Indique les paramètres de confidentialité et de masquage des données de géolocalisation ou de télémétrie en dehors des heures de service.",
+      "example": "Géolocalisation désactivée hors plage 08:00–18:00."
+    },
+    "downtime": {
+      "title": "Immobilisation réelle (j)",
+      "body": "Nombre de jours calendaires pendant lesquels le véhicule a été indisponible en raison de l'intervention ou d'un sinistre.",
+      "example": "3 jours (déposé le lundi matin, récupéré le jeudi matin)."
+    },
+    "energy": {
+      "title": "Énergie / Carburant",
+      "body": "Source d'énergie principale utilisée par le véhicule pour sa propulsion.",
+      "example": "Diesel, Essence, Électrique, Hybride, GPL, GNR."
+    },
+    "outlookAgenda": {
+      "title": "Agenda Outlook",
+      "body": "Nom ou identifiant du calendrier partagé Microsoft Outlook / Exchange associé au véhicule pour la réservation.",
+      "example": "Parc-Vehicule-WW-251-FK@hautesterres.fr"
+    },
+    "revisionPeriodicity": {
+      "title": "Périodicité de révision",
+      "body": "Fréquence recommandée (en mois ou en kilomètres) entre deux révisions ou entretiens préventifs.",
+      "example": "Tous les 12 mois ou 20 000 km."
+    },
+    "specsVsCompteur": {
+      "title": "Spécifications véhicule vs Compteur",
+      "body": "Les Spécifications regroupent les données techniques fixes du véhicule (immatriculation, VIN, marque). Le Compteur gère l'affectation, le site, le parking et le kilométrage.",
+      "example": "Une fiche Spécifications est liée à un suivi Compteur unique."
+    },
+    "safetyEquipment": {
+      "title": "Équipements de sécurité",
+      "body": "Matériel obligatoire ou réglementaire embarqué dans le véhicule et soumis à vérification ou renouvellement.",
+      "example": "Extincteur, trousse de secours, triangle, gilet haute visibilité."
+    },
+    "supplier": {
+      "title": "Prestataire",
+      "body": "Entreprise externe, garage ou fournisseur intervenant pour l'entretien, le contrôle, la réparation ou l'approvisionnement carburant.",
+      "example": "Garage Dolly, Centre Auto, Station-service."
+    },
+    "vehicleStatus": {
+      "title": "Statut du véhicule",
+      "body": "État opérationnel actuel du véhicule dans le parc (paramétrable dans Administration > Référentiels).",
+      "example": "En circulation, Hors Service/Panne, En réparation, Réformé."
+    },
+    "vehicleType": {
+      "title": "Type de véhicule",
+      "body": "Sous-catégorie ou carrosserie permettant de filtrer et d'analyser la composition du parc.",
+      "example": "Voiture, Utilitaire, 4x4, Poids lourd, Tracteur, Remorque."
+    },
+    "vin": {
+      "title": "Numéro VIN",
+      "body": "Numéro d'identification unique du véhicule à 17 caractères figurant au champ E de la carte grise.",
+      "example": "VF3XXXXXXXXXXXXXX"
+    },
+    "warranty": {
+      "title": "Couverte par garantie",
+      "body": "Indique si l'intervention ou le matériel est pris en charge par une garantie constructeur ou une extension de garantie.",
+      "example": "Oui — garantie constructeur 24 mois."
+    },
+    "valueHt": {
+      "title": "Valeur nette (HT)",
+      "body": "Valeur d'acquisition ou valeur comptable nette du véhicule hors taxes, utilisée pour le calcul de renouvellement LOM.",
+      "example": "25 000 €"
+    },
     "outlookConflicts": {
       "title": "Conflits Outlook",
       "body": "Gestion des conflits de calendrier ou de réservation détectés avec l'agenda Outlook.",
