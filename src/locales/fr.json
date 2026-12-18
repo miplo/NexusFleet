@@ -249,7 +249,15 @@
     "kpiConsumption": "Consommation moyenne (L/100 km)",
     "chartStatus": "Répartition par statut",
     "chartCategory": "Répartition par catégorie",
-    "chartSiteKm": "Mileage cumulée par site"
+    "chartSiteKm": "Kilométrage cumulé par site",
+    "export": {
+      "csv": "CSV",
+      "xlsx": "Excel",
+      "pdf": "PDF"
+    },
+    "fuel": {
+      "title": "Carburant"
+    }
   },
   "fleet": {
     "reference": "Référence",
@@ -302,6 +310,69 @@
     "next": "Suivant",
     "last": "Dernier"
   },
+  "import": {
+    "open": "Importer"
+  },
+  "filters": {
+    "all": "Tout",
+    "site": "Site",
+    "state": "État",
+    "status": "Statut",
+    "service": "Service",
+    "recordsShown": "Affichage"
+  },
+"lom": {
+    "horizon": "Horizon",
+    "years": "Années",
+    "toReplace": "À remplacer",
+    "estimatedBudget": "Budget estimé",
+    "critères": "Critères",
+    "status": "Statut",
+    "toReplaceNow": "Remplacer maintenant",
+    "garder": "Garder",
+    "explorer.colImmat": "Colonne immatriculation"
+  },
+  "obdsec": {
+    "tabTelemetry": "Télémétrie",
+    "tabSecurity": "Sécurité"
+  },
+  "depot": {
+    "enabled": "Activé",
+    "name": "Nom",
+    "checkin": "Check-in",
+    "title": "Titre",
+    "hint": "Indication"
+  },
+  "telemetry": {
+    "title": "Titre",
+    "maskedOnly": "Masqué uniquement"
+  },
+  "cnil": {
+    "supprimé": "Supprimé",
+    "geoEnabled": "Géolocalisation activée",
+    "serviceHours": "Heures de service",
+    "obdId": "ID OBD",
+    "maskedHint": "Indication masquée"
+  },
+  "alerts": {
+    "title": "Alertes",
+    "hint": "Indication",
+    "runCycle": "Cycle d'exécution",
+    "simulateEmails": "Simuler les e-mails",
+    "search": "Recherche",
+    "colLevel": "Niveau",
+    "colVehicle": "Véhicule",
+    "colCheck": "Type de contrôle",
+    "colDue": "Échéance",
+    "colRemaining": "Restant",
+    "colStatus": "Statut",
+    "colGenerated": "Généré",
+    "kindLabel": "Type d'alerte",
+    "kind.reglementaire": "Réglementaire",
+    "levelJourJ": "Jour J",
+    "status.escalated": "Escaladé",
+    "acknowledge": "Acquitter"
+  },
   "referentials": {
     "tab": "Référentiels",
     "hint": "Gérer les données de référentiel",
@@ -313,6 +384,8 @@
     "typesControle": "Types de contrôle",
     "statuts": "Statuts",
     "typesCarteCarburant": "Types de carte carburant",
+    "statutsAgent": "Statuts d'agent",
+    "categoriesUtilisationAgent": "Catégorie d'utilisation d'agent",
     "entryHint": "Sélectionner un élément dans la liste"
   }
 }

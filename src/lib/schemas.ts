@@ -41,6 +41,8 @@ export const TYPES_CARB: string[] = ["Essence", "Gasoil", "GNR", "GPL"];
 export const STATUTS_DOSSIER: StatutDossierSinistre[] = ["Ouvert", "En cours", "Clos"];
 export const ORIGINES_CONFLIT: OrigineConflit[] = ["Entretien programmé", "Immobilisation / Panne", "Prolongation garage"];
 export const STATUTS_CONFLIT: StatutConflit[] = ["À traiter", "Agent notifié", "Résolu"];
+export const STATUTS_AGENT: string[] = ["Actif", "Absent", "Parti"];
+export const CATEGORIES_UTILISATION_AGENT: string[] = ["Agent", "Élu", "Stagiaire", "Prestataire", "Saisonnier", "Autre"];
 
 const F = (key: string, label: string, kind: FieldKind, aliases: string[], extra?: Partial<FieldDef>): FieldDef =>
   ({ key, label, kind, aliases, ...extra });
@@ -64,6 +66,21 @@ export function parseMultiValue(value: unknown): string[] {
   return normalizeValues(s.split(/[|;,]/).map((v) => v.trim().replace(/^["']|["']$/g, "").trim()).filter(Boolean));
 }
 
+function optionsFor(key: string, refs: AppReferentials): string[] | null {
+  if (key === "siteRattachement") return refs.sitesRattachement;
+  if (key === "parking") return refs.parkings;
+  if (key === "service") return refs.services;
+  if (key === "budget") return refs.budgets;
+  if (key === "typeControle") return refs.typesControle;
+  if (key === "statutDossier") return refs.statutsDossier;
+  if (key === "typeCarteCarburant") return refs.typesCarteCarburant;
+  if (key === "statutsAgent") return refs.statutsAgent;
+  if (key === "categoriesUtilisationAgent") return refs.categoriesUtilisationAgent;
+  if (key === "typesCarb") return refs.typesCarburant;
+  if (key === "sitePrincipal") return refs.sitesRattachement;
+  return null;
+}
+
 export const DEFAULT_APP_REFERENTIALS: AppReferentials = {
   sitesRattachement: [],
   parkings: [],
@@ -73,6 +90,8 @@ export const DEFAULT_APP_REFERENTIALS: AppReferentials = {
   typesControle: [...TYPES_CONTROLE],
   statutsDossier: [...STATUTS_DOSSIER],
   typesCarteCarburant: [...TYPES_CARB],
+  statutsAgent: [],
+  categoriesUtilisationAgent: [],
 };
 
 export function vehicleOptionLabel(row: Record<string, unknown>): string {
@@ -262,9 +281,9 @@ export const LIST_DEFS: ListDef[] = [
       F("referenceAgent", "Réf. agent", "text", ["ReferenceAgent", "Réf. agent", "Matricule"]),
       F("agentNom", "Nom de l'agent", "text", ["AgentNom", "Nom", "Nom de l'agent"]),
       F("agentEmail", "E-mail agent", "text", ["AgentEmail", "E-mail", "Email"]),
-      F("categorieUtil", "Catégorie d'utilisation", "text", ["CategorieUtil", "Catégorie utilisation"]),
-      F("statut", "Statut", "text", ["Statut"]),
-      F("sitePrincipal", "Site principal", "text", ["SitePrincipal", "Site principal", "Site"]),
+      F("categorieUtil", "Catégorie d'utilisation", "select", ["CategorieUtil", "Catégorie utilisation"], { options: CATEGORIES_UTILISATION_AGENT }),
+      F("statut", "Statut", "select", ["Statut"], { options: STATUTS_AGENT }),
+      F("sitePrincipal", "Site principal", "select", ["SitePrincipal", "Site principal", "Site"], { options: [] }),
       F("dateArrivee", "Date d'arrivée", "date", ["DateArrivee", "Date d'arrivée"]),
       F("dateDepart", "Date de départ", "date", ["DateDepart", "Date de départ"]),
       F("charteInfoSignee", "Charte info signée", "bool", ["CharteInfoSignee", "Charte info signée", "Charte signée"]),
@@ -301,21 +320,10 @@ export const LIST_DEFS: ListDef[] = [
 ];
 
 function applyReferentials(def: ListDef, refs: AppReferentials): ListDef {
-  const optionsFor = (key: string): string[] | null => {
-    if (key === "siteRattachement") return refs.sitesRattachement;
-    if (key === "parking") return refs.parkings;
-    if (key === "service") return refs.services;
-    if (key === "budget") return refs.budgets;
-    if (key === "typeControle") return refs.typesControle;
-    if (key === "statutDossier") return refs.statutsDossier;
-    if (key === "typeCarteCarburant") return refs.typesCarteCarburant;
-    if (key === "typesCarb") return refs.typesCarburant;
-    return null;
-  };
   return {
     ...def,
     fields: def.fields.map((f) => {
-      const options = optionsFor(f.key);
+      const options = optionsFor(f.key, refs);
       if (options === null) return f;
       return { ...f, kind: f.key === "typesCarb" ? "multi" : f.key === "typeControle" || f.key === "statutDossier" || f.key === "typeCarteCarburant" ? "datalist" : f.kind, options };
     }),

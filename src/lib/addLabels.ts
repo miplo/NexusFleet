@@ -29,7 +29,7 @@ export const ADD_LABELS_FR: Record<FleetListKey, string> = {
   equipementsSec: "+ AJOUT ÉQUIPEMENT SÉCURITÉ",
   conflitsOutlook: "+ AJOUT CONFLIT OUTLOOK",
   agents: "+ AJOUT AGENT",
-  fournisseurs: "+ AJOUT FOURNISSEUR",
+  fournisseurs: "+ AJOUT PRESTATAIRE",
 };
 
 export const addLabel = (key: FleetListKey): string => ADD_LABELS_FR[key];

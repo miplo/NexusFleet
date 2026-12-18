@@ -91,6 +91,8 @@ pub const DEFAULT_TYPES_CARB: &[&str] = &["Essence", "Gasoil", "GNR", "GPL"];
 pub const DEFAULT_TYPES_CONTROLE: &[&str] = &["CT", "Mines", "VGP", "Hayon", "Tachygraphe"];
 pub const DEFAULT_STATUTS_DOSSIER: &[&str] = &["Ouvert", "En cours", "Clos"];
 pub const DEFAULT_TYPES_CARTE_CARBURANT: &[&str] = &["Essence", "Gasoil", "GNR", "GPL"];
+pub const DEFAULT_STATUTS_AGENT: &[&str] = &["Actif", "Absent", "Parti"];
+pub const DEFAULT_CATEGORIES_UTILISATION_AGENT: &[&str] = &["Agent", "Élu", "Stagiaire", "Prestataire", "Saisonnier", "Autre"];
 
 pub fn normalize_values(values: &[String]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
@@ -142,6 +144,8 @@ pub struct AppReferentials {
     pub types_controle: Vec<String>,
     pub statuts_dossier: Vec<String>,
     pub types_carte_carburant: Vec<String>,
+    pub statuts_agent: Vec<String>,
+    pub categories_utilisation_agent: Vec<String>,
 }
 
 impl Default for AppReferentials {
@@ -155,6 +159,8 @@ impl Default for AppReferentials {
             types_controle: DEFAULT_TYPES_CONTROLE.iter().map(|s| s.to_string()).collect(),
             statuts_dossier: DEFAULT_STATUTS_DOSSIER.iter().map(|s| s.to_string()).collect(),
             types_carte_carburant: DEFAULT_TYPES_CARTE_CARBURANT.iter().map(|s| s.to_string()).collect(),
+            statuts_agent: DEFAULT_STATUTS_AGENT.iter().map(|s| s.to_string()).collect(),
+            categories_utilisation_agent: DEFAULT_CATEGORIES_UTILISATION_AGENT.iter().map(|s| s.to_string()).collect(),
         }
     }
 }
@@ -170,6 +176,8 @@ impl AppReferentials {
             types_controle: normalize_values(&self.types_controle),
             statuts_dossier: normalize_values(&self.statuts_dossier),
             types_carte_carburant: normalize_values(&self.types_carte_carburant),
+            statuts_agent: normalize_values(&self.statuts_agent),
+            categories_utilisation_agent: normalize_values(&self.categories_utilisation_agent),
         }
     }
 
@@ -182,6 +190,8 @@ impl AppReferentials {
         for v in &other.types_controle { self.add("typesControle", v); }
         for v in &other.statuts_dossier { self.add("statutsDossier", v); }
         for v in &other.types_carte_carburant { self.add("typesCarteCarburant", v); }
+        for v in &other.statuts_agent { self.add("statutsAgent", v); }
+        for v in &other.categories_utilisation_agent { self.add("categoriesUtilisationAgent", v); }
     }
 
     pub fn add(&mut self, key: &str, value: &str) {
@@ -194,6 +204,8 @@ impl AppReferentials {
             "typesControle" => &mut self.types_controle,
             "statutsDossier" => &mut self.statuts_dossier,
             "typesCarteCarburant" => &mut self.types_carte_carburant,
+            "statutsAgent" => &mut self.statuts_agent,
+            "categoriesUtilisationAgent" => &mut self.categories_utilisation_agent,
             _ => return,
         };
         if !target.iter().any(|e| e.eq_ignore_ascii_case(value.trim())) { target.push(value.trim().to_owned()); }
