@@ -27,7 +27,18 @@ export default function ModalDialog({ title, onClose, children, wide }: {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onCloseRef.current(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCloseRef.current();
+      else if (e.key === "Enter") {
+        const target = e.target as HTMLElement;
+        const tagName = target.tagName.toLowerCase();
+        if (tagName === "textarea") return;
+        if (tagName === "select") return;
+        if (target.className && target.className.includes("btnGhost") && (target.textContent?.includes("Annuler") || target.textContent?.includes("Close") || target.textContent?.includes("Cancel"))) return;
+        const form = target.closest("form");
+        if (form) form.requestSubmit?.();
+      }
+    };
     document.addEventListener("keydown", onKey);
     const firstField = bodyRef.current?.querySelector<HTMLElement>("input:not([disabled]),select:not([disabled]),textarea:not([disabled])");
     (firstField ?? ref.current)?.focus();

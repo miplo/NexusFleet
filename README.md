@@ -3,8 +3,8 @@
 **Solution open source et souveraine de gestion et de suivi de flotte automobile.**  
 Application desktop native Windows (`.exe`), sans abonnement, compilée avec **Tauri v2**, **Rust** et **React 19**.
 
-* **Version actuelle :** `1.1.3` *(version affichée dynamiquement via `getVersion()`)*
-* **Nouveautés v1.1.3** : référentiels Administration, pagination globale, tri par défaut `Référence`, diagnostic INCOMPLET, carburants multi‑valeurs, clés i18n ajoutées.
+* **Version actuelle :** `1.1.4` *(version affichée dynamiquement via `getVersion()`)*
+* **Nouveautés v1.1.4** : raccourcis clavier globaux (Échap/Entrée), référentiels Administration, pagination globale, tri par défaut `Référence`, diagnostic INCOMPLET, carburants multi‑valeurs, clés i18n ajoutées.
 * **Licence :** [GNU AGPL-3.0](LICENSE)
 * **Documentation associée :** [`CDC.md`](CDC.md) · [`CHANGELOG.md`](CHANGELOG.md)
 

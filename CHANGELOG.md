@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.4] - 2026-12-18
+### Nouveautés
+- Raccourcis clavier globaux dans toutes les modales : `Échap` ferme la modale active, `Entrée` soumet le formulaire actif (sauf dans `<textarea>`, `<select>` ouvert, ou bouton Annuler/Fermer).
+- Version portée à `1.1.4` dans `package.json`, `src‑tauri/Cargo.toml`, `src‑tauri/tauri.conf.json`.
+
+---
 ## [1.1.3] - 2026-12-18
 ### Nouveautés
 - Référentiels Administration (onglet « Référentiels ») : éditable en UI, persistance via `saveAppReferentials`, préservation des valeurs existantes même supprimées de la liste.

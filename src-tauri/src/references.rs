@@ -88,6 +88,9 @@ pub const APP_REFERENTIALS_ID: &str = "app-referentials";
 pub const DEFAULT_SERVICES: &[&str] = &["Rando", "Chantier insertion", "OM", "Bâtiment Noël", "Bâtiment Hervé", "Jeunesse - RPE2", "Général", "Jeunesse - Tupac", "Jeunesse - Laurent"];
 pub const DEFAULT_BUDGETS: &[&str] = &["Budget général", "Rando", "Chantier insertion", "OM", "Voirie", "RPE 2", "Jeunesse"];
 pub const DEFAULT_TYPES_CARB: &[&str] = &["Essence", "Gasoil", "GNR", "GPL"];
+pub const DEFAULT_TYPES_CONTROLE: &[&str] = &["CT", "Mines", "VGP", "Hayon", "Tachygraphe"];
+pub const DEFAULT_STATUTS_DOSSIER: &[&str] = &["Ouvert", "En cours", "Clos"];
+pub const DEFAULT_TYPES_CARTE_CARBURANT: &[&str] = &["Essence", "Gasoil", "GNR", "GPL"];
 
 pub fn normalize_values(values: &[String]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
@@ -136,6 +139,9 @@ pub struct AppReferentials {
     pub services: Vec<String>,
     pub budgets: Vec<String>,
     pub types_carburant: Vec<String>,
+    pub types_controle: Vec<String>,
+    pub statuts_dossier: Vec<String>,
+    pub types_carte_carburant: Vec<String>,
 }
 
 impl Default for AppReferentials {
@@ -146,6 +152,9 @@ impl Default for AppReferentials {
             services: DEFAULT_SERVICES.iter().map(|s| s.to_string()).collect(),
             budgets: DEFAULT_BUDGETS.iter().map(|s| s.to_string()).collect(),
             types_carburant: DEFAULT_TYPES_CARB.iter().map(|s| s.to_string()).collect(),
+            types_controle: DEFAULT_TYPES_CONTROLE.iter().map(|s| s.to_string()).collect(),
+            statuts_dossier: DEFAULT_STATUTS_DOSSIER.iter().map(|s| s.to_string()).collect(),
+            types_carte_carburant: DEFAULT_TYPES_CARTE_CARBURANT.iter().map(|s| s.to_string()).collect(),
         }
     }
 }
@@ -158,6 +167,9 @@ impl AppReferentials {
             services: normalize_values(&self.services),
             budgets: normalize_values(&self.budgets),
             types_carburant: normalize_values(&self.types_carburant),
+            types_controle: normalize_values(&self.types_controle),
+            statuts_dossier: normalize_values(&self.statuts_dossier),
+            types_carte_carburant: normalize_values(&self.types_carte_carburant),
         }
     }
 
@@ -167,6 +179,9 @@ impl AppReferentials {
         for v in &other.services { self.add("services", v); }
         for v in &other.budgets { self.add("budgets", v); }
         for v in &other.types_carburant { self.add("typesCarburant", v); }
+        for v in &other.types_controle { self.add("typesControle", v); }
+        for v in &other.statuts_dossier { self.add("statutsDossier", v); }
+        for v in &other.types_carte_carburant { self.add("typesCarteCarburant", v); }
     }
 
     pub fn add(&mut self, key: &str, value: &str) {
@@ -176,6 +191,9 @@ impl AppReferentials {
             "services" => &mut self.services,
             "budgets" => &mut self.budgets,
             "typesCarburant" => &mut self.types_carburant,
+            "typesControle" => &mut self.types_controle,
+            "statutsDossier" => &mut self.statuts_dossier,
+            "typesCarteCarburant" => &mut self.types_carte_carburant,
             _ => return,
         };
         if !target.iter().any(|e| e.eq_ignore_ascii_case(value.trim())) { target.push(value.trim().to_owned()); }
