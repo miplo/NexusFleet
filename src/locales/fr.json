@@ -378,7 +378,7 @@
       "title": "Conflits Outlook",
       "body": "Gestion des conflits de calendrier ou de réservation détectés avec l'agenda Outlook.",
       "example": "Ex: conflit résolu en modifiant l'heure de la réunion"
-    },
+    }
   },
   "alerts": {
     "title": "Alertes",
