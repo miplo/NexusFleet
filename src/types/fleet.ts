@@ -9,7 +9,14 @@ export type ModeAcquisition = "Achat comptant" | "Leasing" | "Contrat entretien"
 export type TypeIntervention = "Préventif" | "Curatif";
 export type TypeControle = "CT" | "Mines" | "VGP" | "Hayon" | "Tachygraphe";
 export type SourceReleve = "Manuelle" | "Réservation" | "Entretien" | "Carburant";
-export type TypesCarb = "Essence" | "Gasoil" | "GNR" | "GPL";
+export type TypesCarb = string[];
+export interface AppReferentials {
+  sitesRattachement: string[];
+  parkings: string[];
+  services: string[];
+  budgets: string[];
+  typesCarburant: string[];
+}
 export type StatutDossierSinistre = "Ouvert" | "En cours" | "Clos";
 export type OrigineConflit = "Entretien programmé" | "Immobilisation / Panne" | "Prolongation garage";
 export type StatutConflit = "À traiter" | "Agent notifié" | "Résolu";

@@ -284,11 +284,23 @@ async fn fleet_sync_status(mode: String, profile: Option<ConnectionProfile>) -> 
 }
 #[tauri::command]
 async fn unified_vehicles_cmd(mode: String, profile: Option<ConnectionProfile>) -> AppResult<Vec<models::UnifiedVehicle>> {
-    match mode.as_str() {
-        "entra" => { let p = profile.ok_or_else(|| AppError::Message("profil Entra requis".into()))?; graph_lists_store::GraphListsStore::new(p).unified_vehicles().await }
-        "postgres" => { let p = profile.ok_or_else(|| AppError::Message("profil PostgreSQL requis".into()))?; let pw = postgres_store::load_password(&p).ok().flatten(); let store = postgres_store::PostgresStore::connect(p, pw).await?; store.unified_vehicles().await }
-        _ => { let p = store::vault_path(); let s = local_store::LocalStore::open(p)?; s.unified_vehicles().await }
+    let mut out = match mode.as_str() {
+        "entra" => { let p = profile.ok_or_else(|| AppError::Message("profil Entra requis".into()))?; graph_lists_store::GraphListsStore::new(p).unified_vehicles().await? }
+        "postgres" => { let p = profile.ok_or_else(|| AppError::Message("profil PostgreSQL requis".into()))?; let pw = postgres_store::load_password(&p).ok().flatten(); let store = postgres_store::PostgresStore::connect(p, pw).await?; store.unified_vehicles().await? }
+        _ => { let p = store::vault_path(); let s = local_store::LocalStore::open(p)?; s.unified_vehicles().await? }
+    };
+    out.sort_by(|a, b| references::natural_cmp(unified_reference(a), unified_reference(b)));
+    Ok(out)
+}
+
+fn unified_reference(v: &models::UnifiedVehicle) -> &str {
+    if let Some(s) = &v.specs {
+        if !s.reference.trim().is_empty() { return s.reference.trim(); }
     }
+    if let Some(c) = &v.compteur {
+        if let Some(r) = c.ref_id.as_deref() { return r.trim(); }
+    }
+    ""
 }
 /// Ouvre le store adaptÃƒÆ’Ã‚Â© au mode (Local / PostgreSQL TLS / Entra Lists).
 async fn open_store(
@@ -361,6 +373,46 @@ async fn org_config(storeapp: &dyn FleetDataStore) -> references::OrganizationCo
             .unwrap_or_default().normalized(),
         Err(_) => references::OrganizationConfig::default(),
     }
+}
+
+fn add_current_values(cfg: &mut references::AppReferentials, rows: &[serde_json::Value], keys: &[(&str, &str)]) {
+    for row in rows {
+        for (source, target) in keys {
+            if let Some(v) = row.get(*source) {
+                for value in references::values_from_json(v) {
+                    cfg.add(target, &value);
+                }
+            }
+        }
+    }
+}
+
+async fn loaded_app_referentials(storeapp: &dyn FleetDataStore, stored: references::AppReferentials) -> references::AppReferentials {
+    let mut cfg = stored.normalized();
+    let compteurs = storeapp.fleet_list("compteur").await.unwrap_or_default();
+    add_current_values(&mut cfg, &compteurs, &[
+        ("siteRattachement", "sitesRattachement"),
+        ("parking", "parkings"),
+        ("service", "services"),
+        ("budget", "budgets"),
+    ]);
+    let cartes = storeapp.fleet_list("cartesCarb").await.unwrap_or_default();
+    add_current_values(&mut cfg, &cartes, &[
+        ("typesCarb", "typesCarburant"),
+        ("typeCarburant", "typesCarburant"),
+    ]);
+    cfg.normalized()
+}
+
+async fn app_referentials(storeapp: &dyn FleetDataStore) -> references::AppReferentials {
+    let stored = match storeapp.bloc3_list("appSettings").await {
+        Ok(rows) => rows.into_iter()
+            .find(|r| r.get("id").and_then(|v| v.as_str()) == Some(references::APP_REFERENTIALS_ID))
+            .and_then(|r| store::from_json_tolerant::<references::AppReferentials>(r).ok())
+            .unwrap_or_default(),
+        Err(_) => references::AppReferentials::default(),
+    };
+    loaded_app_referentials(storeapp, stored).await
 }
 
 /// V1.1.1 — applique unicité + immuabilité de la référence avant écriture.
@@ -479,6 +531,33 @@ async fn save_org_config_cmd(
         "referencePrefix": cfg.reference_prefix,
         "referenceDigits": cfg.reference_digits,
     });
+    storeapp.bloc3_upsert("appSettings", payload).await?;
+    Ok(cfg)
+}
+
+#[tauri::command]
+async fn get_app_referentials_cmd(mode: String, profile: Option<ConnectionProfile>) -> AppResult<references::AppReferentials> {
+    let storeapp = open_store(&mode, profile).await?;
+    Ok(app_referentials(storeapp.as_ref()).await)
+}
+
+#[tauri::command]
+async fn save_app_referentials_cmd(
+    mode: String,
+    profile: Option<ConnectionProfile>,
+    actor_id: Option<String>,
+    actor_role: Option<String>,
+    config: references::AppReferentials,
+) -> AppResult<references::AppReferentials> {
+    let role = resolve_role(actor_role, actor_id, &mode)?;
+    business::require_write(&role, "appSettings")?;
+    let storeapp = open_store(&mode, profile).await?;
+    let cfg = loaded_app_referentials(storeapp.as_ref(), config).await;
+    let payload = serde_json::to_value(&cfg).map_err(|e| AppError::Message(e.to_string()))?;
+    let mut payload = payload;
+    if let Some(obj) = payload.as_object_mut() {
+        obj.insert("id".into(), serde_json::Value::String(references::APP_REFERENTIALS_ID.into()));
+    }
     storeapp.bloc3_upsert("appSettings", payload).await?;
     Ok(cfg)
 }
@@ -676,7 +755,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_readme_content, get_status, create_first_admin, local_login, list_users, create_user,
             set_user_active, test_postgres, save_postgres_password, entra_authorize, entra_exchange, fleet_sync_status, unified_vehicles_cmd,
-            fleet_list_cmd, fleet_upsert_cmd, fleet_delete_cmd, fleet_delete_batch_cmd, get_org_config_cmd, save_org_config_cmd, fleet_import_cmd, save_export_file,
+            fleet_list_cmd, fleet_upsert_cmd, fleet_delete_cmd, fleet_delete_batch_cmd, get_org_config_cmd, save_org_config_cmd, get_app_referentials_cmd, save_app_referentials_cmd, fleet_import_cmd, save_export_file,
             admin_list_users, admin_create_user, admin_update_user, admin_reset_user_password, admin_delete_user,
             get_my_profile, update_my_profile, change_my_password,
             bloc3_list_alerts, bloc3_run_cycle, bloc3_acknowledge, bloc3_preview_emails,

@@ -4,6 +4,7 @@ import { fleetSyncStatus, unifiedVehicles, errMsg, type ListSyncStatus, type Uni
 import type { ConnectionProfile } from "../lib/api";
 import { SortableColumnHeader, type SortState } from "./Sortable";
 import { compareCellValues, nextSortState } from "../lib/tableSort";
+import TablePagination, { loadPageSize, type PageSize } from "./TablePagination";
 
 export default function DataExplorer({ mode, profile }: { mode: string; profile: ConnectionProfile | null }) {
   const { t } = useTranslation();
@@ -20,7 +21,10 @@ export default function DataExplorer({ mode, profile }: { mode: string; profile:
   }, [mode, profile]);
   useEffect(() => { void load(); }, [load]);
   // V0.3.9 — tri chevrons du tableau parc unifié.
-  const [sort, setSort] = useState<SortState | null>(null);
+  const [sort, setSort] = useState<SortState | null>({ key: "ref", direction: "asc" });
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<PageSize>(() => loadPageSize("data-explorer"));
+  const onPageSizeChange = useCallback((size: PageSize) => { setPageSize(size); setPage(1); }, []);
   const onSort = (key: string) => setSort((cur) => nextSortState(cur, key));
   const sorted = useMemo(() => {
     if (!sort) return vehicles;
@@ -40,6 +44,8 @@ export default function DataExplorer({ mode, profile }: { mode: string; profile:
       .sort((a, b) => compareCellValues(val(a.v), val(b.v)) * dir || a.i - b.i)
       .map((x) => x.v);
   }, [vehicles, sort]);
+  const pageRows = sorted.slice((page - 1) * pageSize, page * pageSize);
+  useEffect(() => { setPage(1); }, [sort]);
   const str = (v: unknown) => (typeof v === "string" && v ? v : "—");
   return (
     <section className="space-y-6">
@@ -71,7 +77,7 @@ export default function DataExplorer({ mode, profile }: { mode: string; profile:
               <SortableColumnHeader label={t("explorer.colStatus")} labelText={t("filters.status")} fieldKey="statut" sort={sort} onSort={onSort} className="py-1 pr-3" />
               <SortableColumnHeader label={t("explorer.colService")} labelText={t("filters.service")} fieldKey="service" sort={sort} onSort={onSort} className="py-1" />
             </tr></thead>
-            <tbody>{sorted.map((v, i) => (
+            <tbody>{pageRows.map((v, i) => (
               <tr key={i} className="border-t border-border">
                 <td className="py-1 pr-3">{str(v.compteur?.refId ?? v.compteur?.id)}</td>
                 <td className="py-1 pr-3">{str(v.specs?.immat)}</td>
@@ -82,6 +88,7 @@ export default function DataExplorer({ mode, profile }: { mode: string; profile:
             ))}</tbody>
           </table></div>
         )}
+        <TablePagination storageKey="data-explorer" total={sorted.length} page={page} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={onPageSizeChange} />
       </div>
     </section>
   );

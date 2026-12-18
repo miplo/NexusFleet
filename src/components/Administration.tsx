@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { adminCreateUser, adminDeleteUser, adminListUsers, adminResetUserPassword, adminUpdateUser, errMsg, type Role, type User } from "../lib/api";
-import { adminCtx, normalizeRole, type StoreCtx } from "../types/fleet-adapter";
+import { adminCtx, getAppReferentials, normalizeRole, roleCanWrite, saveAppReferentials, type StoreCtx } from "../types/fleet-adapter";
+import type { AppReferentials } from "../types/fleet";
+import { DEFAULT_APP_REFERENTIALS } from "../lib/schemas";
 import ModalDialog from "./ModalDialog";
 import { btnAdd, btnGhost, selectedRowClass } from "./ui";
 import { BulkDeleteBar, RowCheckbox, SelectAllCheckbox } from "./BulkSelection";
 import { BulkDeleteConfirmModal } from "./DeleteConfirmModal";
 import { SortableColumnHeader, sortByKey, type SortState } from "./Sortable";
 import { nextSortState } from "../lib/tableSort";
+import TablePagination, { loadPageSize, type PageSize } from "./TablePagination";
 import { OrganizationView } from "./ExtraViews";
 import EscalationSettingsPanel from "./EscalationSettingsPanel";
 import InfoHelpButton from "./InfoHelpButton";
@@ -16,7 +19,7 @@ import { loadAppVersion, silentCheckForUpdate, useAppVersion } from "../lib/upda
 import type { Update } from "@tauri-apps/plugin-updater";
 
 /** Onglets Administration : utilisateurs (défaut), organisation, à propos & mises à jour (V1.0.2). */
-export type AdminTab = "users" | "organisation" | "about";
+export type AdminTab = "users" | "organisation" | "referentials" | "about";
 
 /**
  * V1.0.2 — Panneau « À propos & Mises à jour » (Administration) : version installée,
@@ -81,6 +84,78 @@ function AboutUpdatesPanel({ ctx }: { ctx: StoreCtx }) {
   );
 }
 
+type ReferentialKey = keyof AppReferentials;
+const REFERENTIAL_KEYS: ReferentialKey[] = ["sitesRattachement", "parkings", "services", "budgets", "typesCarburant"];
+const referentialText = (refs: AppReferentials): Record<ReferentialKey, string> => ({
+  sitesRattachement: refs.sitesRattachement.join("\n"),
+  parkings: refs.parkings.join("\n"),
+  services: refs.services.join("\n"),
+  budgets: refs.budgets.join("\n"),
+  typesCarburant: refs.typesCarburant.join("\n"),
+});
+const referentialLines = (text: string): string[] => text.split(/\r?\n/).map((v) => v.trim()).filter(Boolean);
+
+function ReferentialsPanel({ ctx }: { ctx: StoreCtx }) {
+  const { t } = useTranslation();
+  const [refs, setRefs] = useState<AppReferentials>(DEFAULT_APP_REFERENTIALS);
+  const [drafts, setDrafts] = useState<Record<ReferentialKey, string>>(referentialText(DEFAULT_APP_REFERENTIALS));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const readOnly = !roleCanWrite(ctx.session?.role, "appSettings");
+
+  useEffect(() => {
+    let cancelled = false;
+    getAppReferentials({ mode: ctx.mode, profile: ctx.profile, session: ctx.session }).then((c) => {
+      if (cancelled) return;
+      setRefs(c);
+      setDrafts(referentialText(c));
+    }).catch((e) => setError(errMsg(e)));
+    return () => { cancelled = true; };
+  }, [ctx.mode, ctx.profile, ctx.session]);
+
+  const save = async () => {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const next: AppReferentials = {
+        sitesRattachement: referentialLines(drafts.sitesRattachement),
+        parkings: referentialLines(drafts.parkings),
+        services: referentialLines(drafts.services),
+        budgets: referentialLines(drafts.budgets),
+        typesCarburant: referentialLines(drafts.typesCarburant),
+      };
+      const saved = await saveAppReferentials(ctx, next);
+      setRefs(saved); setDrafts(referentialText(saved)); setNotice(t("referentials.saved"));
+    } catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow">
+      <div>
+        <h2 className="text-lg font-semibold">{t("referentials.tab")}</h2>
+        <p className="mt-1 text-sm text-muted">{t("referentials.hint")}</p>
+      </div>
+      {error && <div className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950 dark:text-red-200" role="alert">{error}</div>}
+      {notice && <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" role="status">{notice}</div>}
+      <div className="grid gap-4 sm:grid-cols-2">
+        {REFERENTIAL_KEYS.map((key) => (
+          <label key={key} className="block text-sm">
+            <span className="mb-1 block font-medium">{t(`referentials.${key}`)}</span>
+            <textarea className="min-h-28 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm" value={drafts[key]} disabled={readOnly || busy}
+              onChange={(e) => setDrafts((p) => ({ ...p, [key]: e.target.value }))} />
+          </label>
+        ))}
+      </div>
+      <p className="text-xs text-muted">{t("referentials.entryHint")}</p>
+      {readOnly && <p className="text-xs text-muted">{t("escalation.readOnlyHint")}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={btnAdd} disabled={readOnly || busy} onClick={() => void save()}>{t("common.save")}</button>
+        <button type="button" className={btnGhost} disabled={busy} onClick={() => setDrafts(referentialText(refs))}>{t("common.cancel")}</button>
+      </div>
+    </div>
+  );
+}
+
 const ROLES: Role[] = ["Admin", "FleetManager", "Direction", "FieldAgent"];
 const cls = "w-full rounded-lg border border-border bg-card px-3 py-2 text-sm";
 const roleBadge: Record<Role, string> = {
@@ -136,6 +211,9 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
   const [statusFilter, setStatusFilter] = useState("");
   // V0.3.9 — tri chevrons des utilisateurs.
   const [sort, setSort] = useState<SortState | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<PageSize>(() => loadPageSize("administration-users"));
+  const onPageSizeChange = useCallback((size: PageSize) => { setPageSize(size); setPage(1); }, []);
   const onSort = (key: string) => setSort((cur) => nextSortState(cur, key));
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState<UserFormState>(emptyForm());
@@ -189,12 +267,14 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
     }));
     return sortByKey(withLabels, sort, undefined).map((w) => w.u);
   }, [users, search, roleFilter, statusFilter, t, sort]);
+  const pageRows = visible.slice((page - 1) * pageSize, page * pageSize);
+  useEffect(() => { setPage(1); }, [search, roleFilter, statusFilter, sort]);
 
   const activeAdminCount = users.filter((u) => normalizeRole(u.role) === "Admin" && u.isActive).length;
   const isLastActiveAdmin = (u: User) => normalizeRole(u.role) === "Admin" && u.isActive && activeAdminCount <= 1;
   const roleKey = (r: Role | string) => `roles.${normalizeRole(r) ?? r}`;
   // V1.1.1 — sélection des lignes visibles affichées (sauf soi-même) ; reset sur filtres/recherche.
-  const visibleIds = visible.filter((u) => !isSelf(u)).map((u) => u.id);
+  const visibleIds = pageRows.filter((u) => !isSelf(u)).map((u) => u.id);
   const allSel = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
   const someSel = visibleIds.some((id) => selectedIds.has(id));
   const toggleAll = (checked: boolean) => setSelectedIds((p) => { const n = new Set(p); for (const id of visibleIds) { if (checked) n.add(id); else n.delete(id); } return n; });
@@ -311,6 +391,15 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
         <button
           type="button"
           role="tab"
+          aria-selected={adminTab === "referentials"}
+          onClick={() => setAdminTab("referentials")}
+          className={`rounded-lg px-3 py-1.5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-accent ${adminTab === "referentials" ? "bg-accent text-white hover:bg-accent-dark" : "border border-border bg-card"}`}
+        >
+          🗂 {t("referentials.tab")}
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={adminTab === "about"}
           onClick={() => setAdminTab("about")}
           className={`rounded-lg px-3 py-1.5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-accent ${adminTab === "about" ? "bg-accent text-white hover:bg-accent-dark" : "border border-border bg-card"}`}
@@ -325,6 +414,8 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
           <OrganizationView ctx={ctx} />
           <EscalationSettingsPanel ctx={ctx} />
         </div>
+      ) : adminTab === "referentials" ? (
+        <ReferentialsPanel ctx={ctx} />
       ) : (
       <>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -373,7 +464,7 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
               </tr>
             </thead>
             <tbody>
-              {visible.map((u) => {
+              {pageRows.map((u) => {
                 const r = (normalizeRole(u.role) ?? u.role) as Role;
                 return (
                   <tr key={u.id} className={`border-t border-border hover:bg-surface ${selectedRowClass(selectedIds.has(u.id) && !isSelf(u))}`}>
@@ -397,6 +488,7 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
           </table>
         </div>
       )}
+      <TablePagination storageKey="administration-users" total={visible.length} page={page} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={onPageSizeChange} />
 
       {creating && (
         <ModalDialog title={t("admin.newUser")} onClose={closeCreate}>

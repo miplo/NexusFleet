@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { FieldDef, ListDef } from "../lib/schemas";
+import { parseMultiValue, type FieldDef, type ListDef } from "../lib/schemas";
 import type { Row } from "./CrudTable";
 import { btnGhost, btnPrimary } from "./ui";
 import InfoHelpButton from "./InfoHelpButton";
@@ -52,6 +52,7 @@ export function CrudForm({ def, initial, onCancel, onSave, busy, lookupOptions, 
           if (!payload.budget || !String(payload.budget).trim()) payload.budget = "Budget général";
           if (payload.reference) payload.refId = payload.reference;
         }
+        for (const f of def.fields) if (f.kind === "multi") payload[f.key] = parseMultiValue(payload[f.key]);
         onSave(payload);
       }}
       className={embedded ? "space-y-4" : "space-y-4 rounded-2xl border border-border bg-card p-5 shadow"}
@@ -108,6 +109,27 @@ function FieldInput({ field, value, onChange, lookupOptions }: {
   }
   if (field.kind === "bool") {
     return <label className="flex items-center gap-2">{label}<input type="checkbox" className="h-5 w-5 accent-[#62a6a7]" checked={value === true} onChange={(e) => onChange(e.target.checked)} /></label>;
+  }
+  if (field.kind === "multi") {
+    const selected = parseMultiValue(value);
+    const options = field.options ?? [];
+    const toggle = (option: string) => onChange(selected.includes(option) ? selected.filter((v) => v !== option) : [...selected, option]);
+    const extra = selected.filter((v) => !options.includes(v));
+    return (
+      <div className="block sm:col-span-2">
+        {label}
+        <div className="flex flex-wrap gap-2">
+          {options.map((option) => (
+            <label key={option} className="flex items-center gap-1.5 rounded-lg border border-border px-2 py-1 text-xs">
+              <input type="checkbox" className="h-4 w-4 accent-[#62a6a7]" checked={selected.includes(option)} onChange={() => toggle(option)} />
+              {option}
+            </label>
+          ))}
+          {options.length === 0 && <span className="text-xs text-muted">{t("referentials.empty")}</span>}
+        </div>
+        {extra.length > 0 && <p className="mt-1 text-xs text-muted">{t("referentials.keptValues", { values: extra.join(", ") })}</p>}
+      </div>
+    );
   }
   if (field.kind === "select") {
     return (

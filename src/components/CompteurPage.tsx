@@ -1,18 +1,20 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { AppReferentials } from "../types/fleet";
 import type { Row } from "./CrudTable";
 import { btnAdd, btnGhost, selectedRowClass, strVal } from "./ui";
 import { BUDGETS, SERVICES } from "../lib/schemas";
-import { distinctFilterOptions, mergeFilterOptions, nextSortState } from "../lib/tableSort";
+import { DEFAULT_COMPTEUR_SORT, distinctFilterOptions, mergeFilterOptions, nextSortState } from "../lib/tableSort";
 import { FilterSelect, SortableColumnHeader, sortByKey, type SortState } from "./Sortable";
+import TablePagination, { loadPageSize, type PageSize } from "./TablePagination";
 import InfoHelpButton from "./InfoHelpButton";
 import { BulkDeleteBar, RowCheckbox, SelectAllCheckbox } from "./BulkSelection";
 import { BulkDeleteConfirmModal } from "./DeleteConfirmModal";
 import { rowLabel } from "./ui";
 
 /** Page dediee Compteur vehicules : recherche + tableau compteur uniquement (+ AJOUT COMPTEUR). */
-export default function CompteurPage({ rows, canWrite, onAdd, onImport, onEdit, onDelete, onBulkDelete }: {
-  rows: Row[]; canWrite: boolean;
+export default function CompteurPage({ rows, refs, vehicleLabel, canWrite, onAdd, onImport, onEdit, onDelete, onBulkDelete }: {
+  rows: Row[]; refs?: AppReferentials; vehicleLabel?: (r: Row) => string; canWrite: boolean;
   onAdd: () => void; onImport: () => void;
   onEdit: (r: Row) => void; onDelete: (r: Row) => void;
   onBulkDelete?: (rows: Row[]) => void;
@@ -20,34 +22,41 @@ export default function CompteurPage({ rows, canWrite, onAdd, onImport, onEdit, 
   const { t, i18n } = useTranslation();
   const [search, setSearch] = useState("");
   const [site, setSite] = useState("");
+  const [parking, setParking] = useState("");
   const [service, setService] = useState("");
   const [budget, setBudget] = useState("");
   const [dispo, setDispo] = useState("");
-  const [sort, setSort] = useState<SortState | null>(null);
+  const [sort, setSort] = useState<SortState | null>({ ...DEFAULT_COMPTEUR_SORT });
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkOpen, setBulkOpen] = useState(false);
+  const storageKey = "compteur-page";
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<PageSize>(() => loadPageSize(storageKey));
+  const onPageSizeChange = useCallback((size: PageSize) => { setPageSize(size); setPage(1); }, []);
   const onSort = (key: string) => setSort((cur) => nextSortState(cur, key));
   const q = search.trim().toLowerCase();
   const filtered = useMemo(() => {
     const list = rows.filter((r) =>
       (!site || String(r.siteRattachement ?? "") === site) &&
+      (!parking || String(r.parking ?? "") === parking) &&
       (!service || String(r.service ?? "") === service) &&
       (!budget || String(r.budget ?? "") === budget) &&
       (!dispo || (r.disponible === true) === (dispo === "true")) &&
-      (!q || [r.refId, r.id, r.service, r.budget, r.siteRattachement, r.parking].some((v) => String(v ?? "").toLowerCase().includes(q))),
+      (!q || [r.reference, r.refId, r.id, r.service, r.budget, r.siteRattachement, r.parking, vehicleLabel?.(r)].some((v) => String(v ?? "").toLowerCase().includes(q))),
     );
     return sortByKey(list, sort, i18n.language);
-  }, [rows, site, service, budget, dispo, q, sort, i18n.language]);
-  // V1.0.1 — le Compteur est l'affectation opérationnelle (cf. aide specsVsCompteur), pas la fiche technique.
-  const hasActiveFilter = search.trim() !== "" || site !== "" || service !== "" || budget !== "" || dispo !== "";
-  const resetFilters = () => { setSearch(""); setSite(""); setService(""); setBudget(""); setDispo(""); };
+  }, [rows, site, parking, service, budget, dispo, q, sort, i18n.language, vehicleLabel]);
+  const pageRows = useMemo(() => filtered.slice((page - 1) * pageSize, page * pageSize), [filtered, page, pageSize]);
+  useEffect(() => { setPage(1); }, [site, parking, service, budget, dispo, search, sort]);
+  const hasActiveFilter = search.trim() !== "" || site !== "" || parking !== "" || service !== "" || budget !== "" || dispo !== "";
+  const resetFilters = () => { setSearch(""); setSite(""); setParking(""); setService(""); setBudget(""); setDispo(""); };
   // V1.1.1 — sélection multiple (réinitialisée à chaque changement de filtre/vue).
-  const visibleIds = filtered.map((r) => String(r.id ?? ""));
+  const visibleIds = pageRows.map((r) => String(r.id ?? ""));
   const allSel = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
   const someSel = visibleIds.some((id) => selectedIds.has(id));
   const toggleAll = (checked: boolean) => setSelectedIds((p) => { const n = new Set(p); for (const id of visibleIds) { if (checked) n.add(id); else n.delete(id); } return n; });
   const toggleOne = (id: string, checked: boolean) => setSelectedIds((p) => { const n = new Set(p); if (checked) n.add(id); else n.delete(id); return n; });
-  useEffect(() => { setSelectedIds(new Set()); setBulkOpen(false); }, [search, site, service, budget, dispo]);
+  useEffect(() => { setSelectedIds(new Set()); setBulkOpen(false); }, [search, site, parking, service, budget, dispo]);
   return (
     <section className="space-y-4">
       <div>
@@ -56,9 +65,10 @@ export default function CompteurPage({ rows, canWrite, onAdd, onImport, onEdit, 
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <input className="w-64 rounded-lg border border-border bg-card px-3 py-2 text-sm" placeholder={t("common.search")} value={search} onChange={(e) => setSearch(e.target.value)} aria-label={t("common.search")} />
-        <FilterSelect label={t("filters.site")} value={site} onChange={setSite} options={distinctFilterOptions(rows, "siteRattachement")} allLabel={`${t("filters.all")} — ${t("filters.site")}`} />
-        <FilterSelect label={t("filters.service")} value={service} onChange={setService} options={mergeFilterOptions([...SERVICES], distinctFilterOptions(rows, "service"))} allLabel={`${t("filters.all")} — ${t("filters.service")}`} />
-        <FilterSelect label={t("filters.budget")} value={budget} onChange={setBudget} options={mergeFilterOptions([...BUDGETS], distinctFilterOptions(rows, "budget"))} allLabel={`${t("filters.all")} — ${t("filters.budget")}`} />
+        <FilterSelect label={t("filters.site")} value={site} onChange={setSite} options={mergeFilterOptions(refs?.sitesRattachement ?? [], distinctFilterOptions(rows, "siteRattachement"))} allLabel={`${t("filters.all")} — ${t("filters.site")}`} />
+        <FilterSelect label={t("quality.field.parking")} value={parking} onChange={setParking} options={mergeFilterOptions(refs?.parkings ?? [], distinctFilterOptions(rows, "parking"))} allLabel={`${t("filters.all")} — ${t("quality.field.parking")}`} />
+        <FilterSelect label={t("filters.service")} value={service} onChange={setService} options={mergeFilterOptions(refs?.services ?? [...SERVICES], distinctFilterOptions(rows, "service"))} allLabel={`${t("filters.all")} — ${t("filters.service")}`} />
+        <FilterSelect label={t("filters.budget")} value={budget} onChange={setBudget} options={mergeFilterOptions(refs?.budgets ?? [...BUDGETS], distinctFilterOptions(rows, "budget"))} allLabel={`${t("filters.all")} — ${t("filters.budget")}`} />
         <FilterSelect label={t("filters.availability")} value={dispo} onChange={setDispo} options={[{ value: "true", label: t("filters.available") }, { value: "false", label: t("filters.unavailable") }]} allLabel={`${t("filters.all")} — ${t("filters.availability")}`} />
         {hasActiveFilter && (
           <button type="button" className={btnGhost} onClick={resetFilters}>{t("filters.reset")}</button>
@@ -87,16 +97,16 @@ export default function CompteurPage({ rows, canWrite, onAdd, onImport, onEdit, 
             <th className="px-3 py-2 text-right">{t("common.actions")}</th>
           </tr></thead>
           <tbody>
-            {filtered.map((r, i) => (
+            {pageRows.map((r, i) => (
               <tr key={String(r.id ?? i)} className={`border-t border-border hover:bg-surface ${selectedRowClass(selectedIds.has(String(r.id ?? "")))}`}>
                 <td className="px-3 py-2"><RowCheckbox checked={selectedIds.has(String(r.id ?? ""))} label={rowLabel(r)} onChange={(v) => toggleOne(String(r.id ?? ""), v)} /></td>
                 <td className="px-3 py-2 font-medium">{strVal(r.reference ?? r.refId ?? r.id)}</td>
-                <td className="px-3 py-2">{strVal(r.vehiculeSpecId)}</td>
+                <td className="px-3 py-2">{vehicleLabel?.(r) ?? strVal(r.vehiculeSpecId)}</td>
                 <td className="px-3 py-2">{strVal(r.siteRattachement)}</td>
                 <td className="px-3 py-2">{strVal(r.parking)}</td>
                 <td className="px-3 py-2">{strVal(r.assurance)}</td>
                 <td className="max-w-[180px] truncate px-3 py-2">{strVal(r.photoUrl)}</td>
-                <td className="px-3 py-2">{r.disponible === true ? t("common.yes") : r.disponible === false ? t("common.no") : "—"}</td>
+                <td className="px-3 py-2">{r.disponible === true ? t("common.yes").toUpperCase() : r.disponible === false ? t("common.no").toUpperCase() : "—"}</td>
                 <td className="px-3 py-2">{strVal(r.service)}</td>
                 <td className="px-3 py-2">{strVal(r.budget)}</td>
                 <td className="whitespace-nowrap px-3 py-2 text-right">
@@ -107,8 +117,9 @@ export default function CompteurPage({ rows, canWrite, onAdd, onImport, onEdit, 
             ))}
             {filtered.length === 0 && <tr><td colSpan={11} className="px-3 py-6 text-center text-muted">{t("common.empty")}</td></tr>}
           </tbody>
-        </table>
-      </div>
+          </table>
+        </div>
+      <TablePagination storageKey={storageKey} total={filtered.length} page={page} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={onPageSizeChange} />
     </section>
   );
 }

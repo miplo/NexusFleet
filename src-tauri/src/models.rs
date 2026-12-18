@@ -169,7 +169,50 @@ choice_enum!(ModeAcquisition, (AchatComptant,"Achat comptant"),(Leasing,"Leasing
 choice_enum!(TypeIntervention, (Preventif,"Préventif"),(Curatif,"Curatif"));
 choice_enum!(TypeControle, (Ct,"CT"),(Mines,"Mines"),(Vgp,"VGP"),(Hayon,"Hayon"),(Tachygraphe,"Tachygraphe"));
 choice_enum!(SourceReleve, (Manuelle,"Manuelle"),(Reservation,"Réservation"),(Entretien,"Entretien"),(Carburant,"Carburant"));
-choice_enum!(TypesCarb, (Essence,"Essence"),(Gasoil,"Gasoil"),(Gnr,"GNR"),(Gpl,"GPL"));
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
+#[serde(transparent)]
+pub struct TypesCarb(#[serde(deserialize_with = "deserialize_types_carb")] pub Vec<String>);
+
+#[allow(clippy::manual_pattern_char_comparison)]
+pub fn parse_multi_value(raw: &str) -> Vec<String> {
+    let t = raw.trim();
+    if t.is_empty() { return Vec::new(); }
+    let inner = if t.starts_with('[') && t.ends_with(']') { &t[1..t.len() - 1] } else { t };
+    inner
+        .split(|c| c == ',' || c == '|' || c == ';')
+        .map(|v| v.trim().trim_matches('"').trim().trim_matches('\'').trim())
+        .filter(|v| !v.is_empty())
+        .fold(Vec::new(), |mut out, v| {
+            if !out.iter().any(|e: &String| e.eq_ignore_ascii_case(v)) { out.push(v.to_owned()); }
+            out
+        })
+}
+
+pub fn json_values(value: &serde_json::Value) -> Vec<String> {
+    match value {
+        serde_json::Value::String(s) => parse_multi_value(s),
+        serde_json::Value::Array(a) => a.iter().flat_map(json_values).collect(),
+        serde_json::Value::Number(n) => vec![n.to_string()],
+        _ => Vec::new(),
+    }
+}
+
+fn deserialize_types_carb<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
+where D: serde::Deserializer<'de> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Raw { List(Vec<serde_json::Value>), Text(String), Null(()) }
+    let raw = Raw::deserialize(deserializer)?;
+    let values = match raw {
+        Raw::List(items) => items.iter().flat_map(json_values).collect::<Vec<_>>(),
+        Raw::Text(s) => parse_multi_value(&s),
+        Raw::Null(()) => Vec::new(),
+    };
+    Ok(values.into_iter().fold(Vec::new(), |mut out: Vec<String>, v| {
+        if !out.iter().any(|e| e.eq_ignore_ascii_case(&v)) { out.push(v); }
+        out
+    }))
+}
 choice_enum!(StatutDossierSinistre, (Ouvert,"Ouvert"),(EnCours,"En cours"),(Clos,"Clos"));
 choice_enum!(OrigineConflit, (EntretienProgramme,"Entretien programmé"),(ImmobilisationPanne,"Immobilisation / Panne"),(ProlongationGarage,"Prolongation garage"));
 choice_enum!(StatutConflit, (ATraiter,"À traiter"),(AgentNotifie,"Agent notifié"),(Resolu,"Résolu"));
@@ -281,5 +324,16 @@ mod tests {
             assert_eq!(Role::from_str(r.as_str()), Some(r));
         }
         assert_eq!(Role::from_str("Nope"), None);
+    }
+    #[test]
+    fn types_carb_tolerant_multi_values() {
+        let multi: CarteCarb = serde_json::from_value(serde_json::json!({"id":"1","typesCarb":["Diesel","Essence"]})).unwrap();
+        assert_eq!(multi.types_carb.0, vec!["Diesel", "Essence"]);
+        let legacy: CarteCarb = serde_json::from_value(serde_json::json!({"id":"2","typesCarb":"Diesel"})).unwrap();
+        assert_eq!(legacy.types_carb.0, vec!["Diesel"]);
+        let csv = parse_multi_value("[\"Diesel\",\"Essence\"]");
+        assert_eq!(csv, vec!["Diesel", "Essence"]);
+        let out = serde_json::to_value(&multi).unwrap();
+        assert_eq!(out["typesCarb"], serde_json::json!(["Diesel", "Essence"]));
     }
 }

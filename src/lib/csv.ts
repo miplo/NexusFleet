@@ -1,9 +1,13 @@
-import type { FleetListKey } from "../types/fleet";
-import { listDef } from "./schemas";
+import type { AppReferentials, FleetListKey } from "../types/fleet";
+import { listDef, parseMultiValue } from "./schemas";
 
 /** V1.1.1 — parsing CSV RFC-4180 complet (guillemets, cellules multi-lignes, BOM, `<br>`). */
 export function cleanCsvCell(v: string): string {
   return v.replace(/\uFEFF/g, "").replace(/<br\s*\/?>/gi, "\n").trim();
+}
+
+export function parseCsvMultiCell(v: string): string[] {
+  return parseMultiValue(v);
 }
 
 /** V1.1.1 — délimiteur auto-détecté sur la première ligne non vide (hors guillemets). */
@@ -55,8 +59,8 @@ export interface CsvHeaderMap {
 }
 
 /** V1.1.1 — associe les colonnes d'un fichier à celles attendues par clé/libellé/alias (tolère réordonnancement, colonnes surnuméraires). */
-export function matchCsvHeaders(headers: string[], listKey: FleetListKey): CsvHeaderMap {
-  const def = listDef(listKey);
+export function matchCsvHeaders(headers: string[], listKey: FleetListKey, refs?: AppReferentials): CsvHeaderMap {
+  const def = listDef(listKey, refs);
   const candidates = new Map<string, number>();
   def.fields.forEach((f, fi) => {
     const names = [f.key, f.label, ...f.aliases, ...(f.isReference ? ["refid"] : [])];
@@ -77,8 +81,8 @@ export function matchCsvHeaders(headers: string[], listKey: FleetListKey): CsvHe
 }
 
 /** Colonnes attendues dans l'ordre exact des FieldDef (libellés affichés). */
-export function expectedColumns(listKey: FleetListKey): string[] {
-  return listDef(listKey).fields.map((f) => f.label);
+export function expectedColumns(listKey: FleetListKey, refs?: AppReferentials): string[] {
+  return listDef(listKey, refs).fields.map((f) => f.label);
 }
 
 export function escapeCsvCell(v: string, delimiter: ";" | "," = ";"): string {
@@ -87,14 +91,15 @@ export function escapeCsvCell(v: string, delimiter: ";" | "," = ";"): string {
 }
 
 /** Modèle CSV vide : BOM UTF-8, séparateur `;`, en-têtes exacts + ligne d'exemple. */
-export function buildCsvTemplate(listKey: FleetListKey): string {
-  const def = listDef(listKey);
+export function buildCsvTemplate(listKey: FleetListKey, refs?: AppReferentials): string {
+  const def = listDef(listKey, refs);
   const headers = def.fields.map((f) => f.label);
   const example = def.fields.map((f) => {
     if (f.kind === "reference") return "";
     if (f.kind === "date" || f.kind === "datetime") return "2026-01-15";
     if (f.kind === "number" || f.kind === "money") return "0";
     if (f.kind === "bool") return "false";
+    if (f.kind === "multi") return "Essence|Gasoil";
     return "";
   });
   return `\uFEFF${headers.join(";")}\r\n${example.map((c) => escapeCsvCell(c)).join(";")}\r\n`;
@@ -105,8 +110,8 @@ export function templateFileName(listKey: FleetListKey): string {
 }
 
 /** Télécharge le modèle CSV (BOM + `;`) via le backend Tauri si disponible, sinon navigateur. */
-export async function downloadCsvTemplate(listKey: FleetListKey): Promise<void> {
-  const content = buildCsvTemplate(listKey);
+export async function downloadCsvTemplate(listKey: FleetListKey, refs?: AppReferentials): Promise<void> {
+  const content = buildCsvTemplate(listKey, refs);
   const name = templateFileName(listKey);
   try {
     const { saveExportFile } = await import("../types/fleet-adapter");

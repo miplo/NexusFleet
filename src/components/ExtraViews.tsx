@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { UnifiedVehicle } from "../types/fleet";
 import { isObsolete, lastKmFor } from "../lib/business";
@@ -11,12 +11,15 @@ import { bloc3CanWrite, bloc3GpsException, bloc3ListCnil, bloc3SimulateObd, errM
 import { generateNextReference, normalizeReferenceDigits, normalizeReferencePrefix } from "../lib/references";
 import type { CnilAuditEntry } from "../types/fleet";
 import InfoHelpButton from "./InfoHelpButton";
-import { useEffect } from "react";
+import TablePagination, { loadPageSize, type PageSize } from "./TablePagination";
 
 export function RenewalLom({ vehicles, releves }: { vehicles: UnifiedVehicle[]; releves: Row[] }) {
   const { t } = useTranslation();
   const [horizon, setHorizon] = useState(5);
   const [sort, setSort] = useState<SortState | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<PageSize>(() => loadPageSize("renewal-lom"));
+  const onPageSizeChange = useCallback((size: PageSize) => { setPageSize(size); setPage(1); }, []);
   const onSort = (key: string) => setSort((cur) => nextSortState(cur, key));
   const rows = vehicles.filter((v) => v.specs).map((v) => {
     const km = v.specs ? lastKmFor(v.specs.id, releves as never) : null;
@@ -41,6 +44,8 @@ export function RenewalLom({ vehicles, releves }: { vehicles: UnifiedVehicle[]; 
       .sort((a, b) => compareCellValues(val(a.r), val(b.r)) * dir || a.i - b.i)
       .map((x) => x.r);
   }, [rows, sort]);
+  const pageRows = sorted.slice((page - 1) * pageSize, page * pageSize);
+  useEffect(() => { setPage(1); }, [sort]);
   const obsolete = rows.filter((r) => r.obsolete);
   const avgValue = vehicles.length ? vehicles.reduce((s, v) => s + (v.specs?.valeurHt ?? 18000), 0) / vehicles.length : 18000;
   return (
@@ -66,7 +71,7 @@ export function RenewalLom({ vehicles, releves }: { vehicles: UnifiedVehicle[]; 
             <SortableColumnHeader label={t("lom.status")} labelText={t("lom.status")} fieldKey="statut" sort={sort} onSort={onSort} />
           </tr></thead>
           <tbody>
-            {sorted.map(({ v, km, obsolete: ob }, i) => (
+            {pageRows.map(({ v, km, obsolete: ob }, i) => (
               <tr key={i} className="border-t border-border">
                 <td className="px-3 py-2 font-medium">{v.specs?.immat ?? v.specs?.titre ?? "—"}</td>
                 <td className="px-3 py-2">{v.specs?.miseEnCirc ?? "—"}</td>
@@ -79,6 +84,7 @@ export function RenewalLom({ vehicles, releves }: { vehicles: UnifiedVehicle[]; 
           </tbody>
         </table>
       </div>
+      <TablePagination storageKey="renewal-lom" total={sorted.length} page={page} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={onPageSizeChange} />
     </section>
   );
 }

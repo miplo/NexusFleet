@@ -1,7 +1,8 @@
 //! V1.1.1 — references auto-generees immuables : `<PREFIXE><CODE><SEQUENCE>`.
 
-use crate::models::{AppError, AppResult};
+use crate::models::{json_values, AppError, AppResult};
 use serde::{Deserialize, Serialize};
+use std::cmp::Ordering;
 
 pub const DEFAULT_PREFIX: &str = "HTCPT";
 pub const DEFAULT_DIGITS: u32 = 4;
@@ -82,6 +83,104 @@ impl OrganizationConfig {
     }
 }
 pub const ORG_CONFIG_ID: &str = "organization-config";
+pub const APP_REFERENTIALS_ID: &str = "app-referentials";
+
+pub const DEFAULT_SERVICES: &[&str] = &["Rando", "Chantier insertion", "OM", "Bâtiment Noël", "Bâtiment Hervé", "Jeunesse - RPE2", "Général", "Jeunesse - Tupac", "Jeunesse - Laurent"];
+pub const DEFAULT_BUDGETS: &[&str] = &["Budget général", "Rando", "Chantier insertion", "OM", "Voirie", "RPE 2", "Jeunesse"];
+pub const DEFAULT_TYPES_CARB: &[&str] = &["Essence", "Gasoil", "GNR", "GPL"];
+
+pub fn normalize_values(values: &[String]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for raw in values {
+        let v = raw.trim();
+        if v.is_empty() { continue; }
+        if !out.iter().any(|e| e.eq_ignore_ascii_case(v)) { out.push(v.to_owned()); }
+    }
+    out
+}
+
+pub fn values_from_json(value: &serde_json::Value) -> Vec<String> { json_values(value) }
+
+pub fn natural_cmp(a: &str, b: &str) -> Ordering {
+    let ac: Vec<char> = a.chars().collect();
+    let bc: Vec<char> = b.chars().collect();
+    let (mut i, mut j) = (0usize, 0usize);
+    while i < ac.len() && j < bc.len() {
+        if ac[i].is_ascii_digit() && bc[j].is_ascii_digit() {
+            let (si, sj) = (i, j);
+            while i < ac.len() && ac[i].is_ascii_digit() { i += 1; }
+            while j < bc.len() && bc[j].is_ascii_digit() { j += 1; }
+            let na: String = ac[si..i].iter().skip_while(|c| **c == '0').collect();
+            let nb: String = bc[sj..j].iter().skip_while(|c| **c == '0').collect();
+            match na.len().cmp(&nb.len()).then_with(|| na.cmp(&nb)) {
+                Ordering::Equal => {}
+                o => return o,
+            }
+        } else {
+            let ca = ac[i].to_lowercase().next().unwrap_or(ac[i]);
+            let cb = bc[j].to_lowercase().next().unwrap_or(bc[j]);
+            match ca.cmp(&cb) {
+                Ordering::Equal => { i += 1; j += 1; }
+                o => return o,
+            }
+        }
+    }
+    ac.len().cmp(&bc.len())
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AppReferentials {
+    pub sites_rattachement: Vec<String>,
+    pub parkings: Vec<String>,
+    pub services: Vec<String>,
+    pub budgets: Vec<String>,
+    pub types_carburant: Vec<String>,
+}
+
+impl Default for AppReferentials {
+    fn default() -> Self {
+        Self {
+            sites_rattachement: Vec::new(),
+            parkings: Vec::new(),
+            services: DEFAULT_SERVICES.iter().map(|s| s.to_string()).collect(),
+            budgets: DEFAULT_BUDGETS.iter().map(|s| s.to_string()).collect(),
+            types_carburant: DEFAULT_TYPES_CARB.iter().map(|s| s.to_string()).collect(),
+        }
+    }
+}
+
+impl AppReferentials {
+    pub fn normalized(&self) -> Self {
+        Self {
+            sites_rattachement: normalize_values(&self.sites_rattachement),
+            parkings: normalize_values(&self.parkings),
+            services: normalize_values(&self.services),
+            budgets: normalize_values(&self.budgets),
+            types_carburant: normalize_values(&self.types_carburant),
+        }
+    }
+
+    pub fn merge(&mut self, other: &Self) {
+        for v in &other.sites_rattachement { self.add("sitesRattachement", v); }
+        for v in &other.parkings { self.add("parkings", v); }
+        for v in &other.services { self.add("services", v); }
+        for v in &other.budgets { self.add("budgets", v); }
+        for v in &other.types_carburant { self.add("typesCarburant", v); }
+    }
+
+    pub fn add(&mut self, key: &str, value: &str) {
+        let target = match key {
+            "sitesRattachement" => &mut self.sites_rattachement,
+            "parkings" => &mut self.parkings,
+            "services" => &mut self.services,
+            "budgets" => &mut self.budgets,
+            "typesCarburant" => &mut self.types_carburant,
+            _ => return,
+        };
+        if !target.iter().any(|e| e.eq_ignore_ascii_case(value.trim())) { target.push(value.trim().to_owned()); }
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -107,5 +206,21 @@ mod tests {
         assert_eq!(cfg.next_for("specs", &[]).unwrap(), "HTCPTSV0001");
         assert_eq!(cfg.next_for("compteur", &[]).unwrap(), "HTCPTCV0001");
         assert_eq!(cfg.next_for("entretiens", &[]).unwrap(), "HTCPTEV0001");
+    }
+    #[test] fn natural_reference_sort() {
+        let mut refs = vec!["HTCPTSV0038", "HTCPTSV0002", "HTCPTSV0001", "HTCPTSV0010", "HTCPTSV0009"];
+        refs.sort_by(|a, b| natural_cmp(a, b));
+        assert_eq!(refs, vec!["HTCPTSV0001", "HTCPTSV0002", "HTCPTSV0009", "HTCPTSV0010", "HTCPTSV0038"]);
+    }
+    #[test] fn referentials_merge_and_keep_current_values() {
+        let mut cfg = AppReferentials::default();
+        cfg.add("services", "Service local");
+        cfg.add("typesCarburant", "Diesel");
+        cfg = cfg.normalized();
+        assert!(cfg.services.contains(&"Service local".to_string()));
+        assert!(cfg.services.contains(&"Rando".to_string()));
+        assert!(cfg.types_carburant.contains(&"Diesel".to_string()));
+        assert_eq!(cfg.types_carburant.iter().filter(|v| v.as_str() == "Essence").count(), 1);
+        assert_eq!(values_from_json(&serde_json::json!(["Diesel", "Essence"])), vec!["Diesel", "Essence"]);
     }
 }
