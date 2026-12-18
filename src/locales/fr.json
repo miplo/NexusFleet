@@ -282,7 +282,9 @@
     "months": "mois",
     "comment": "Commentaire",
     "specsTitle": "Spécifications véhicule",
-    "specsHint": "Enregistrement technique et administratif du véhicule (titre/ID, catégorie, marque, version, énergie, genre, type, plaque, première inscription, dimensions pneumatiques, VIN, code certificat d'immatriculation, valeur HT, statut, date d'acquisition et mode, agenda Outlook, km/révision mensuelle, commentaire, CNIL/OBD). Aucun champ de spécifications de véhicule."
+    "specsHint": "Enregistrement technique et administratif du véhicule (titre/ID, catégorie, marque, version, énergie, genre, type, plaque, première inscription, dimensions pneumatiques, VIN, code certificat d'immatriculation, valeur HT, statut, date d'acquisition et mode, agenda Outlook, km/révision mensuelle, commentaire, CNIL/OBD). Aucun champ de spécifications de véhicule.",
+    "compteurTitle": "Compteur",
+    "compteurHint": "Compteur d'attribution (ref. ID, véhicule des spécifications, attachment site, parking, assurance, photo, disponibilité, service, budget). Aucun champ de contreur."
   },
   "csvImport": {
     "hint": "Choisir un fichier CSV (;;, , ou détection automatique tabulation): la première ligne est traitée comme en-tête lorsqu'elle correspond aux colonnes attendues (mapping basé sur le nom, réordonnement toléré), sinon les colonnes sont positionnelles dans l'ordre affiché. Référence vide = générée séquentiellement, référence fournie = conservée si unique. Dates DD/MM/YYYY ou YYYY-MM-DD, nombres \"1 234.56\" acceptés, sentinelles (;, -, N/A, null… ) traités comme vides. Véhicules résolus par référence (HTCPTSV…) ou plaque, contreurs par référence."
@@ -319,7 +321,17 @@
     "state": "État",
     "status": "Statut",
     "service": "Service",
-    "recordsShown": "Affichage"
+    "recordsShown": "Affichage",
+    "search": "Recherche",
+    "category": "Catégorie",
+    "energy": "Énergie",
+    "vehicleType": "Type véhicule",
+    "brand": "Marque",
+    "vehiclesShown": "Véhicules affichés",
+    "budget": "Budget",
+    "availability": "Disponibilité",
+    "interventionType": "Type d'intervention",
+    "provider": "Fournisseur"
   },
 "lom": {
     "horizon": "Horizon",
@@ -330,7 +342,9 @@
     "status": "Statut",
     "toReplaceNow": "Remplacer maintenant",
     "garder": "Garder",
-    "explorer.colImmat": "Colonne immatriculation"
+    "explorer.colImmat": "Colonne immatriculation",
+    "explorer.colBrand": "Marque",
+    "explorer.colStatus": "Statut"
   },
   "obdsec": {
     "tabTelemetry": "Télémétrie",
@@ -371,6 +385,7 @@
     "kind.reglementaire": "Réglementaire",
     "levelJourJ": "Jour J",
     "status.escalated": "Escaladé",
+    "desktopToast": "{{count}} alerte(s) critique(s) active(s) — cliquez sur Alertes & Escalade pour traiter.",
     "acknowledge": "Acquitter"
   },
   "referentials": {
@@ -383,6 +398,7 @@
     "typesCarburant": "Types de carburant",
     "typesControle": "Types de contrôle",
     "statuts": "Statuts",
+    "statutsDossier": "Statuts de dossier",
     "typesCarteCarburant": "Types de carte carburant",
     "statutsAgent": "Statuts d'agent",
     "categoriesUtilisationAgent": "Catégorie d'utilisation d'agent",

@@ -299,7 +299,7 @@ export const LIST_DEFS: ListDef[] = [
     requiredFields: ["agentNom"],
   },
   {
-    key: "fournisseurs", title: "FOURNISSEURS",
+    key: "fournisseurs", title: "PRESTATAIRES",
     fields: [
       F("reference", "Référence", "reference", ["Référence", "reference", "Ref"], { isReference: true }),
       F("titre", "Titre", "text", ["Title", "Titre"]),

@@ -284,6 +284,8 @@
     "specsTitle": "Vehicle specifications",
     "specsHint": "Technical and administrative vehicle record (title/ID, category, brand, version, energy, genre, type, plate, first registration, tyre dimensions, VIN, registration certificate code, ex-VAT value, status, acquisition date and mode, Outlook calendar, km/month revision intervals, comment, CNIL/OBD). No Vehicle specification fields.",
     "compteurTitle": "Vehicle counter",
+    "compteurHint": "Counter assignment (ref. ID, vehicle from Vehicle specifications, attachment site, parking, insurance, photo, availability, service, budget). No Vehicle specifications fields.",
+    "compteurTitle": "Vehicle counter",
     "compteurHint": "Counter assignment (ref. ID, vehicle from Vehicle specifications, attachment site, parking, insurance, photo, availability, service, budget). No Vehicle specifications fields."
   },
   "csvImport": {
@@ -321,7 +323,17 @@
     "state": "State",
     "status": "Status",
     "service": "Service",
-    "recordsShown": "Records shown"
+    "recordsShown": "Records shown",
+    "search": "Search",
+    "category": "Category",
+    "energy": "Energy",
+    "vehicleType": "Vehicle type",
+    "brand": "Brand",
+    "vehiclesShown": "Vehicles shown",
+    "budget": "Budget",
+    "availability": "Availability",
+    "interventionType": "Intervention type",
+    "provider": "Provider"
   },
   "lom": {
     "horizon": "Horizon",
@@ -332,7 +344,9 @@
     "status": "Status",
     "toReplaceNow": "Replace now",
     "keep": "Keep",
-    "explorer.colImmat": "Registration column"
+    "explorer.colImmat": "Registration column",
+    "explorer.colBrand": "Brand",
+    "explorer.colStatus": "Status"
   },
   "obdsec": {
     "tabTelemetry": "Telemetry",
@@ -373,6 +387,7 @@
     "kind.reglementaire": "Reglementaire",
     "levelJourJ": "Day J",
     "status.escalated": "Escalated",
+    "desktopToast": "{{count}} active critical alert(s) — open Alerts & Escalation to review.",
     "acknowledge": "Acknowledge"
   },
   "referentials": {
@@ -385,6 +400,7 @@
     "typesCarburant": "Types de carburant",
     "typesControle": "Control types",
     "statuts": "Statuses",
+    "statutsDossier": "Case statuses",
     "typesCarteCarburant": "Fuel card types",
     "statutsAgent": "Agent statuses",
     "categoriesUtilisationAgent": "Agent usage category",
