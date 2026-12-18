@@ -333,7 +333,10 @@
     "budget": "Budget",
     "availability": "Availability",
     "interventionType": "Intervention type",
-    "provider": "Provider"
+    "provider": "Provider",
+    "supplierType": "Provider type",
+    "controleType": "Inspection type",
+    "deadlineState": "Deadline status"
   },
   "lom": {
     "horizon": "Horizon",
@@ -390,14 +393,14 @@
     "desktopToast": "{{count}} active critical alert(s) — open Alerts & Escalation to review.",
     "acknowledge": "Acknowledge"
   },
-  "referentials": {
+"referentials": {
     "tab": "Referentials",
     "hint": "Manage referential data",
     "sitesRattachement": "Sites de rattachement",
     "parkings": "Parkings",
     "services": "Services",
     "budgets": "Budgets",
-    "typesCarburant": "Types de carburant",
+    "typesCarburant": "Types of fuel",
     "typesControle": "Control types",
     "statuts": "Statuses",
     "statutsDossier": "Case statuses",
@@ -405,5 +408,52 @@
     "statutsAgent": "Agent statuses",
     "categoriesUtilisationAgent": "Agent usage category",
     "entryHint": "Select an item from the list"
+  },
+  "org": {
+    "title": "Organization & Identity",
+    "name": "Organization name",
+    "dsi": "DSI",
+    "dst": "DST",
+    "dgs": "DGS",
+    "rgpd": "GDPR",
+    "cnil": "CNIL",
+    "retention": "Retention",
+    "referencePrefix": "Reference prefix",
+    "referenceDigits": "Number of digits",
+    "referencePreview": "Reference preview",
+    "referenceHint": "Hint on reference format"
+  },
+  "escalation": {
+    "title": "Escalation",
+    "hint": "Email escalation settings",
+    "emailGestionnaire": "Manager email",
+    "emailAstreinte": "On-call email",
+    "emailDst": "DST email",
+    "emailDgs": "DGS email",
+    "provider": "Mail provider",
+    "provider.dryrun": "Dry-run mode",
+    "dryRun": "Test run",
+    "notificationsEnabled": "Notifications enabled",
+    "test": "Test"
+  },
+  "profile": {
+    "pageTitle": "Profile",
+    "pageHint": "Modify your personal information and password",
+    "readOnlyTitle": "Read-only profile",
+    "readOnlyHint": "Your information is displayed read-only",
+    "emailLogin": "Login email",
+    "editTitle": "Edit profile",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "phone": "Phone",
+    "serviceUnit": "Service unit",
+    "site": "Site",
+    "jobTitle": "Job title",
+    "signatureNotes": "Signature notes",
+    "changePasswordTitle": "Change password",
+    "changePasswordHint": "Enter your old password then the new one",
+    "oldPassword": "Old password",
+    "newPassword": "New password",
+    "changePassword": "Change"
   }
 }

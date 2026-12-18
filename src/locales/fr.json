@@ -331,7 +331,10 @@
     "budget": "Budget",
     "availability": "Disponibilité",
     "interventionType": "Type d'intervention",
-    "provider": "Fournisseur"
+    "provider": "Fournisseur",
+    "supplierType": "Type de prestataire",
+    "controleType": "Type de contrôle",
+    "deadlineState": "État d'échéance"
   },
 "lom": {
     "horizon": "Horizon",
@@ -403,5 +406,52 @@
     "statutsAgent": "Statuts d'agent",
     "categoriesUtilisationAgent": "Catégorie d'utilisation d'agent",
     "entryHint": "Sélectionner un élément dans la liste"
+  },
+  "org": {
+    "title": "Organisation & Identité",
+    "name": "Nom de l'organisation",
+    "dsi": "DSI",
+    "dst": "DST",
+    "dgs": "DGS",
+    "rgpd": "RGPD",
+    "cnil": "CNIL",
+    "retention": "Rétention",
+    "referencePrefix": "Préfixe de référence",
+    "referenceDigits": "Nombre de digits",
+    "referencePreview": "Aperçu de référence",
+    "referenceHint": "Indication sur le format de référence"
+  },
+  "escalation": {
+    "title": "Escalade",
+    "hint": "Paramètres d'escalade par e-mail",
+    "emailGestionnaire": "E-mail du gestionnaire",
+    "emailAstreinte": "E-mail de l'astreinte",
+    "emailDst": "E-mail DST",
+    "emailDgs": "E-mail DGS",
+    "provider": "Fournisseur de messagerie",
+    "provider.dryrun": "Mode dry-run",
+    "dryRun": "Exécution en mode test",
+    "notificationsEnabled": "Notifications activées",
+    "test": "Test"
+  },
+  "profile": {
+    "pageTitle": "Profil",
+    "pageHint": "Modifiez vos informations personnelles et votre mot de passe",
+    "readOnlyTitle": "Profil en lecture seule",
+    "readOnlyHint": "Vos informations sont affichées en lecture seule",
+    "emailLogin": "E-mail de connexion",
+    "editTitle": "Modifier le profil",
+    "firstName": "Prénom",
+    "lastName": "Nom",
+    "phone": "Téléphone",
+    "serviceUnit": "Unité de service",
+    "site": "Site",
+    "jobTitle": "Fonction",
+    "signatureNotes": "Notes de signature",
+    "changePasswordTitle": "Changer le mot de passe",
+    "changePasswordHint": "Entrez votre ancien mot de passe puis le nouveau",
+    "oldPassword": "Ancien mot de passe",
+    "newPassword": "Nouveau mot de passe",
+    "changePassword": "Changer"
   }
 }
