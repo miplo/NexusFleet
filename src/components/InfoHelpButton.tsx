@@ -82,8 +82,7 @@ export default function InfoHelpButton({ helpKey, className }: { helpKey: string
             </div>
             <p className="text-sm leading-relaxed">{t(`${topic}.body`)}</p>
             <p className="mt-3 rounded-lg bg-surface px-3 py-2 text-sm leading-relaxed">
-              <span className="font-semibold">{t("helpTopics.exampleLabel")}</span>
-              {t(`${topic}.example`)}
+              <span className="font-semibold">{t("helpTopics.exampleLabel")}</span> {t(`${topic}.example`)}
             </p>
             <div className="mt-4 flex justify-end">
               <button
