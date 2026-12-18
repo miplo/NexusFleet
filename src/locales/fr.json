@@ -334,6 +334,7 @@
     "provider": "Fournisseur",
     "supplierType": "Type de prestataire",
     "controleType": "Type de contrôle",
+    "controlType": "Type de contrôle",
     "deadlineState": "État d'échéance"
   },
 "lom": {
@@ -429,6 +430,8 @@
     "emailDst": "E-mail DST",
     "emailDgs": "E-mail DGS",
     "provider": "Fournisseur de messagerie",
+    "provider.smtp": "Serveur SMTP",
+    "provider.graph": "Microsoft Graph (Entra ID)",
     "provider.dryrun": "Mode dry-run",
     "dryRun": "Exécution en mode test",
     "notificationsEnabled": "Notifications activées",
