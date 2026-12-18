@@ -460,6 +460,41 @@
       "title": "Outlook Conflicts",
       "body": "Management of calendar or reservation conflicts detected with the Outlook calendar.",
       "example": "Resolved by adjusting the meeting time"
+    },
+    "rbacRoles": {
+      "title": "Roles and permissions (RBAC)",
+      "body": "Defines each user's access level in the application (read, create, edit, delete, and administration access).",
+      "example": "Admin (full access), Fleet Manager (read/write), Viewer (read-only)."
+    },
+    "kmReading": {
+      "title": "Mileage reading",
+      "body": "Periodic entry of the vehicle's odometer reading to track actual usage and trigger maintenance deadlines.",
+      "example": "124,580 km recorded on 2026-06-15."
+    },
+    "availability": {
+      "title": "Availability rate",
+      "body": "Percentage of fleet vehicles currently operational and not out of service for breakdown, maintenance, or claims.",
+      "example": "84.2% means 32 out of 38 vehicles are available."
+    },
+    "consumptionKpi": {
+      "title": "Average consumption (L/100 km)",
+      "body": "Average fuel consumed per 100 km driven, calculated from logged fill-ups and mileage readings.",
+      "example": "7.4 L/100 km over the last 12 months."
+    },
+    "compliance": {
+      "title": "Regulatory compliance",
+      "body": "Indicates whether the vehicle is up to date with all mandatory inspections, maintenance, and safety equipment.",
+      "example": "19 compliant, 17 critical (overdue)."
+    },
+    "escalationSteps": {
+      "title": "Alert escalation steps",
+      "body": "Progressive notification chain sent based on the urgency of an upcoming or overdue deadline (manager, on-call, DST, DGS).",
+      "example": "D-30 manager → D-7 on-call → Day 0 DST/DGS."
+    },
+    "tco": {
+      "title": "Total Cost of Ownership (TCO)",
+      "body": "Cumulative total of all vehicle-related expenses over its lifecycle: acquisition, fuel, maintenance, insurance, and claims.",
+      "example": "€28,450 over 5 years (€474/month)."
     }
   },
   "alerts": {
