@@ -249,7 +249,15 @@
     "kpiConsumption": "Average consumption (L/100 km)",
     "chartStatus": "Breakdown by status",
     "chartCategory": "Breakdown by category",
-    "chartSiteKm": "Cumulative mileage by site"
+    "chartSiteKm": "Kilométrage cumulé par site",
+    "export": {
+      "csv": "CSV",
+      "xlsx": "Excel",
+      "pdf": "PDF"
+    },
+    "fuel": {
+      "title": "Fuel"
+    }
   },
   "fleet": {
     "reference": "Reference",
@@ -304,6 +312,69 @@
     "next": "Next",
     "last": "Last"
   },
+  "import": {
+    "open": "Import"
+  },
+  "filters": {
+    "all": "All",
+    "site": "Site",
+    "state": "State",
+    "status": "Status",
+    "service": "Service",
+    "recordsShown": "Records shown"
+  },
+  "lom": {
+    "horizon": "Horizon",
+    "years": "Years",
+    "toReplace": "To replace",
+    "estimatedBudget": "Estimated budget",
+    "criteria": "Criteria",
+    "status": "Status",
+    "toReplaceNow": "Replace now",
+    "keep": "Keep",
+    "explorer.colImmat": "Registration column"
+  },
+  "obdsec": {
+    "tabTelemetry": "Telemetry",
+    "tabSecurity": "Security"
+  },
+  "depot": {
+    "enabled": "Enabled",
+    "name": "Name",
+    "checkin": "Check-in",
+    "title": "Title",
+    "hint": "Hint"
+  },
+  "telemetry": {
+    "title": "Title",
+    "maskedOnly": "Masked only"
+  },
+  "cnil": {
+    "suppressed": "Suppressed",
+    "geoEnabled": "Geo enabled",
+    "serviceHours": "Service hours",
+    "obdId": "OBD ID",
+    "maskedHint": "Masked hint"
+  },
+  "alerts": {
+    "title": "Alertes",
+    "hint": "Hint",
+    "runCycle": "Run cycle",
+    "simulateEmails": "Simulate emails",
+    "search": "Search",
+    "colLevel": "Level",
+    "colVehicle": "Vehicle",
+    "colCheck": "Check",
+    "colDue": "Due",
+    "colRemaining": "Remaining",
+    "colStatus": "Status",
+    "colGenerated": "Generated",
+    "kindLabel": "Kind label",
+    "kind.reglementaire": "Reglementaire",
+    "levelJourJ": "Day J",
+    "status.escalated": "Escalated",
+    "acknowledge": "Acknowledge"
+  },
   "referentials": {
     "tab": "Referentials",
     "hint": "Manage referential data",
@@ -315,6 +386,8 @@
     "typesControle": "Control types",
     "statuts": "Statuses",
     "typesCarteCarburant": "Fuel card types",
+    "statutsAgent": "Agent statuses",
+    "categoriesUtilisationAgent": "Agent usage category",
     "entryHint": "Select an item from the list"
   }
 }
