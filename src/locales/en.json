@@ -380,7 +380,7 @@
       "title": "Outlook Conflicts",
       "body": "Management of calendar or reservation conflicts detected with the Outlook calendar.",
       "example": "Resolved by adjusting the meeting time"
-    },
+    }
   },
   "alerts": {
     "title": "Alertes",
