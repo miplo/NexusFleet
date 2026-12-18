@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.2] - 2026-12-18
+### Nouveautés
+- Ajout des clés `alerts.cycleDone` et `alerts.dryRun` dans FR/EN
+- Ajout des clés `helpTopics.*` (exampleLabel, outlookConflicts.title/body/example) dans FR/EN
+- Espace ajouté entre `helpTopics.exampleLabel` et l'exemple dans la modale d'aide
+- Version portée à `1.2.2` dans `package.json`, `src‑tauri/Cargo.toml`, `src‑tauri/tauri.conf.json`
+
 ## [1.1.5] - 2026-12-18
 ### Nouveautés
 - Traductions FR/EN complètes, kilométrage, onglet Prestataires et référentiels Agents configurables.
