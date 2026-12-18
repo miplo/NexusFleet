@@ -336,6 +336,7 @@
     "provider": "Provider",
     "supplierType": "Provider type",
     "controleType": "Inspection type",
+    "controlType": "Inspection type",
     "deadlineState": "Deadline status"
   },
   "lom": {
@@ -431,6 +432,8 @@
     "emailDst": "DST email",
     "emailDgs": "DGS email",
     "provider": "Mail provider",
+    "provider.smtp": "SMTP server",
+    "provider.graph": "Microsoft Graph (Entra ID)",
     "provider.dryrun": "Dry-run mode",
     "dryRun": "Test run",
     "notificationsEnabled": "Notifications enabled",
