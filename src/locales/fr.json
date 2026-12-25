@@ -1,7 +1,7 @@
 {
   "app": {
-    "name": "Gestion de flotte souveraine",
-    "tagline": "Gestion de flotte de véhicules souverain"
+    "name": "Gestion de flotte de v�hicules",
+    "tagline": "Gestion de flotte de véhicules"
   },
   "theme": {
     "light": "Lumière",
@@ -583,3 +583,4 @@
     "changePassword": "Changer"
   }
 }
+
