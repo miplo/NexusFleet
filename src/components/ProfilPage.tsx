@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { errMsg, type User } from "../lib/api";
-import { adminCtx, normalizeRole, type StoreCtx } from "../types/fleet-adapter";
+import { normalizeRole, type StoreCtx } from "../types/fleet-adapter";
 import { changeMyPassword, getMyProfile, updateMyProfile } from "../lib/api";
 import { btnAdd, btnGhost } from "./ui";
 
@@ -56,7 +56,7 @@ export default function ProfilPage({ ctx, onProfileSaved }: { ctx: StoreCtx; onP
     setLoading(true);
     setLoadError("");
     try {
-      const u = await getMyProfile(adminCtx(ctx));
+      const u = await getMyProfile();
       setProfile(u);
       setForm(toForm(u));
     } catch (e) {
@@ -68,7 +68,6 @@ export default function ProfilPage({ ctx, onProfileSaved }: { ctx: StoreCtx; onP
 
   useEffect(() => {
     void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const save = async () => {
@@ -80,7 +79,7 @@ export default function ProfilPage({ ctx, onProfileSaved }: { ctx: StoreCtx; onP
     setError("");
     setNotice("");
     try {
-      const u = await updateMyProfile(adminCtx(ctx), {
+      const u = await updateMyProfile({
         displayName: form.displayName.trim(),
         firstName: opt(form.firstName),
         lastName: opt(form.lastName),
@@ -113,7 +112,7 @@ export default function ProfilPage({ ctx, onProfileSaved }: { ctx: StoreCtx; onP
     }
     setPwBusy(true);
     try {
-      await changeMyPassword(adminCtx(ctx), oldPassword, newPassword);
+      await changeMyPassword(oldPassword, newPassword);
       setOldPassword("");
       setNewPassword("");
       setConfirmPassword("");

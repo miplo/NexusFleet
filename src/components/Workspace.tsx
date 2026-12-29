@@ -140,15 +140,15 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
   const reload = useCallback(async () => {
     try {
       const [u, s] = await Promise.all([
-        unifiedVehicles(ctx.mode, ctx.profile),
-        fleetSyncStatus(ctx.mode, ctx.profile).catch(() => []),
+        unifiedVehicles(),
+        fleetSyncStatus().catch(() => []),
       ]);
       setVehicles(u); setSync(s);
       const loaded: Record<string, Row[]> = {};
-      for (const k of ALL_KEYS) loaded[k] = await fleetList(ctx, k).catch(() => [] as Row[]);
+      for (const k of ALL_KEYS) loaded[k] = await fleetList(k).catch(() => [] as Row[]);
       setDocs(loaded); setError("");
     } catch (e) { setError(errMsg(e)); }
-  }, [ctx]);
+  }, []);
 
   useEffect(() => { void reload(); }, [reload, tick, refreshNonce]);
 
@@ -156,14 +156,14 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
   // (source de vérité appSettings) pour que formulaires/import CSV prévisualisent la bonne référence.
   useEffect(() => {
     let cancelled = false;
-    getOrgConfig(ctx).then((c) => {
+    getOrgConfig().then((c) => {
       if (cancelled) return;
       try {
         const cur = loadOrg();
         localStorage.setItem("nexus-fleet-org", JSON.stringify({ ...cur, referencePrefix: c.referencePrefix, referenceDigits: c.referenceDigits }));
       } catch { /* stockage indisponible */ }
     }).catch(() => undefined);
-    getAppReferentials(ctx).then((c) => {
+    getAppReferentials().then((c) => {
       if (!cancelled) setRefs(c);
     }).catch(() => undefined);
     return () => { cancelled = true; };
@@ -282,7 +282,7 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
     const ids = rows.map((r) => String(r.id ?? "")).filter(Boolean);
     if (!ids.length) return;
     try {
-      const n = await fleetDeleteBatch(ctx, key, ids);
+      const n = await fleetDeleteBatch(key, ids);
       setToast(t("bulk.deleted", { count: n }));
       changed();
     } catch (e) { setError(errMsg(e)); }
@@ -328,9 +328,9 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
   // Bloc 3 v1.0.0 : chargement des alertes persistées (échec silencieux → cloche inchangée).
   useEffect(() => {
     let cancelled = false;
-    bloc3ListAlerts(ctx).then((a) => { if (!cancelled) setBloc3Alerts(a); }).catch(() => undefined);
+    bloc3ListAlerts().then((a) => { if (!cancelled) setBloc3Alerts(a); }).catch(() => undefined);
     // Réglages d'escalade : seul l'interrupteur « Notifications bureau » est lu ici (échec silencieux → toasts inchangés).
-    bloc3GetSettings(ctx).then((s) => { if (!cancelled) bloc3NotifRef.current = s.notificationsEnabled; }).catch(() => undefined);
+    bloc3GetSettings().then((s) => { if (!cancelled) bloc3NotifRef.current = s.notificationsEnabled; }).catch(() => undefined);
     return () => { cancelled = true; };
   }, [ctx, bloc3Cycle, tick, refreshNonce]);
 
@@ -479,7 +479,7 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
               onSave={async (v) => {
                 setGenericBusy(true);
                 try {
-                  await fleetUpsert(ctx, genericCreate, v);
+                  await fleetUpsert(genericCreate, v);
                   setGenericCreate(null);
                   setToast(`${t("common.saved")} — ${t(ADD_LABEL_KEYS[genericCreate])}`);
                   changed();
@@ -517,7 +517,7 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
           onAdd={() => setSpecsCreate(true)}
           onImport={() => setImportList("specs")}
           onEdit={(row) => setSpecsEdit(row)}
-          onDelete={(row) => askDelete(specLabel(row), () => fleetDelete(ctx, "specs", String(row.id ?? "")))}
+          onDelete={(row) => askDelete(specLabel(row), () => fleetDelete("specs", String(row.id ?? "")))}
           onBulkDelete={(rows) => void bulkDeleteFor("specs")(rows)}
         />
       );
@@ -532,7 +532,7 @@ export default function Workspace({ ctx, onNotifications, onNavigateRequest, onP
           onAdd={() => setCompteurCreate(true)}
           onImport={() => setImportList("compteur")}
           onEdit={(row) => setCompteurEdit(row)}
-          onDelete={(row) => askDelete(String(row.reference ?? row.refId ?? row.id ?? "—"), () => fleetDelete(ctx, "compteur", String(row.id ?? "")))}
+          onDelete={(row) => askDelete(String(row.reference ?? row.refId ?? row.id ?? "—"), () => fleetDelete("compteur", String(row.id ?? "")))}
           onBulkDelete={(rows) => void bulkDeleteFor("compteur")(rows)}
         />
       );

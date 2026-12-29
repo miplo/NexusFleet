@@ -27,7 +27,7 @@ describe("parseCsv (V1.1.1)", () => {
     expect(m.colForField[m.colForField.length - 1]).toBeGreaterThanOrEqual(-1);
   });
   it("en-tête : pas d'en-tête sur des données brutes", () => {
-    const m = matchCsvHeaders(["HTCS", "Voiture utilitaire", "AB-123-CD"], "specs");
+    const m = matchCsvHeaders(["XXXX", "Voiture utilitaire", "AB-123-CD"], "specs");
     expect(m.usedHeader).toBe(false);
   });
   it("modèle : BOM + ; + en-têtes exacts", () => {

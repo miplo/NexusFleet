@@ -1,4 +1,4 @@
-﻿use crate::models::{AppError, AppResult};
+use crate::models::{AppError, AppResult};
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Nonce};
 use argon2::password_hash::{PasswordHasher, SaltString};
@@ -33,27 +33,42 @@ pub fn verify_password(password: &str, phc: &str) -> bool {
     }
 }
 
-/// Master key: 256 bits generated once, stored only in Windows Credential Manager.
-pub fn get_or_create_master_key() -> AppResult<[u8; 32]> {
-    if let Ok(entry) = keyring_entry("master-key") {
-        if let Ok(secret) = entry.get_password() {
-            if let Ok(bytes) = B64.decode(secret.trim()) {
-                if bytes.len() == 32 {
-                    let mut k = [0u8; 32];
-                    k.copy_from_slice(&bytes);
-                    return Ok(k);
-                }
+/// Clé maître de 256 bits, conservée uniquement dans le Gestionnaire d'identifiants Windows.
+///
+/// Une clé n'est créée que si le gestionnaire confirme son absence ET qu'aucun coffre chiffré
+/// n'existe (`allow_create`). Toute autre situation est une erreur : générer une nouvelle clé
+/// rendrait définitivement illisible un coffre existant.
+pub fn load_or_create_master_key(allow_create: bool) -> AppResult<[u8; 32]> {
+    let entry = keyring_entry("master-key")?;
+    match entry.get_password() {
+        Ok(secret) => decode_key(&secret),
+        Err(keyring::Error::NoEntry) if allow_create => {
+            let mut key = [0u8; 32];
+            OsRng.fill_bytes(&mut key);
+            entry
+                .set_password(&B64.encode(key))
+                .map_err(|e| AppError::Message(format!("keyring store: {e}")))?;
+            // Relecture : on ne chiffre rien avec une clé qui n'aurait pas été conservée.
+            let stored = entry
+                .get_password()
+                .map_err(|e| AppError::Message(format!("keyring verify: {e}")))?;
+            if decode_key(&stored)? != key {
+                return Err(AppError::Message("keyring verify: clé relue différente".into()));
             }
+            Ok(key)
         }
-        let mut key = [0u8; 32];
-        OsRng.fill_bytes(&mut key);
-        entry
-            .set_password(&B64.encode(key))
-            .map_err(|e| AppError::Message(format!("keyring store: {e}")))?;
-        Ok(key)
-    } else {
-        Err(AppError::Message("keyring unavailable".into()))
+        Err(keyring::Error::NoEntry) => Err(AppError::Message(
+            "Clé du coffre introuvable dans le Gestionnaire d'identifiants Windows : le coffre existant ne peut pas être déchiffré et n'a pas été modifié.".into(),
+        )),
+        Err(e) => Err(AppError::Message(format!("keyring: {e}"))),
     }
+}
+
+fn decode_key(secret: &str) -> AppResult<[u8; 32]> {
+    B64.decode(secret.trim())
+        .ok()
+        .and_then(|b| <[u8; 32]>::try_from(b).ok())
+        .ok_or_else(|| AppError::Message("Clé du coffre invalide dans le Gestionnaire d'identifiants Windows.".into()))
 }
 
 pub fn store_secret(account: &str, secret: &str) -> AppResult<()> {
@@ -75,33 +90,45 @@ pub fn delete_secret(account: &str) -> AppResult<()> {
     Ok(())
 }
 
-/// AES-256-GCM encrypt -> base64(nonce || ciphertext)
-pub fn encrypt_bytes(key: &[u8; 32], plaintext: &[u8]) -> AppResult<String> {
-    let cipher = Aes256Gcm::new_from_slice(key)
-        .map_err(|e| AppError::Message(format!("aes key: {e}")))?;
-    let mut nonce = [0u8; 12];
-    OsRng.fill_bytes(&mut nonce);
-    let ct = cipher
-        .encrypt(Nonce::from_slice(&nonce), Payload::from(plaintext))
-        .map_err(|e| AppError::Message(format!("aes encrypt: {e}")))?;
-    let mut out = nonce.to_vec();
-    out.extend(ct);
-    Ok(B64.encode(out))
+const VAULT_MAGIC: &[u8; 4] = b"NXFL";
+const VAULT_VERSION: u8 = 1;
+const VAULT_AAD: &[u8] = b"NXFL-AES256-GCM-V1";
+const NONCE_LEN: usize = 12;
+const HEADER_LEN: usize = 4 + 1 + NONCE_LEN;
+
+pub fn is_sealed_vault(bytes: &[u8]) -> bool {
+    bytes.starts_with(VAULT_MAGIC)
 }
 
-#[allow(dead_code)]
-pub fn decrypt_bytes(key: &[u8; 32], encoded: &str) -> AppResult<Vec<u8>> {
-    let raw = B64
-        .decode(encoded)
-        .map_err(|e| AppError::Message(format!("base64: {e}")))?;
-    if raw.len() < 12 {
-        return Err(AppError::Message("ciphertext too short".into()));
+/// Chiffre en AES-256-GCM : `NXFL` | version | nonce (12) | texte chiffré + étiquette.
+pub fn seal_vault(key: &[u8; 32], plaintext: &[u8]) -> AppResult<Vec<u8>> {
+    let cipher = Aes256Gcm::new_from_slice(key)
+        .map_err(|e| AppError::Message(format!("aes key: {e}")))?;
+    let mut nonce = [0u8; NONCE_LEN];
+    OsRng.fill_bytes(&mut nonce);
+    let ct = cipher
+        .encrypt(Nonce::from_slice(&nonce), Payload { msg: plaintext, aad: VAULT_AAD })
+        .map_err(|e| AppError::Message(format!("aes encrypt: {e}")))?;
+    let mut out = Vec::with_capacity(HEADER_LEN + ct.len());
+    out.extend_from_slice(VAULT_MAGIC);
+    out.push(VAULT_VERSION);
+    out.extend_from_slice(&nonce);
+    out.extend_from_slice(&ct);
+    Ok(out)
+}
+
+pub fn open_vault(key: &[u8; 32], sealed: &[u8]) -> AppResult<Vec<u8>> {
+    if !is_sealed_vault(sealed) || sealed.len() < HEADER_LEN + 16 {
+        return Err(AppError::Message("Coffre Nexus Fleet invalide ou tronqué.".into()));
+    }
+    if sealed[4] != VAULT_VERSION {
+        return Err(AppError::Message(format!("Version de coffre non prise en charge : {}", sealed[4])));
     }
     let cipher = Aes256Gcm::new_from_slice(key)
         .map_err(|e| AppError::Message(format!("aes key: {e}")))?;
     cipher
-        .decrypt(Nonce::from_slice(&raw[..12]), Payload::from(&raw[12..]))
-        .map_err(|e| AppError::Message(format!("aes decrypt: {e}")))
+        .decrypt(Nonce::from_slice(&sealed[5..HEADER_LEN]), Payload { msg: &sealed[HEADER_LEN..], aad: VAULT_AAD })
+        .map_err(|_| AppError::Message("Déchiffrement du coffre impossible : clé incorrecte ou fichier altéré.".into()))
 }
 
 #[cfg(test)]
@@ -115,14 +142,17 @@ mod tests {
         assert!(!verify_password("wrong", &h));
     }
     #[test]
-    fn aes_gcm_roundtrip() {
-        use rand::RngCore;
-        let mut key = [0u8; 32];
-        OsRng.fill_bytes(&mut key);
-        let enc = encrypt_bytes(&key, b"fleet-secret").unwrap();
-        assert_eq!(decrypt_bytes(&key, &enc).unwrap(), b"fleet-secret");
-        let mut bad = key;
-        bad[0] ^= 1;
-        assert!(decrypt_bytes(&bad, &enc).is_err());
+    fn vault_roundtrip_and_tampering() {
+        let key = [7u8; 32];
+        let sealed = seal_vault(&key, b"fleet-secret").unwrap();
+        assert!(is_sealed_vault(&sealed));
+        assert!(!sealed.windows(12).any(|w| w == b"fleet-secret"));
+        assert_ne!(sealed, seal_vault(&key, b"fleet-secret").unwrap());
+        assert_eq!(open_vault(&key, &sealed).unwrap(), b"fleet-secret");
+        assert!(open_vault(&[8u8; 32], &sealed).is_err());
+        let mut altered = sealed.clone();
+        *altered.last_mut().unwrap() ^= 1;
+        assert!(open_vault(&key, &altered).is_err());
+        assert!(open_vault(&key, &sealed[..10]).is_err());
     }
 }

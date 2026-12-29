@@ -21,7 +21,7 @@ export default function CompteurModal({ ctx, compteur, refs, lookupOptions, onCl
   const isNew = !compteur?.id;
   const save = async (v: Row) => {
     setBusy(true); setError("");
-    try { await fleetUpsert(ctx, "compteur", v); onSaved?.(); onClose(); }
+    try { await fleetUpsert("compteur", v); onSaved?.(); onClose(); }
     catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
   };
   return (

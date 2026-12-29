@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { fleetSyncStatus, unifiedVehicles, errMsg, type ListSyncStatus, type UnifiedVehicle } from "../types/fleet-adapter";
-import type { ConnectionProfile } from "../lib/api";
 import { SortableColumnHeader, type SortState } from "./Sortable";
 import { compareCellValues, nextSortState } from "../lib/tableSort";
 import TablePagination, { loadPageSize, type PageSize } from "./TablePagination";
 
-export default function DataExplorer({ mode, profile }: { mode: string; profile: ConnectionProfile | null }) {
+export default function DataExplorer() {
   const { t } = useTranslation();
   const [status, setStatus] = useState<ListSyncStatus[]>([]);
   const [vehicles, setVehicles] = useState<UnifiedVehicle[]>([]);
@@ -15,10 +14,10 @@ export default function DataExplorer({ mode, profile }: { mode: string; profile:
   const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
-      const [s, v] = await Promise.all([fleetSyncStatus(mode, profile), unifiedVehicles(mode, profile)]);
+      const [s, v] = await Promise.all([fleetSyncStatus(), unifiedVehicles()]);
       setStatus(s); setVehicles(v);
     } catch (e) { setError(errMsg(e)); } finally { setLoading(false); }
-  }, [mode, profile]);
+  }, []);
   useEffect(() => { void load(); }, [load]);
   // V0.3.9 — tri chevrons du tableau parc unifié.
   const [sort, setSort] = useState<SortState | null>({ key: "ref", direction: "asc" });

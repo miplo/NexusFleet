@@ -177,6 +177,22 @@ pub fn validate_admin_user_change(actor: &User, target: &User, new_role: Role, n
     Ok(())
 }
 
+/// Contrôle identifiant + mot de passe (Argon2id) d'un compte actif. Le message d'erreur est
+/// volontairement identique dans tous les cas de refus.
+pub fn verify_login(users: &[User], username: &str, password: &str) -> AppResult<User> {
+    let refused = || AppError::Message("Identifiants invalides.".into());
+    let user = users.iter().find(|u| u.username == username && u.is_active).ok_or_else(refused)?;
+    let hash = user.password_hash.as_deref().ok_or_else(refused)?;
+    if password.is_empty() || !crate::security::verify_password(password, hash) { return Err(refused()); }
+    Ok(user.clone())
+}
+
+/// Vrai si aucun administrateur actif ne peut se connecter : seule situation où la création
+/// du premier administrateur est autorisée.
+pub fn needs_first_admin(users: &[User]) -> bool {
+    !users.iter().any(|u| u.role == Role::Admin && u.is_active && u.password_hash.is_some())
+}
+
 pub fn count_active_admins(users: &[User]) -> usize {
     users.iter().filter(|u| u.role == Role::Admin && u.is_active).count()
 }

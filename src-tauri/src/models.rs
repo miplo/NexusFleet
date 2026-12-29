@@ -60,6 +60,8 @@ pub struct User {
     pub email: Option<String>,
     pub role: Role,
     pub is_active: bool,
+    /// Jamais transmis à l'interface.
+    #[serde(skip_serializing, default)]
     pub password_hash: Option<String>,
     pub created_at: String,
     pub provider_id: Option<String>,

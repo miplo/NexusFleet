@@ -130,7 +130,11 @@
     "port": "Port",
     "database": "Base de données",
     "ssl": "SSL",
-    "savePassword": "Enregistrer le mot de passe dans Windows Credential Manager"
+    "savePassword": "Enregistrer le mot de passe dans Windows Credential Manager",
+    "accountTitle": "Compte Nexus Fleet",
+    "accountHint": "Serveur joint. Identifiez-vous avec votre compte applicatif : il détermine vos droits.",
+    "firstAdminHint": "Aucun administrateur ne peut encore se connecter à ce serveur. Créez le premier compte Administrateur.",
+    "accountPassword": "Mot de passe du compte"
   },
   "entra": {
     "title": "Configuration Entra ID",
@@ -140,7 +144,8 @@
     "site": "URL du site SharePoint cible",
     "start": "Démarrer la connexion Microsoft",
     "code": "Code d'autorisation",
-    "exchange": "Échange de code"
+    "exchange": "Échange de code",
+    "roleHint": "Vos droits proviennent du rôle d'application attribué dans Entra ID (Admin, FleetManager, FieldAgent ou Direction). Sans rôle attribué, l'accès est en lecture seule."
   },
   "admin": {
     "title": "Administration des utilisateurs (RBAC)",
@@ -337,7 +342,7 @@
     "controlType": "Type de contrôle",
     "deadlineState": "État d'échéance"
   },
-"lom": {
+  "lom": {
     "horizon": "Horizon",
     "years": "Années",
     "toReplace": "À remplacer",
@@ -583,4 +588,3 @@
     "changePassword": "Changer"
   }
 }
-

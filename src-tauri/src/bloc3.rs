@@ -1,4 +1,4 @@
-﻿//! Bloc 3 â€” Commandes Tauri : cycle d'alertes, acquittement, rÃ©glages d'escalade,
+﻿//! Bloc 3 — Commandes Tauri : cycle d'alertes, acquittement, réglages d'escalade,
 //! envoi/test e-mail, simulation OBD anti-vol et journal CNIL.
 use crate::alerts_engine::{self, AlertRecord};
 use crate::models::{AppError, AppResult, CompteurVehicule, EcheanceControle, EntretienVehicule, EquipementSecVehicule, ReleveKm, SpecsVehicule, TelemetryObdRecord};
@@ -96,7 +96,7 @@ pub async fn save_settings_cmd(store: &dyn FleetDataStore, settings: EscalationS
     Ok(settings)
 }
 
-/// Cycle complet : Ã©value le parc, dÃ©duplique, persiste, notifie (dry-run sinon envoi rÃ©el).
+/// Cycle complet : évalue le parc, déduplique, persiste, notifie (dry-run sinon envoi réel).
 pub async fn run_cycle_cmd(store: &dyn FleetDataStore) -> AppResult<CycleResult> {
     let today = Utc::now().date_naive();
     let generated_at = now_iso();
@@ -165,7 +165,7 @@ pub async fn acknowledge_cmd(store: &dyn FleetDataStore, alert_id: String, actor
 pub async fn test_email_cmd(store: &dyn FleetDataStore) -> AppResult<String> {
     let settings = load_settings(store).await;
     if settings.dry_run || settings.mail_provider == "dryrun" || (!settings.has_smtp() && settings.mail_provider != "graph") {
-        return Ok("dry-run: aucun envoi rÃ©el (SMTP/Graph non configurÃ©) â€” utilisez Â« Simuler / PrÃ©visualiser Â»".into());
+        return Ok("dry-run: aucun envoi réel (SMTP/Graph non configuré) — utilisez « Simuler / Prévisualiser »".into());
     }
     let probe = AlertRecord { id: "test".into(), level: "J-30".into(), check_type: "Test e-mail".into(),
         vehicle_label: "Nexus Fleet (test)".into(), recipients: vec!["gestionnaire".into()],
@@ -180,11 +180,11 @@ pub async fn preview_emails_cmd(store: &dyn FleetDataStore) -> AppResult<Vec<not
     Ok(notifier::preview_all(&alerts, &settings))
 }
 
-/// Simulation OBD de bout en bout : persiste un enregistrement synthÃ©tique puis rejoue l'analyse.
+/// Simulation OBD de bout en bout : persiste un enregistrement synthétique puis rejoue l'analyse.
 pub async fn simulate_obd_cmd(store: &dyn FleetDataStore, vehicule_spec_id: String, event_type: String, at: String) -> AppResult<Vec<AlertRecord>> {
     let specs: Vec<SpecsVehicule> = decode_list(store.fleet_list(KEY_SPECS).await?);
     let spec = specs.iter().find(|s| s.id == vehicule_spec_id)
-        .ok_or_else(|| AppError::Message(format!("vÃ©hicule introuvable : {vehicule_spec_id}")))?.clone();
+        .ok_or_else(|| AppError::Message(format!("véhicule introuvable : {vehicule_spec_id}")))?.clone();
     let rec = TelemetryObdRecord { id: uuid::Uuid::new_v4().to_string(), vehicule_spec_id: Some(spec.id.clone()),
         obd_device_id: spec.obd_device_id.clone(), recorded_at: Some(at.clone()),
         latitude: Some(48.8566), longitude: Some(2.3522),
@@ -209,7 +209,7 @@ pub async fn simulate_obd_cmd(store: &dyn FleetDataStore, vehicule_spec_id: Stri
 pub async fn gps_exception_cmd(store: &dyn FleetDataStore, vehicule_spec_id: String, actor: String, reason: String) -> AppResult<obd_security::CnilAuditEntry> {
     let specs: Vec<SpecsVehicule> = decode_list(store.fleet_list(KEY_SPECS).await?);
     let spec = specs.iter().find(|s| s.id == vehicule_spec_id)
-        .ok_or_else(|| AppError::Message(format!("vÃ©hicule introuvable : {vehicule_spec_id}")))?;
+        .ok_or_else(|| AppError::Message(format!("véhicule introuvable : {vehicule_spec_id}")))?;
     let entry = obd_security::gps_exception_entry(spec, &actor, &reason, &now_iso());
     persist_cnil(store, &entry).await?;
     Ok(entry)

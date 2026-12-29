@@ -45,7 +45,7 @@ export default function App() {
   const [showUpdateModal, setShowUpdateModal] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
 
-  useEffect(() => { api.getStatus().then((s) => setNeedsFirstAdmin(s.needsFirstAdmin)).catch(() => undefined); }, []);
+  useEffect(() => { api.getStatus().then((s) => setNeedsFirstAdmin(s.needsFirstAdmin)).catch((e) => setError(e instanceof Error ? e.message : String(e))); }, []);
   // V1.0.2 : vérification silencieuse au démarrage — jamais bloquante (hors-ligne, endpoint
   // injoignable ou clé publique pas encore renseignée : check() est encapsulé dans un try/catch).
   useEffect(() => {
@@ -77,7 +77,7 @@ export default function App() {
     });
   }, [notifications, session?.userId]);
   const handleNavigate = useCallback((view: string) => setNavigateRequest({ view, nonce: Date.now() }), []);
-  const handleLogout = useCallback(() => { setSession(null); setNotifications([]); }, []);
+  const handleLogout = useCallback(() => { void api.logout().catch(() => undefined); setSession(null); setNotifications([]); }, []);
   // V1.0.2 : vérification manuelle à la demande (pastille / bouton « Vérifier les mises à jour »).
   const handleCheckUpdates = useCallback(async () => {
     setCheckingUpdate(true);

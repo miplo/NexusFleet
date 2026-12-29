@@ -15,8 +15,7 @@ export default function LocalForm({ needsFirstAdmin, onSession, onError, setBusy
     setBusy(true); onError("");
     try {
       if (needsFirstAdmin) {
-        const u = await api.createFirstAdmin(username, displayName, password);
-        onSession({ userId: u.id, username: u.username, role: u.role, mode: "local", issuedAt: u.createdAt, expiresAt: u.createdAt });
+        onSession(await api.createFirstAdmin(username, displayName, password));
       } else {
         onSession(await api.localLogin(username, password));
       }

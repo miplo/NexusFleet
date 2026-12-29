@@ -116,7 +116,7 @@ function Body(p: {
     if (!valid.length) return;
     p.setBusy(true); p.setError("");
     try {
-      const res = await fleetImport(p.ctx, listKey, valid);
+      const res = await fleetImport(listKey, valid);
       const imported = (res as unknown as { imported?: number })?.imported ?? valid.length;
       p.setNotice(t("csvImport.imported", { count: imported })); p.onDone?.(); p.onClose();
     } catch (e) { p.setError(errMsg(e)); } finally { p.setBusy(false); }

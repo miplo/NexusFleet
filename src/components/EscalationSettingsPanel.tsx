@@ -20,9 +20,9 @@ export default function EscalationSettingsPanel({ ctx }: { ctx: StoreCtx }) {
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
-    try { setForm({ ...emptyEscalationSettings(), ...(await bloc3GetSettings(ctx)) }); }
+    try { setForm({ ...emptyEscalationSettings(), ...(await bloc3GetSettings()) }); }
     catch (e) { setError(errMsg(e)); }
-  }, [ctx]);
+  }, []);
   useEffect(() => { void load(); }, [load]);
 
   const set = (k: keyof EscalationSettings) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -32,13 +32,13 @@ export default function EscalationSettingsPanel({ ctx }: { ctx: StoreCtx }) {
   const save = async () => {
     setBusy(true); setError(""); setMsg("");
     try {
-      setForm({ ...emptyEscalationSettings(), ...(await bloc3SaveSettings(ctx, form, password || undefined)) });
+      setForm({ ...emptyEscalationSettings(), ...(await bloc3SaveSettings(form, password || undefined)) });
       setPassword(""); setMsg(t("escalation.saved"));
     } catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
   };
   const test = async () => {
     setBusy(true); setError(""); setMsg("");
-    try { setMsg(await bloc3TestEmail(ctx)); }
+    try { setMsg(await bloc3TestEmail()); }
     catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
   };
   const isSmtp = form.mailProvider === "smtp";

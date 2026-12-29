@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { adminCreateUser, adminDeleteUser, adminListUsers, adminResetUserPassword, adminUpdateUser, errMsg, type Role, type User } from "../lib/api";
-import { adminCtx, getAppReferentials, normalizeRole, roleCanWrite, saveAppReferentials, type StoreCtx } from "../types/fleet-adapter";
+import { getAppReferentials, normalizeRole, roleCanWrite, saveAppReferentials, type StoreCtx } from "../types/fleet-adapter";
 import type { AppReferentials } from "../types/fleet";
 import { DEFAULT_APP_REFERENTIALS } from "../lib/schemas";
 import ModalDialog from "./ModalDialog";
@@ -111,7 +111,7 @@ function ReferentialsPanel({ ctx }: { ctx: StoreCtx }) {
 
   useEffect(() => {
     let cancelled = false;
-    getAppReferentials({ mode: ctx.mode, profile: ctx.profile, session: ctx.session }).then((c) => {
+    getAppReferentials().then((c) => {
       if (cancelled) return;
       setRefs(c);
       setDrafts(referentialText(c));
@@ -134,7 +134,7 @@ function ReferentialsPanel({ ctx }: { ctx: StoreCtx }) {
         statutsAgent: referentialLines(drafts.statutsAgent),
         categoriesUtilisationAgent: referentialLines(drafts.categoriesUtilisationAgent),
       };
-      const saved = await saveAppReferentials(ctx, next);
+      const saved = await saveAppReferentials(next);
       setRefs(saved); setDrafts(referentialText(saved)); setNotice(t("referentials.saved"));
     } catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
   };
@@ -239,10 +239,6 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
   const [bulkOpen, setBulkOpen] = useState(false);
 
   const actorId = ctx.session?.userId ?? "";
-  const actorRole = normalizeRole(ctx.session?.role) ?? ctx.session?.role ?? null;
-  const actorUsername = ctx.session?.username ?? null;
-  const adminMode = ctx.mode;
-  const adminProfile = ctx.profile;
   const isSelf = (u: User) => u.id === actorId && actorId !== "";
   // V0.4.1 : dépendances primitives uniquement (jamais l'objet ctx, recréé à chaque rendu d'App en V0.4.0)
   // → load/useEffect stables, aucun rechargement en boucle. Chargement initial à l'ouverture de la vue
@@ -250,10 +246,10 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
   const load = useCallback(async () => {
     const silent = hasLoadedRef.current;
     if (silent) setRefreshing(true); else setLoading(true);
-    try { setUsers(await adminListUsers({ mode: adminMode, profile: adminProfile, actorId: actorId || null, actorRole, actorUsername })); setError(""); }
+    try { setUsers(await adminListUsers()); setError(""); }
     catch (e) { setError(errMsg(e)); }
     finally { hasLoadedRef.current = true; setLoading(false); setRefreshing(false); }
-  }, [adminMode, adminProfile, actorId, actorRole, actorUsername]);
+  }, []);
   useEffect(() => { void load(); }, [load]);
 
   const visible = useMemo(() => {
@@ -301,7 +297,7 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
     const snapshot = selectedUsers;
     setBusy(true); setError("");
     try {
-      for (const u of snapshot) await adminDeleteUser(adminCtx(ctx), u.id);
+      for (const u of snapshot) await adminDeleteUser(u.id);
       setBulkOpen(false); setSelectedIds(new Set());
       setNotice(t("bulk.deleted", { count: snapshot.length }));
     } catch (e) { setError(errMsg(e)); setBulkOpen(false); }
@@ -312,7 +308,7 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
     if (!form.username.trim() || !form.displayName.trim()) { setError(t("admin.requiredFields")); return; }
     setBusy(true); setError("");
     try {
-      await adminCreateUser(adminCtx(ctx), {
+      await adminCreateUser({
         username: form.username.trim(), displayName: form.displayName.trim(), role: form.role,
         email: form.email.trim() ? form.email.trim() : null, isActive: form.isActive,
         password: form.password || undefined,
@@ -336,7 +332,7 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
     if (isLastActiveAdmin(editing) && (editForm.role !== "Admin" || !editForm.isActive)) { setError(t("admin.lastAdminProtected")); return; }
     setBusy(true); setError("");
     try {
-      await adminUpdateUser(adminCtx(ctx), {
+      await adminUpdateUser({
         id: editing.id, username: editForm.username.trim(), displayName: editForm.displayName.trim(),
         role: editForm.role, email: editForm.email.trim() ? editForm.email.trim() : null, isActive: editForm.isActive,
       });
@@ -351,7 +347,7 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
     if (pwValue !== pwConfirm) { setError(t("admin.passwordMismatch")); return; }
     setBusy(true); setError("");
     try {
-      await adminResetUserPassword(adminCtx(ctx), pwTarget.id, pwValue);
+      await adminResetUserPassword(pwTarget.id, pwValue);
       setPwTarget(null); setPwValue(""); setPwConfirm(""); setNotice(t("admin.passwordResetDone"));
       await load();
     } catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
@@ -363,7 +359,7 @@ export default function Administration({ ctx, initialTab }: { ctx: StoreCtx; ini
     if (isLastActiveAdmin(toDelete)) { setError(t("admin.lastAdminProtected")); return; }
     setBusy(true); setError("");
     try {
-      await adminDeleteUser(adminCtx(ctx), toDelete.id);
+      await adminDeleteUser(toDelete.id);
       setToDelete(null); setNotice(t("common.deleted"));
       await load();
     } catch (e) { setError(errMsg(e)); } finally { setBusy(false); }

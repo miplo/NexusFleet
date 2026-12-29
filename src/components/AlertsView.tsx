@@ -49,9 +49,9 @@ export default function AlertsView({ ctx, onChanged, onNotify }: {
 
   const reload = useCallback(async () => {
     setLoading(true);
-    try { setAlerts(await bloc3ListAlerts(ctx)); setError(""); }
+    try { setAlerts(await bloc3ListAlerts()); setError(""); }
     catch (e) { setError(errMsg(e)); } finally { setLoading(false); }
-  }, [ctx]);
+  }, []);
   useEffect(() => { void reload(); }, [reload]);
 
   const services = useMemo(() => distinctFilterOptions(alerts, "service"), [alerts]);
@@ -73,7 +73,7 @@ export default function AlertsView({ ctx, onChanged, onNotify }: {
   const runCycle = async () => {
     setBusy(true); setError("");
     try {
-      const res = await bloc3RunCycle(ctx);
+      const res = await bloc3RunCycle();
       setAlerts(res.alerts);
       onNotify?.(`${t("alerts.cycleDone", { generated: res.generated, sent: res.sent })}${res.dryRun ? ` — ${t("alerts.dryRun")}` : ""}`);
       onChanged?.();
@@ -81,14 +81,14 @@ export default function AlertsView({ ctx, onChanged, onNotify }: {
   };
   const openPreviews = async () => {
     setBusy(true); setError("");
-    try { setPreviews(await bloc3PreviewEmails(ctx)); }
+    try { setPreviews(await bloc3PreviewEmails()); }
     catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
   };
   const confirmAck = async () => {
     if (!ackTarget) return;
     setBusy(true); setError("");
     try {
-      await bloc3Acknowledge(ctx, ackTarget.id, ctx.session?.username ?? ctx.session?.userId ?? "", justification.trim() || null);
+      await bloc3Acknowledge(ackTarget.id, justification.trim() || null);
       setAckTarget(null); setJustification("");
       onNotify?.(t("alerts.ackDone"));
       await reload(); onChanged?.();

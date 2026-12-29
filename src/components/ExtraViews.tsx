@@ -100,14 +100,14 @@ export function TelemetryView({ ctx, vehicles, records }: { ctx: StoreCtx; vehic
   const [evtResult, setEvtResult] = useState("");
   const [evtBusy, setEvtBusy] = useState(false);
   const obdCanWrite = bloc3CanWrite(ctx);
-  const loadCnil = () => { bloc3ListCnil(ctx).then(setCnilEntries).catch(() => undefined); };
-  useEffect(() => { if (obdTab === "security") loadCnil(); }, [obdTab, ctx]); // eslint-disable-line react-hooks/exhaustive-deps
+  const loadCnil = () => { bloc3ListCnil().then(setCnilEntries).catch(() => undefined); };
+  useEffect(() => { if (obdTab === "security") loadCnil(); }, [obdTab]);
   const simulate = async () => {
     if (!specId) return;
     setEvtBusy(true); setEvtResult("");
     try {
       const at = evtAt.includes("T") ? `${evtAt}:00` : new Date().toISOString();
-      const alerts = await bloc3SimulateObd(ctx, specId, evtType, at);
+      const alerts = await bloc3SimulateObd(specId, evtType, at);
       setEvtResult(t("obdsec.simDone", { n: alerts.length }));
       loadCnil();
     } catch (e) { setEvtResult(errMsg(e)); } finally { setEvtBusy(false); }
@@ -116,7 +116,7 @@ export function TelemetryView({ ctx, vehicles, records }: { ctx: StoreCtx; vehic
     if (!specId || !evtReason.trim()) return;
     setEvtBusy(true); setEvtResult("");
     try {
-      await bloc3GpsException(ctx, specId, ctx.session?.username ?? ctx.session?.userId ?? "", evtReason.trim());
+      await bloc3GpsException(specId, evtReason.trim());
       setEvtReason(""); setEvtResult(t("obdsec.exceptionDone"));
       loadCnil();
     } catch (e) { setEvtResult(errMsg(e)); } finally { setEvtBusy(false); }
@@ -138,7 +138,7 @@ export function TelemetryView({ ctx, vehicles, records }: { ctx: StoreCtx; vehic
   const checkin = async () => {
     if (!specId) return;
     try {
-      await fleetUpsert(ctx, "pointageDepot" as never, {
+      await fleetUpsert("pointageDepot" as never, {
         vehiculeSpecId: specId, depot: depot || "Dépôt", checkedAt: new Date().toISOString(),
         method: "QR", direction: "arrivée",
       });
@@ -260,7 +260,7 @@ export function OrganizationView({ ctx, onSaved }: { ctx: StoreCtx; onSaved?: ()
   const [refErr, setRefErr] = useState("");
   useEffect(() => {
     let alive = true;
-    getOrgConfig(ctx).then((c) => { if (alive) { setRefPrefix(c.referencePrefix); setRefDigits(c.referenceDigits); } }).catch(() => undefined);
+    getOrgConfig().then((c) => { if (alive) { setRefPrefix(c.referencePrefix); setRefDigits(c.referenceDigits); } }).catch(() => undefined);
     return () => { alive = false; };
   }, [ctx]);
   const set = (k: keyof OrgProfile) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setOrg((p) => ({ ...p, [k]: e.target.value }));
@@ -268,7 +268,7 @@ export function OrganizationView({ ctx, onSaved }: { ctx: StoreCtx; onSaved?: ()
     const prefix = normalizeReferencePrefix(refPrefix);
     const digits = normalizeReferenceDigits(refDigits);
     try {
-      const saved = await saveOrgConfig(ctx, { referencePrefix: prefix, referenceDigits: digits });
+      const saved = await saveOrgConfig({ referencePrefix: prefix, referenceDigits: digits });
       setRefPrefix(saved.referencePrefix); setRefDigits(saved.referenceDigits); setRefErr(""); setMsg("");
       const next: OrgProfile = { ...org, referencePrefix: saved.referencePrefix, referenceDigits: saved.referenceDigits };
       setOrg(next);

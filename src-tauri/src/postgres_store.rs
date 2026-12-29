@@ -54,13 +54,6 @@ pub async fn test_connection(p: &ConnectionProfile, password: Option<&str>) -> A
     }
 }
 
-#[allow(dead_code)]
-pub async fn init_users_table(p: &ConnectionProfile, password: Option<&str>) -> AppResult<()> {
-    // Reuses NoTls path for DDL when test succeeded over TLS; kept simple for v0.1.
-    let _ = (p, password);
-    Ok(())
-}
-
 pub fn save_password(p: &ConnectionProfile, password: &str) -> AppResult<()> {
     security::store_secret(&profile_key(p), password)
 }
@@ -81,6 +74,33 @@ async fn connect_client(p: &ConnectionProfile, password: Option<&str>) -> AppRes
         tokio::spawn(async move { let _ = connection.await; });
         Ok(client)
     }
+}
+
+/// Comptes applicatifs du serveur (table créée au besoin).
+pub async fn load_accounts(p: &ConnectionProfile, password: Option<&str>) -> AppResult<Vec<User>> {
+    test_connection(p, password).await?;
+    pg_list_users(p, password).await
+}
+
+/// Crée le premier administrateur. La table est verrouillée pendant le contrôle, pour que deux
+/// postes ne puissent pas créer chacun le leur.
+pub async fn create_first_admin(p: &ConnectionProfile, db_password: Option<&str>, user: &User) -> AppResult<()> {
+    let mut client = connect_client(p, db_password).await?;
+    let fail = |e: tokio_postgres::Error| AppError::Message(format!("pg first admin: {e}"));
+    let tx = client.transaction().await.map_err(fail)?;
+    tx.batch_execute("LOCK TABLE users IN EXCLUSIVE MODE").await.map_err(fail)?;
+    let rows = tx.query(USERS_SELECT, &[]).await.map_err(fail)?;
+    let users: Vec<User> = rows.iter().map(pg_row_to_user).collect();
+    if !crate::store::needs_first_admin(&users) {
+        return Err(AppError::Message("Un administrateur existe déjà : connectez-vous avec votre compte.".into()));
+    }
+    if users.iter().any(|u| u.username == user.username) {
+        return Err(AppError::Message("Cet identifiant existe déjà : choisissez-en un autre.".into()));
+    }
+    tx.execute("INSERT INTO users (id,username,display_name,role,is_active,password_hash,created_at) VALUES ($1,$2,$3,$4,$5,$6,$7)",
+        &[&user.id, &user.username, &user.display_name, &user.role.as_str(), &user.is_active, &user.password_hash, &user.created_at])
+        .await.map_err(fail)?;
+    tx.commit().await.map_err(fail)
 }
 
 pub struct PostgresStore { profile: ConnectionProfile, password: Option<String>, client: Mutex<Option<tokio_postgres::Client>> }
@@ -125,13 +145,13 @@ async fn pg_list_users(p: &ConnectionProfile, pw: Option<&str>) -> AppResult<Vec
 
 impl FleetDataStore for PostgresStore {
     fn mode(&self) -> &'static str { "postgres" }
-    fn list_users(&self) -> AppResult<Vec<User>> { Err(AppError::Message("postgres: utilisateurs via commandes async dÃƒÂ©diÃƒÂ©es".into())) }
-    fn create_user(&self, _a: &User, _u: &User, _p: Option<&str>) -> AppResult<User> { Err(AppError::Message("postgres: create_user non implÃƒÂ©mentÃƒÂ© en v0.2.0".into())) }
-    fn authenticate_local(&self, _u: &str, _p: &str) -> AppResult<AuthSession> { Err(AppError::Message("postgres: authentification via profil (v0.2.0: catalogue donnÃƒÂ©es)".into())) }
-    fn set_user_active(&self, _a: &User, _t: &str, _b: bool) -> AppResult<()> { Err(AppError::Message("postgres: set_user_active non implÃƒÂ©mentÃƒÂ© en v0.2.0".into())) }
-    fn update_user(&self, _a: &User, _u: &User) -> AppResult<User> { Err(AppError::Message("postgres: update_user via commande async dÃƒÂ©diÃƒÂ©e".into())) }
-    fn reset_user_password(&self, _a: &User, _t: &str, _p: &str) -> AppResult<()> { Err(AppError::Message("postgres: reset_user_password via commande async dÃƒÂ©diÃƒÂ©e".into())) }
-    fn delete_user(&self, _a: &User, _t: &str) -> AppResult<()> { Err(AppError::Message("postgres: delete_user via commande async dÃƒÂ©diÃƒÂ©e".into())) }
+    fn list_users(&self) -> AppResult<Vec<User>> { Err(AppError::Message("postgres: utilisateurs via commandes async dédiées".into())) }
+    fn create_user(&self, _a: &User, _u: &User, _p: Option<&str>) -> AppResult<User> { Err(AppError::Message("postgres: create_user non implémenté en v0.2.0".into())) }
+    fn authenticate_local(&self, _u: &str, _p: &str) -> AppResult<AuthSession> { Err(AppError::Message("postgres: authentification via profil (v0.2.0: catalogue données)".into())) }
+    fn set_user_active(&self, _a: &User, _t: &str, _b: bool) -> AppResult<()> { Err(AppError::Message("postgres: set_user_active non implémenté en v0.2.0".into())) }
+    fn update_user(&self, _a: &User, _u: &User) -> AppResult<User> { Err(AppError::Message("postgres: update_user via commande async dédiée".into())) }
+    fn reset_user_password(&self, _a: &User, _t: &str, _p: &str) -> AppResult<()> { Err(AppError::Message("postgres: reset_user_password via commande async dédiée".into())) }
+    fn delete_user(&self, _a: &User, _t: &str) -> AppResult<()> { Err(AppError::Message("postgres: delete_user via commande async dédiée".into())) }
     fn list_users_admin<'a>(&'a self, actor: &'a User) -> BoxFuture<'a, AppResult<Vec<User>>> {
         Box::pin(async move {
             crate::store::require_admin(actor)?;
@@ -227,7 +247,7 @@ impl FleetDataStore for PostgresStore {
             let current = target.password_hash.as_deref()
                 .ok_or_else(|| AppError::Message("no password set".into()))?;
             if !security::verify_password(old_password, current) {
-                return Err(AppError::Message("invalid credentials".into()));
+                return Err(AppError::Message("Identifiants invalides.".into()));
             }
             let hash = security::hash_password(new_password)?;
             let client = connect_client(&self.profile, self.password.as_deref()).await?;
@@ -265,5 +285,43 @@ impl FleetDataStore for PostgresStore {
             client.execute("DELETE FROM fleet_items WHERE list_key=$1 AND id=$2", &[&key, &id]).await.map_err(|e| AppError::Message(format!("pg fleet_delete: {e}")))?;
             Ok(())
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::store::{needs_first_admin, new_user, verify_login};
+
+    /// Test d'intégration, actif si `NEXUSFLEET_TEST_PG=hôte:port:base:utilisateur:motdepasse`
+    /// désigne une base PostgreSQL **vide et jetable**.
+    #[tokio::test]
+    async fn accounts_bootstrap_and_login() {
+        let Ok(dsn) = std::env::var("NEXUSFLEET_TEST_PG") else { return };
+        let f: Vec<&str> = dsn.split(':').collect();
+        let p: ConnectionProfile = serde_json::from_value(serde_json::json!({
+            "id": "t", "name": "t", "kind": "postgres", "host": f[0], "port": f[1].parse::<u16>().unwrap(),
+            "database": f[2], "username": f[3], "sslMode": "disable" })).unwrap();
+        let pw = Some(f[4]);
+        assert!(needs_first_admin(&load_accounts(&p, pw).await.unwrap()));
+
+        let mk = |n: &str| new_user(n, n, Role::Admin, Some(security::hash_password("secret-1").unwrap()));
+        let (a, b) = (mk("a"), mk("b"));
+        // Deux créations simultanées : une seule aboutit.
+        let (ra, rb) = tokio::join!(create_first_admin(&p, pw, &a), create_first_admin(&p, pw, &b));
+        assert!(ra.is_ok() != rb.is_ok());
+        let users = load_accounts(&p, pw).await.unwrap();
+        assert_eq!(users.len(), 1);
+        assert!(!needs_first_admin(&users));
+
+        let admin = verify_login(&users, &users[0].username, "secret-1").unwrap();
+        assert!(verify_login(&users, &users[0].username, "faux").is_err());
+        assert!(verify_login(&users, "inconnu", "secret-1").is_err());
+
+        let store = PostgresStore::connect(p, pw.map(str::to_owned)).await.unwrap();
+        let agent = store.create_user_admin(&admin, &new_user("agent", "Agent", Role::FieldAgent, None), Some("secret-2")).await.unwrap();
+        assert!(store.list_users_admin(&agent).await.is_err());
+        store.fleet_upsert("specs", serde_json::json!({ "id": "v1" })).await.unwrap();
+        assert_eq!(store.fleet_list("specs").await.unwrap().len(), 1);
     }
 }

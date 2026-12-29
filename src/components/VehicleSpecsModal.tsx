@@ -20,7 +20,7 @@ export default function VehicleSpecsModal({ ctx, specs, refs, lookupOptions, onC
   const isNew = !specs?.id;
   const save = async (v: Row) => {
     setBusy(true); setError("");
-    try { await fleetUpsert(ctx, "specs", v); onSaved?.(); onClose(); }
+    try { await fleetUpsert("specs", v); onSaved?.(); onClose(); }
     catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
   };
   return (

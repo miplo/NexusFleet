@@ -130,7 +130,11 @@
     "port": "Port",
     "database": "Database",
     "ssl": "SSL",
-    "savePassword": "Save password in Windows Credential Manager"
+    "savePassword": "Save password in Windows Credential Manager",
+    "accountTitle": "Nexus Fleet account",
+    "accountHint": "Server reached. Sign in with your application account: it determines your rights.",
+    "firstAdminHint": "No administrator can sign in to this server yet. Create the first Administrator account.",
+    "accountPassword": "Account password"
   },
   "entra": {
     "title": "Entra ID configuration",
@@ -140,7 +144,8 @@
     "site": "Target SharePoint site URL",
     "start": "Start Microsoft sign-in",
     "code": "Authorization code",
-    "exchange": "Exchange code"
+    "exchange": "Exchange code",
+    "roleHint": "Your rights come from the app role assigned in Entra ID (Admin, FleetManager, FieldAgent or Direction). Without an assigned role, access is read-only."
   },
   "admin": {
     "title": "User administration (RBAC)",
@@ -283,8 +288,6 @@
     "comment": "Comment",
     "specsTitle": "Vehicle specifications",
     "specsHint": "Technical and administrative vehicle record (title/ID, category, brand, version, energy, genre, type, plate, first registration, tyre dimensions, VIN, registration certificate code, ex-VAT value, status, acquisition date and mode, Outlook calendar, km/month revision intervals, comment, CNIL/OBD). No Vehicle specification fields.",
-    "compteurTitle": "Vehicle counter",
-    "compteurHint": "Counter assignment (ref. ID, vehicle from Vehicle specifications, attachment site, parking, insurance, photo, availability, service, budget). No Vehicle specifications fields.",
     "compteurTitle": "Vehicle counter",
     "compteurHint": "Counter assignment (ref. ID, vehicle from Vehicle specifications, attachment site, parking, insurance, photo, availability, service, budget). No Vehicle specifications fields."
   },
@@ -519,7 +522,7 @@
     "desktopToast": "{{count}} active critical alert(s) — open Alerts & Escalation to review.",
     "acknowledge": "Acknowledge"
   },
-"referentials": {
+  "referentials": {
     "tab": "Referentials",
     "hint": "Manage referential data",
     "sitesRattachement": "Sites de rattachement",

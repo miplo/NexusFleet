@@ -20,6 +20,21 @@ pub fn normalize_prefix(prefix: &str) -> String {
     let p: String = prefix.trim().to_uppercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect();
     if p.is_empty() { DEFAULT_PREFIX.to_string() } else { p }
 }
+/// Préfixe le plus fréquent parmi les références existantes d'une liste (`<PREFIXE><CODE><SEQUENCE>`).
+/// Permet aux installations antérieures à la 1.3.0, jamais configurées, de conserver leur préfixe.
+pub fn infer_prefix(list_key: &str, existing: &[String]) -> Option<String> {
+    let code = context_code(list_key)?;
+    let mut counts: std::collections::BTreeMap<String, usize> = Default::default();
+    for r in existing {
+        let r = r.trim().to_uppercase();
+        let head = r.trim_end_matches(|c: char| c.is_ascii_digit());
+        if head.len() == r.len() { continue; }
+        if let Some(prefix) = head.strip_suffix(code) {
+            if !prefix.is_empty() && prefix.chars().all(|c| c.is_ascii_alphanumeric()) { *counts.entry(prefix.to_string()).or_default() += 1; }
+        }
+    }
+    counts.into_iter().max_by_key(|(_, n)| *n).map(|(p, _)| p)
+}
 pub fn normalize_digits(digits: u32) -> u32 { match digits { 2..=5 => digits, _ => DEFAULT_DIGITS } }
 pub fn max_sequence(prefix: &str, code: &str, existing: &[String]) -> u64 {
     let head = format!("{}{}", normalize_prefix(prefix), code.to_uppercase());

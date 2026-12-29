@@ -58,7 +58,7 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
   const load = async () => {
     setLoading(true);
     try {
-      const data = await fleetList(ctx, def.key as FleetListKey);
+      const data = await fleetList(def.key as FleetListKey);
       setRows(data);
       setError("");
     } catch (e) { setError(errMsg(e)); } finally { setLoading(false); }
@@ -198,7 +198,7 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
   const save = async (value: Row) => {
     setBusy(true);
     try {
-      await fleetUpsert(ctx, def.key as FleetListKey, value);
+      await fleetUpsert(def.key as FleetListKey, value);
       setCreating(false); setEditing(null);
       setNotice(t("common.saved"));
       await load();
@@ -218,7 +218,7 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
   const confirmBulkDelete = async () => {
     setBusy(true);
     try {
-      await fleetDeleteBatch(ctx, def.key as FleetListKey, [...selectedIds]);
+      await fleetDeleteBatch(def.key as FleetListKey, [...selectedIds]);
       setBulkConfirmOpen(false); setSelectedIds(new Set());
       setNotice(t("bulk.deleted", { count: selectedRows.length }));
       await load(); onChanged?.();
@@ -227,7 +227,7 @@ export default function CrudTable({ ctx, def, lookupLabel, lookupOptions, filter
   const del = async (r: Row) => {
     setBusy(true);
     try {
-      await fleetDelete(ctx, def.key as FleetListKey, String(r.id ?? ""));
+      await fleetDelete(def.key as FleetListKey, String(r.id ?? ""));
       setToDelete(null);
       setNotice(t("common.deleted"));
       await load();
