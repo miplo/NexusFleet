@@ -3,8 +3,8 @@
 **Solution open source et souveraine de gestion et de suivi de flotte automobile.**  
 Application desktop native Windows (`.exe`), sans abonnement, compilée avec **Tauri v2**, **Rust** et **React 19**.
 
-* **Version actuelle :** `1.2.2` *(version affichée dynamiquement via `getVersion()`)*
-* **Nouveautés v1.2.2** : ajout clés alerts.cycleDone/dryRun et helpTopics FR/EN, espace exampleLabel
+* **Version actuelle :** `1.3.0` *(version affichée dynamiquement via `getVersion()`)*
+* **Nouveautés v1.3.0 (sécurité)** : coffre local réellement chiffré, authentification obligatoire en modes PostgreSQL et Entra ID, session et droits contrôlés par le backend. **Mise à jour recommandée à tous** — voir [`CHANGELOG.md`](CHANGELOG.md).
 * **Nouveautés v1.1.4** : raccourcis clavier globaux (Échap/Entrée), référentiels Administration, pagination globale, tri par défaut `Référence`, diagnostic INCOMPLET, carburants multi‑valeurs, clés i18n ajoutées.
 * **Licence :** [GNU AGPL-3.0](LICENSE)
 * **Documentation associée :** [`CDC.md`](CDC.md) · [`CHANGELOG.md`](CHANGELOG.md)
@@ -59,9 +59,9 @@ Nexus Fleet s'appuie sur un trait Rust unifié (`FleetDataStore`) offrant trois 
 
 | Mode | Authentification | Stockage des données | Cas d'usage |
 | :--- | :--- | :--- | :--- |
-| **1. Local (Offline)** | Compte local (Argon2id) ; assistant 1ᵉʳ Admin au lancement | SQLite (`rusqlite`) dans un coffre chiffré **AES-256-GCM** (`nexusfleet.nxdb`) | Mono-poste, autonomie totale sans serveur |
-| **2. PostgreSQL (Online)** | Compte applicatif (Argon2id) ; profils sans mot de passe sur disque | PostgreSQL via TLS natif Windows (**Schannel**) ; table `users` créée automatiquement | Déploiement multi-postes souverain |
-| **3. Microsoft 365 / Entra ID** | OAuth 2.0 + PKCE (Public Client, `http://localhost`) | **Microsoft Lists** via Microsoft Graph (`User.Read`, `Sites.Selected`), gestion ETag / `If-Match` | Intégration dans un tenant M365 existant |
+| **1. Local (Offline)** | Compte local (Argon2id) ; assistant 1ᵉʳ Admin au lancement | SQLite (`rusqlite`) **en mémoire**, enregistré dans un coffre chiffré **AES-256-GCM** (`nexusfleet.nxdb`) | Mono-poste, autonomie totale sans serveur |
+| **2. PostgreSQL (Online)** | Identifiants du serveur, puis compte applicatif (Argon2id) ; assistant 1ᵉʳ Admin ; profils sans mot de passe sur disque | PostgreSQL via TLS natif Windows (**Schannel**) ; table `users` créée automatiquement | Déploiement multi-postes souverain |
+| **3. Microsoft 365 / Entra ID** | OAuth 2.0 + PKCE (Public Client, `http://localhost`) ; droits issus des rôles d'application Entra ID | **Microsoft Lists** via Microsoft Graph (`User.Read`, `Sites.Selected`), gestion ETag / `If-Match` | Intégration dans un tenant M365 existant |
 
 > **Réserve en mode Entra ID / Graph :** les documents `appSettings` (configuration organisation et réglages d'escalade) ainsi que l'historique Bloc 3 sont conservés en **mémoire de session** uniquement (aucune liste SharePoint supplémentaire créée). En modes Local et PostgreSQL, la persistance est durable.
 
@@ -93,12 +93,16 @@ Tables techniques associées : `telemetrie_obd`, `pointage_depot` (CNIL), `alert
 ## Sécurité, RBAC et conformité CNIL
 
 * **Aucun secret en clair sur disque :** clés maîtres 256 bits, mots de passe PostgreSQL/SMTP et jetons OAuth sont stockés exclusivement dans le **Gestionnaire d'identifiants Windows (`keyring`)**.
-* **Chiffrement & hachage :** coffre local chiffré **AES-256-GCM**, mots de passe hachés en **Argon2id**.
+* **Chiffrement & hachage :** coffre local chiffré **AES-256-GCM**, mots de passe hachés en **Argon2id**. La base n'est jamais écrite en clair sur le disque.
+* **⚠️ Clé du coffre :** elle n'existe que dans le Gestionnaire d'identifiants du compte Windows. Si ce compte est perdu ou réinitialisé, le coffre **et ses sauvegardes** sont définitivement illisibles : exportez régulièrement vos listes en CSV vers un emplacement protégé.
+* **Session tenue par le backend :** l'interface ne transmet ni identité ni rôle ; les droits sont relus dans le stockage à chaque écriture.
+* **Limite du mode PostgreSQL :** les droits sont contrôlés par l'application. Une personne qui détient les identifiants du serveur PostgreSQL peut s'y connecter avec un autre outil et contourner ces droits. Restreignez l'accès réseau au serveur et la diffusion de ces identifiants.
 * **Contrôle d'accès (RBAC) vérifié côté Rust :**
   * `Admin` (DSI) : accès complet, gestion des utilisateurs, des droits, des backends et de l'organisation.
   * `FleetManager` (Gestionnaire de flotte) : création, modification, import et suppression métier.
   * `Direction` : lecture seule sur le tableau de bord et destinataire des escalades critiques.
   * `FieldAgent` (Agent terrain) : accès restreint.
+* **Rôles en mode Entra ID :** dans *Inscriptions d'applications → Rôles d'application*, créez les rôles de valeur `Admin`, `FleetManager`, `FieldAgent` et `Direction`, puis attribuez-les dans *Applications d'entreprise → Utilisateurs et groupes*. Sans rôle attribué, l'accès est en **lecture seule**.
 * **Protections Administration :** un administrateur ne peut ni se supprimer, ni se retirer son propre rôle, ni se désactiver ; le dernier administrateur actif est protégé.
 
 ---

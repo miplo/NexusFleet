@@ -36,7 +36,16 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Install frontend dependencies
-        run: npm install
+        run: npm ci
+
+      - name: Quality gate (types, lint, tests)
+        shell: bash
+        run: |
+          npm run typecheck
+          npm run lint
+          npm test
+          npm run build
+          cargo test --manifest-path src-tauri/Cargo.toml
 
       - name: Build and publish signed release (GitHub Releases)
         uses: tauri-apps/tauri-action@v0

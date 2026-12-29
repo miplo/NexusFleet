@@ -82,7 +82,7 @@ Toute la logique métier s'appuie sur une interface d'abstraction unique `FleetD
 
 | :--- | :--- | :--- | :--- |
 
-| \*\*1. Mode Local (Offline)\*\* | Compte local (hachage \*\*Argon2id\*\* + RBAC) + clé maître 256 bits dans `keyring`. | Base SQLite embarquée (`rusqlite`) persistée atomiquement en coffre chiffré \*\*AES-256-GCM\*\* (`nexusfleet.nxdb`), pièces jointes chiffrées individuellement. | Usage mono-poste, collectivités sans serveur, évaluation Open Source immédiate. |
+| \*\*1. Mode Local (Offline)\*\* | Compte local (hachage \*\*Argon2id\*\* + RBAC) + clé maître 256 bits dans `keyring`. | Base SQLite embarquée (`rusqlite`) tenue en mémoire et persistée atomiquement en coffre chiffré \*\*AES-256-GCM\*\* (`nexusfleet.nxdb`). | Usage mono-poste, collectivités sans serveur, évaluation Open Source immédiate. |
 
 | \*\*2. Mode PostgreSQL (Online)\*\* | Compte applicatif (\*\*Argon2id\*\* + RBAC) + profils de connexion sauvegardés sans mot de passe (`keyring`). | Serveur \*\*PostgreSQL\*\* direct via TLS natif Windows (\*\*Schannel\*\*), migrations SQL automatiques, pièces jointes en `BYTEA`, temps réel `LISTEN / NOTIFY`. | Déploiement multi-postes souverain sur infrastructure interne ou cloud (Neon, Supabase, Docker). |
 

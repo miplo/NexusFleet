@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.3.0] - 2026-12-29
+### Sécurité
+- **Coffre local réellement chiffré.** Jusqu'à la 1.2.11, `nexusfleet.nxdb` était une base SQLite en clair ; seule une copie annexe était chiffrée. La base est désormais tenue en mémoire et seul un fichier AES-256-GCM est écrit. Les coffres existants et leur sauvegarde `.pre-update.bak` sont chiffrés automatiquement à la première ouverture. Des copies faites par vos soins (sauvegardes, synchronisation) peuvent encore contenir l'ancienne version en clair : supprimez-les.
+- **Mode PostgreSQL : authentification obligatoire.** Le rôle n'est plus choisi dans une liste ; il provient d'un compte applicatif vérifié (Argon2id). Au premier accès, si aucun administrateur ne peut se connecter, l'application propose d'en créer un.
+- **Mode Entra ID : rôle issu des rôles d'application** du jeton d'identité ; lecture seule par défaut. Une attribution des rôles dans Entra ID est nécessaire (voir README).
+- **Session détenue par le backend Rust** : identité et rôle ne sont plus transmis par l'interface ; toute commande métier exige une session, et les comptes désactivés ne peuvent plus écrire.
+- Création du premier administrateur local refusée dès qu'un compte existe.
+- Empreintes de mots de passe jamais transmises à l'interface ; auteur des acquittements et exceptions CNIL déterminé par la session.
+- Clé maître jamais régénérée si un coffre chiffré existe ; un fichier non reconnu n'est jamais écrasé.
+- Politique de sécurité du contenu (CSP) activée ; mise à jour de `i18next`.
+
+### Modifié
+- Une seule instance de l'application peut ouvrir le coffre local à la fois.
+- Un échec d'enregistrement est signalé et annule la modification, au lieu d'être ignoré.
+- Préfixe de référence par défaut : `FLEET`. Les installations existantes jamais configurées conservent le préfixe déjà présent dans leurs références.
+- Une version antérieure à la 1.3.0 ne peut plus ouvrir un coffre migré.
+
+### Corrigé
+- Accents corrompus dans plusieurs messages ; suppression de scripts temporaires.
+
 ## [1.2.2] - 2026-12-18
 ### Nouveautés
 - Ajout des clés `alerts.cycleDone` et `alerts.dryRun` dans FR/EN
